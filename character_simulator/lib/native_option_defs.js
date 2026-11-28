@@ -11,6 +11,24 @@ export const NATIVE_BASE_STATS = {
   722: { id: 'atkMaxFlat' },
 };
 
+const CORRUPTED_FORCE_TAIL_IDS = new Set([12545, 12546, 14027]);
+const CORRUPTED_FORCE_TAIL_BASE_STATS = {
+  195: { id: 'attrFire' },
+  198: { id: 'attrEarth' },
+  200: { id: 'attrDark' },
+};
+const CORRUPTED_FORCE_FIRE_BASE_IDS = new Set([12557, 12558, 12571, 12572, 14040]);
+const CORRUPTED_FORCE_DARK_CORE_IDS = new Set([12573, 12574, 14041]);
+
+export function nativeItemBaseStat(itemId, opId) {
+  const id = Number(itemId);
+  if (CORRUPTED_FORCE_TAIL_IDS.has(id) || (opId === 195 && CORRUPTED_FORCE_FIRE_BASE_IDS.has(id))) {
+    return NATIVE_BASE_STATS[opId] ?? CORRUPTED_FORCE_TAIL_BASE_STATS[opId];
+  }
+  if (opId === 200 && CORRUPTED_FORCE_DARK_CORE_IDS.has(id)) return CORRUPTED_FORCE_TAIL_BASE_STATS[opId];
+  return NATIVE_BASE_STATS[opId];
+}
+
 export const NATIVE_OPTION_STATS = {
   172: { stats: ['str','agi','con','int','wiz','chs','luc'] },
   174: { id: 'physStrongRate' },

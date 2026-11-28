@@ -9,13 +9,14 @@ function numOr0(v) { return Number(v) || 0; }
 
 export function finalizeStats(STTemp, opts = {}) {
   void opts;
+  const { braveHunterConversion, ...statLayers } = STTemp;
   const base     = Object.create(null);
   const equipped = Object.create(null);
 
   
   const allStatIds = new Set(PRIMARY_STAT_IDS);
-  for (const layer of Object.keys(STTemp)) {
-    for (const sid of Object.keys(STTemp[layer])) allStatIds.add(sid);
+  for (const layer of Object.values(statLayers)) {
+    for (const sid of Object.keys(layer)) allStatIds.add(sid);
   }
   
   const loader = getLoader();
@@ -60,6 +61,14 @@ export function finalizeStats(STTemp, opts = {}) {
   
 
   
+  if (braveHunterConversion) {
+    const { requiredCritDamage, bonusPerStep, bonusCap } = braveHunterConversion;
+    const critDamage = Math.max(0, numOr0(equipped.physCritDamage));
+    const steps = Math.floor(critDamage / requiredCritDamage);
+    const bonus = Math.min(steps * bonusPerStep, bonusCap);
+    equipped.doubleCritDamage = numOr0(equipped.doubleCritDamage) + bonus;
+  }
+
   const pureAll = numOr0(STTemp.sum.pureStatPercentAll);
   
   const PURE_PER_STAT_KEY = {
@@ -95,8 +104,8 @@ export function finalizeStats(STTemp, opts = {}) {
     }
   }
   const layers = {};
-  for (const k of Object.keys(STTemp)) {
-    layers[k] = Object.assign({}, STTemp[k]);
+  for (const [name, layer] of Object.entries(statLayers)) {
+    layers[name] = Object.assign({}, layer);
   }
 
   return { base, equipped, layers };

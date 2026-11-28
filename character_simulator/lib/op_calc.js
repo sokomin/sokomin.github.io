@@ -2,12 +2,14 @@
 
 
 import { Op, OpPrefix, iterateAllOps, getLoader } from './item_api.js';
-import { NATIVE_BASE_STATS, NATIVE_OPTION_STATS, NATIVE_STAT_DEPENDENT } from './native_option_defs.js';
+import { nativeItemBaseStat, NATIVE_OPTION_STATS, NATIVE_STAT_DEPENDENT } from './native_option_defs.js';
 import { recordSharedAbsorption } from './absorption.js';
 
 
 
 import { npcEffect } from './npcop_enhancement.js';
+
+const BRAVE_HUNTER_ITEM_IDS = new Set([12818, 12819, 14048]);
 const LAYER_AGG = {
   fixedCap:        'max',
   attrFixedCap:    'max',
@@ -34,6 +36,10 @@ export function getLayerAggregation(layer, statId) {
 
 
 export function calcOpValue(opOrSlot, inv, source, LvTemp, character) {
+  if (source === 'item.base' && Number(opOrSlot.opId) === 3) {
+    
+    return { value: 0, constant: 0, statId: null, layer: 'displayOnly', multiplier: 1, isDisplayOnly: true, source };
+  }
   if (Number(inv?.itemId) === 14460 && source === 'item.base' && Number(opOrSlot.opId) === 80) {
     const roll = Number(inv.revisions?.[0]);
     const value = Number.isInteger(roll) && roll >= 1 && roll <= 5 ? roll : 1;
@@ -176,7 +182,7 @@ export function calcOpValue(opOrSlot, inv, source, LvTemp, character) {
 
   const rawBase = source === 'item.base' ? Op.get(opOrSlot.opId) : Op.resolveBase(opOrSlot.opId);
   const base = rawBase && source === 'item.base' ? { ...rawBase,
-    baseStat: rawBase.baseStat || NATIVE_BASE_STATS[opOrSlot.opId],
+    baseStat: rawBase.baseStat || nativeItemBaseStat(inv?.itemId, opOrSlot.opId),
     statDependent: rawBase.statDependent || NATIVE_STAT_DEPENDENT[opOrSlot.opId],
   } : rawBase;
   if (!base) {
@@ -457,6 +463,14 @@ export function aggregateAllOpsForItem(STTemp, inv, item, LvTemp, character) {
 
   
   for (const { op, source } of iterateAllOps(inv, item)) {
+    if (source === 'item.option' && op.opId === 939 && BRAVE_HUNTER_ITEM_IDS.has(item.id)) {
+      const [requiredCritDamage, bonusPerStep, bonusCap] = op.vals || [];
+      if ([requiredCritDamage, bonusPerStep, bonusCap].every(value => Number.isFinite(value) && value > 0)) {
+        
+        STTemp.braveHunterConversion = { requiredCritDamage, bonusPerStep, bonusCap };
+      }
+      continue;
+    }
     
     let enhance = null;
     if (source !== 'item.base' && op.familyId != null) {

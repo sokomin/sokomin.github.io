@@ -96,6 +96,8 @@ export function computePetStats(mob, petLv, chStats, jobId) {
     const key = element.toLowerCase() + 'Res';
     leveled[key] += Number(chStats?.['petAttr'+element+'Resist']) || 0;
   }
+  const crushingResist = Number(chStats?.petPhysCrushingResist) || 0;
+  if (crushingResist) leveled.resistance14 = (leveled.resistance14 || 0) + crushingResist;
   if (petOpsRaw.maxHpPct) {
     leveled.defaultHp = Math.floor(leveled.defaultHp * (1 + petOpsRaw.maxHpPct / 100));
   }

@@ -38,6 +38,7 @@ export function shopEffectResolver(loader) {
     }
   }
   add('同伴者の被物理致命打ダメージの減少 [0%]', {statId:'petPhysCritDamageReduce'}, 1);
+  add('同伴者の物理決定打抵抗(%) +[0%]', {statId:'petPhysCrushingResist'}, 1);
   add('被ダメージ減少[0%]', {statId:'damageReducePercent'}, 1);
   add('最終全ての状態抵抗(%) +[0%]', {statId:'finalStatusResist'}, 1);
   for (const [name, element] of [['火','Fire'],['水','Water'],['風','Wind'],['大地','Earth'],['光','Light'],['闇','Dark']]) {

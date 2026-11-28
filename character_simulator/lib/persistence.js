@@ -192,6 +192,7 @@ export function serializeSession(character, inventory, opts = {}) {
       daybreak:     !!inv.daybreak,
       equippedSlot: inv.equippedSlot ?? null,
     };
+    if (typeof inv.nxActive === 'boolean') entry.nxActive = inv.nxActive;
     
     
     

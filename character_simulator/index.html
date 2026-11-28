@@ -8185,14 +8185,15 @@ function sumOpsByCode(equippedList, LvTemp, character) {
     const divided = template.includes(`[${idx}.1%]`) || template.includes(`[${idx}.1％]`);
     return (Number(raw) || 0) / (divided ? 10 : 1);
   };
-  const addLimitBreak = (op) => {
+  const addLimitBreak = (op, source, canEquip) => {
 
     if (op.familyId != null) return false;
-    switch (Number(op.opId)) {
+    const id = Number(op.opId);
+    switch (id) {
       case 342:
       case 922:
         out.limitBreak.physPercent += readOpAxisValue(op, 0);
-        out.limitBreak.magicPercent += readOpAxisValue(op, 1);
+        if (canEquip && !(id === 342 && source === 'item.base')) out.limitBreak.magicPercent += readOpAxisValue(op, 1);
         return true;
       case 703:
       case 1060:
@@ -8206,10 +8207,10 @@ function sumOpsByCode(equippedList, LvTemp, character) {
       case 705:
       case 1061:
         out.limitBreak.magicFlat += readOpAxisValue(op, 0);
-        out.limitBreak.magicPercent += readOpAxisValue(op, 1);
+        if (canEquip) out.limitBreak.magicPercent += readOpAxisValue(op, 1);
         return true;
       case 706:
-        out.limitBreak.magicPercent += readOpAxisValue(op, 0);
+        if (canEquip) out.limitBreak.magicPercent += readOpAxisValue(op, 0);
         return true;
       case 1045:
         out.limitBreak.physFlat += readOpAxisValue(op, 0);
@@ -8225,7 +8226,7 @@ function sumOpsByCode(equippedList, LvTemp, character) {
     for (const { op, source } of iterateAllOps(inv, item)) {
       const base = Op.resolveBase(op.opId);
       if (!base) continue;
-      const handledLimitBreak = addLimitBreak(op);
+      const handledLimitBreak = addLimitBreak(op, source, inv.canEquip !== false);
       if (base.statTargetCode == null) continue;
       const code = base.statTargetCode;
 
@@ -8407,6 +8408,17 @@ function computeAbilitiesWithOmni(ch, finalStats, equipped, loader) {
     },
   }, equipped, loader);
 }
+function collectMagicLimitBreak(equipped, nativePct, setPct, titlePct, potentialPct) {
+  const equipment = (equipped.limitBreakMagicPercent || 0) - setPct + nativePct;
+  return {
+    equipment,
+    set: setPct,
+    title: titlePct,
+    potential: potentialPct,
+    total: equipment + setPct + titlePct + potentialPct,
+  };
+}
+
 async function recalcAllNow() {
   const ch = readCharacter();
   const barrelAttackPct = DamageCalc.barrelAttackPct(ch.job);
@@ -8593,18 +8605,19 @@ async function recalcAllNow() {
   const lbPhysFlat   = (f.equipped.limitBreakPhysFlat    || 0) + (sideSum.limitBreak.physFlat    || 0) + titleBonus.physFlat  + dragonBonus.limitBreakPhysFlat  + potentialBonus.physFlat;
   const lbPhysPct    = (f.equipped.limitBreakPhysPercent || 0) + (sideSum.limitBreak.physPercent || 0) + titleBonus.physPct                                   + potentialBonus.physPct;
   const lbMagicFlat  = (f.equipped.limitBreakMagicFlat   || 0) + (sideSum.limitBreak.magicFlat   || 0) + titleBonus.magicFlat + dragonBonus.limitBreakMagicFlat + potentialBonus.magicFlat;
-  const lbMagicPct   = (f.equipped.limitBreakMagicPercent|| 0) + (sideSum.limitBreak.magicPercent|| 0) + titleBonus.magicPct                                  + potentialBonus.magicPct;
+  const magicLimitBreak = collectMagicLimitBreak(f.equipped, sideSum.limitBreak.magicPercent,
+    T.setBonus.limitBreakMagicPercent || 0, titleBonus.magicPct, potentialBonus.magicPct);
+  const lbMagicPct = magicLimitBreak.total;
   setDetailFlat('dt-phys-limit-flat',          lbPhysFlat);
   setDetailPercent('dt-phys-limit-percent',    lbPhysPct, 3);
   setDetailFlat('dt-magic-limit-flat',         lbMagicFlat);
   setDetailPercent('dt-magic-limit-percent',   lbMagicPct, 3);
-  if ($('dt-magic-limit-percent')) $('dt-magic-limit-percent').title =
-    `称号の超過率 ${titleBonus.magicPct || 0}% + 装備等の表示補正 ${lbMagicPct - (titleBonus.magicPct || 0)}%。`;
   
   f.equipped.__withTitleLimitBreakPhysFlat   = lbPhysFlat;
   f.equipped.__withTitleLimitBreakPhysPct    = lbPhysPct;
   f.equipped.__withTitleLimitBreakMagicFlat  = lbMagicFlat;
   f.equipped.__withTitleLimitBreakMagicPct   = lbMagicPct;
+  f.equipped.__magicLimitBreak = magicLimitBreak;
   
   setDetailPercent('dt-skill-cd',     f.equipped.skillCooldownReduce || 0);
   setDetailPercent('dt-uni-drop',     f.equipped.uniDrop             || 0);
@@ -9788,6 +9801,7 @@ async function restoreInventoryEntry(entry) {
   const inv = makeItem({
     itemId:     entry.itemId,
     revisions:  Array.isArray(entry.revisions) ? entry.revisions : [0, 0, 0],
+    nxActive:   entry.nxActive,
     ops: (Array.isArray(entry.ops) ? entry.ops : []).map((o) => {
       if (!o) return null;
       if (o.familyId != null && o.familyId >= 0) {
@@ -20751,6 +20765,7 @@ const DamageCalc = (() => {
         const rows = [
           ['実効Lv', mixed.effectiveLv],
           ['直撃風の表記', `${fmt(mixed.wind.dmgRange.min)}〜${fmt(mixed.wind.dmgRange.max)}`],
+          magicLimitBreakRow(mixed.wind.inputs.limitPct),
           ...(singleHit ? [] : [['攻撃回数', mixed.attackCount], ...physicalTimingRows(mixed.physical)]),
         ];
         if (dance?.trigger === 'onHit') {
@@ -20837,8 +20852,7 @@ const DamageCalc = (() => {
         ['ブラッドレコード最終ダメ% 倍率 (外側)', (1 + (inp.bloodFieldDmg || 0) / 100).toFixed(3) + ' 倍'],
         ['Mobカット 倍率', (1 - inp.mobCut / 100).toFixed(3) + ' 倍'],
         ['魔法ダメ制限 (cap)', fmtInt((inp.capBase || 20000) + inp.limitFlat)],
-        ['限界突破 超過%', `${fmt(inp.limitPct)}% ` +
-          `(称号 Lv0=0% / Lv1=8% / Lv2=16% / Lv3=24% / Lv4=32% / Lv5=36%)`],
+        magicLimitBreakRow(inp.limitPct),
         ['制限超過時の式', `damage = cap + (raw - cap) × 超過%/100`],
         ['ヒット倍率', `通常×1 / 魔法致命×${fmt(magicHitMultiplier('crit', inp))} / 魔法強打×${fmt(magicHitMultiplier('strong', inp))}`],
         ...(r.doomDayHit || soulBurn ? [] : [
@@ -20918,6 +20932,22 @@ const DamageCalc = (() => {
     $('damage-warnings').innerHTML = warns.map((w) => `・${esc(w)}`).join('<br>');
     $('damage-breakdown').innerHTML = damageBreakdownTable(rows);
     updatePvpCalculator();
+  }
+
+  function magicLimitBreakRow(appliedPct) {
+    const percent = value => `${Number(value.toFixed(3))}%`;
+    const rate = percent(appliedPct);
+    const input = $('dmg-in-mLimitPct');
+    const bonus = lastEquipped?.__magicLimitBreak;
+    if (!$('damage-auto-sync')?.checked || !input?.classList.contains('is-auto')) {
+      return ['限界突破 超過%', `${rate}（手入力）`];
+    }
+    if (!bonus || appliedPct !== Math.round(bonus.total * 1000) / 1000) return ['限界突破 超過%', rate];
+    const contributions = [['称号', bonus.title], ['装備等', bonus.equipment],
+      ['潜在能力', bonus.potential], ['セット', bonus.set]]
+      .filter(([, value]) => value !== 0)
+      .map(([label, value]) => `${label} ${percent(value)}`);
+    return ['限界突破 超過%', contributions.length ? `${rate}（${contributions.join(' + ')}）` : rate];
   }
 
   function siegeRotationRows(rotation, effectiveLv) {

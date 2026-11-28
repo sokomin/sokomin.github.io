@@ -1,4 +1,3 @@
-import { formatOpText } from './op_text_formatter.js';
 import { parseShopUrl } from './market_shop_url.js';
 import { loadShopSeirenData, shopEnhancements, restoreShopBf,restoreShopSeiren } from './market_shop_enhancements.js';
 import { getSetOpDef } from './set_op_bonus.js';
@@ -7,8 +6,9 @@ import { inverseShopNative, restoreShopNative } from './market_shop_native.js';
 import { shopNativeTemplate,shopEffectResolver,shopEffectText,shopModelKey } from './market_shop_effects.js';
 import { shopNonstandardEntry,restoreShopNonstandard } from './market_shop_nonstandard.js';
 import { fixedShopGameValues,restoreShopGameCorrections,renderShopGameNative } from './market_shop_game_base.js';
-import { resolveEquipSlot } from './slot_resolver.js';
-import { getOpsForRing } from './area_boss_ring.js';
+import { resolveEquipSlot, resolveItemPart } from './slot_resolver.js';
+import { isJobAllowed } from './equipment_meta.js';
+import { shopVariableOptions, SHOP_VARIABLE_GROUP, SHOP_VARIABLE_GROUP_LEGACY } from './market_shop_variable.js';
 export { renderShopGameNative,restoreShopGameCorrections,serializeShopGameCorrections } from './market_shop_game_base.js';
 export { restoreShopNonstandard,serializeShopNonstandard } from './market_shop_nonstandard.js';
 export { shopItemRecord, restoreShopNative, serializeShopNative,preserveShopNative } from './market_shop_native.js';
@@ -59,10 +59,12 @@ function prefixOption(line, loader) {
     }
     
     if (Number(key) === 103) {
-      const native = clean(line.text).match(/^スキルレベル\+(\d+)\((\d+)系列職業\)$/);
-      if (!native) continue;
-      const jobName = loader.master?.specialTokens?.jobtype?.[native[2]]?.replace(/―/g,'ー');
-      const amount = Number(native[1]);
+      const normalized = clean(line.text);
+      const native = normalized.match(/^スキルレベル\+(\d+)\((\d+)系列職業\)$/);
+      const namedJob = normalized.match(/^(.+)スキルレベル\+(\d+)$/);
+      if (!native && !namedJob) continue;
+      const jobName = (native ? loader.master?.specialTokens?.jobtype?.[native[2]] : namedJob[1])?.replace(/―/g,'ー');
+      const amount = Number(native ? native[1] : namedJob[2]);
       const expected = clean(tier.effect).replace(/\[(\d+)~(\d+)\]/g, (_,a,b) => amount >= Number(a) && amount <= Number(b) ? String(amount) : 'invalid');
       if (!jobName || expected !== clean(jobName + ' スキルレベル +' + amount)) continue;
       const jobs = Object.entries(loader.master?.jobs || {}).filter(([,job]) => Array.isArray(job) && clean(job[1]) === clean(jobName));
@@ -143,47 +145,12 @@ function shopScroll(lines, record, data) {
   return { type: matches[0].type, id: matches[0].id, stage };
 }
 
-const VARIABLE_OPTIONS = '変更可能なオプション';
-const SCORPION_BASE_OP_IDS = {
-  scorpion_limit_phys_pct: 704, scorpion_limit_magic_pct: 706,
-  scorpion_limit_phys_flat: 703, scorpion_limit_magic_flat: 705,
-  scorpion_final_def_ignore: 756, scorpion_magic_cap: 733,
-  scorpion_strong_damage: 755, scorpion_strong_rate: 462, scorpion_attack: 460,
-  magic_dmg: 201, magic_weak: 194, def_pct: 351, hp_pct: 352, cp_pct: 353,
-  str_flat: 63, wiz_flat: 64, int_flat: 65, con_flat: 66, agi_flat: 67, chs_flat: 68, luc_flat: 69,
-};
-
-function scorpionShopOptions(lines, itemId, loader) {
-  if (!lines?.length || lines.length > 3) fail('蠍王の指輪の変更可能なオプションが不正です');
-  const slots = [null, null, null];
-  for (const line of lines) {
-    const label = typeof line.label === 'string' && /^([1-3])次$/.exec(line.label);
-    if (!label) fail('変更可能なオプションの枠が不正です');
-    const index = Number(label[1]) - 1;
-    if (slots[index] || (line.slot != null && line.slot !== index + 1)) fail('変更可能なオプションの枠が不正です');
-    const observed = clean(line.text);
-    const matches = [];
-    for (const def of getOpsForRing(itemId, index)) {
-      const opId = SCORPION_BASE_OP_IDS[def.key];
-      const template = shopNativeTemplate(loader, { slotKind: 'base', opId });
-      if (!template) continue;
-      def.values.forEach((value, tier) => {
-        if (clean(formatOpText(template, [value])) === observed) matches.push({ abrKey: def.key, abrTier: tier });
-      });
-    }
-    if (matches.length !== 1) fail('変更可能なオプションの効果または値を復元できません');
-    slots[index] = matches[0];
-  }
-  return slots;
-}
-
 export function detailToShopEntry(detail, record, loader, seirenData, scrollData) {
   if (!record || record.id !== detail.item_id || clean(record.name) !== clean(detail.name)) fail('装備データが一致しません');
   if (!Number.isSafeInteger(detail.quantity) || detail.quantity < 1) fail('商品の個数が不正です');
   if (detail.notes?.length) fail('この商品の強化は取り込みに未対応です');
   const scorpion = record.id === 14460;
-  const allowed = new Set(['基本オプション','称号オプション','固有オプション','Nx解放オプション','魔力注入']);
-  if (scorpion) allowed.add(VARIABLE_OPTIONS);
+  const allowed = new Set(['基本オプション','称号オプション','固有オプション','Nx解放オプション','魔力注入', SHOP_VARIABLE_GROUP, SHOP_VARIABLE_GROUP_LEGACY]);
   if (detail.smelting_level > 0) allowed.add(`製錬 +${detail.smelting_level}`);
   allowed.add('異界強化');
   if(detail.nonstandard){allowed.add('非規格オプション');allowed.add('錬成オプション');}
@@ -194,14 +161,19 @@ export function detailToShopEntry(detail, record, loader, seirenData, scrollData
     groups.set(group.name, group.lines);
   }
   const entry = { itemId: record.id, revisions: [null,null,null], ops: [], nxActive: !!detail.nx, nxUnlockedCount: 0 };
-  if (scorpion) {
-    if (detail.nx || detail.nonstandard) fail('蠍王の指輪の装備形式が不正です');
-    entry.customBaseOps = scorpionShopOptions(groups.get(VARIABLE_OPTIONS), record.id, loader);
-  }
+  const hasVariable = groups.has(SHOP_VARIABLE_GROUP) || groups.has(SHOP_VARIABLE_GROUP_LEGACY);
+  if ((scorpion || hasVariable) && (detail.nx || detail.nonstandard)) fail('変更可能なオプションの装備形式が不正です');
+  Object.assign(entry, shopVariableOptions(groups, record.id, loader));
   if (groups.has('魔力注入')) entry.scroll = shopScroll(groups.get('魔力注入'), record, scrollData);
   const base = [...(groups.get('基本オプション') || [])];
   const unique = [...(groups.get('固有オプション') || [])];
   const nx = [...(groups.get('Nx解放オプション') || [])];
+  
+  if (!unique.length && groups.has(SHOP_VARIABLE_GROUP_LEGACY) && base.length === 2 &&
+      record.opSlots?.some(slot => slot.slotKind === 'op' && slot.opId === 978) &&
+      clean(base[1].text) === '9番目のスロットにのみ着用可') unique.push(base.pop());
+  const frozenRingLegacy = record.id === 13310 && !unique.length && base.length === 3;
+  if (frozenRingLegacy) unique.push(...base.splice(0));
 
   
   const carving=base.find(line=>/^刻印(?:\[carving_name\])?レベル\d+$/.test(clean(line.text)));
@@ -226,16 +198,20 @@ export function detailToShopEntry(detail, record, loader, seirenData, scrollData
     if (slot.slotKind === 'nxop' && slot.pos >= (detail.nx?.available || 0)) continue;
     const lines = slot.slotKind === 'base' ? base : slot.slotKind === 'op' ? unique : slot.slotKind === 'nxop' ? nx : null;
     if (!lines) fail('この装備の効果形式は未対応です');
+    const legacyBaseEffect = frozenRingLegacy && slot.slotKind === 'op' ? { 140: 196, 104: 109, 41: 74 }[slot.opId] : null;
     const template = carvingLevel!=null&&slot.slotKind==='base'&&slot.opId===773?'刻印[carving_name]レベル[0]':shopNativeTemplate(loader,slot);
     if (!template) fail('装備効果の定義がありません');
     let candidates = [];
     const vals = slot.vals || [];
-    const range = vals[0];
     const carvingBase=carvingLevel!=null&&slot.slotKind==='base';
     const matchValues=carvingBase?vals.map(v=>slot.opId===773&&!Array.isArray(v)?v:carvingLevel):vals;
     for (let i = 0; i < lines.length; i++) {
       if (slot.slotKind === 'nxop' && lines[i].slot !== slot.pos + 1) continue;
       let values=inverseShopNative(template,matchValues,lines[i].text,slot.opId);
+      if (!values && legacyBaseEffect != null) {
+        const legacyTemplate = shopNativeTemplate(loader, { slotKind: 'base', opId: legacyBaseEffect });
+        if (legacyTemplate) values = inverseShopNative(legacyTemplate, matchValues, lines[i].text, legacyBaseEffect);
+      }
       if (!values && !scorpion) values=inverseShopNative(shopEffectText(template),matchValues,shopEffectText(lines[i].text),slot.opId);
       if(!values&&slot.opId===1051&&vals[2]===2141&&clean(lines[i].text)==='バジリスクパス発動')values=vals.slice();
       if(values)candidates.push({i,value:values[0],values});
@@ -248,7 +224,7 @@ export function detailToShopEntry(detail, record, loader, seirenData, scrollData
         lines.splice(index,1); continue;
       }
     }
-    if(!candidates.length&&!carvingBase&&!scorpion){
+    if(!candidates.length&&!carvingBase&&!scorpion&&!frozenRingLegacy){
       const fixed=fixedShopGameValues(slot,loader);
       const kind=slot.slotKind==='base'?'基本オプション':'固有オプション';
       const peers=record.opSlots.filter(s=>s.slotKind===slot.slotKind),original=groups.get(kind)||[];
@@ -345,6 +321,10 @@ export function createShop({ inventory, restore, recalculate, changed, sourceOpt
       if (!Number.isSafeInteger(ledger.reduce((n,r) => n + r.gold,0) + gold)) fail('合計金額が大きすぎます');
       busy = true; const revision = generation; let inv, purchase;
       try {
+        if (record && !Object.values(loader.master.jobs).some(([job, , gender]) => {
+          const character = { job, gender };
+          return isJobAllowed(record, character) && (resolveItemPart(record) === 9 || resolveEquipSlot(record, character));
+        })) fail('このアイテムは装備できません');
         const data = product.detail.smelting_level > 0 ? await seirenData() : undefined;
         if (revision !== generation || !isCurrent()) fail('購入を中断しました');
         const scrolls = product.detail.groups.some(group => group.name === '魔力注入') ? await scrollData() : undefined;

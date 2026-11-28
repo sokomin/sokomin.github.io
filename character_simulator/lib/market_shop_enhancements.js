@@ -64,7 +64,10 @@ export function shopEnhancements(detail, record, groups, seirenData,loader) {
           const companionCritMatch = partKey === 'body' && stage === 10 && thresholds[index] === 10 &&
             name.name === '(召喚獣・ペット)被ダメージ時、クリティカルダメージ減少' &&
             resolved?.statId === 'petPhysCritDamageReduce' && resolved.value === value;
-          const labelMatch=companionCritMatch||[`${label}${value}%`,`${label}${value}`].some(text=>seirenLabel(text)===seirenLabel(line.text));
+          const companionCrushingMatch = partKey === 'foot' && thresholds[index] === 5 &&
+            name.name === '(召喚獣・ペット)物理攻撃決定打抵抗（％）' &&
+            resolved?.statId === 'petPhysCrushingResist' && resolved.value === value;
+          const labelMatch=companionCritMatch||companionCrushingMatch||[`${label}${value}%`,`${label}${value}`].some(text=>seirenLabel(text)===seirenLabel(line.text));
           const standard=render&&clean(render(value))===clean(line.text)||resolved&&shopModelKey(resolved,loader)!=null&&shopModelKey(resolved,loader)===shopModelKey({familyId},loader)&&resolved.value===value;
           if(!standard&&!labelMatch)continue;
           if(!standard&&labelMatch&&resolved){(result.shopObservedSeiren||=[]).push({index,text:line.text,label:line.label});matches.push({...resolved,source:'ui.seiren',seirenName:line.text,seirenTier:tier,displayOnly:!!resolved.isDisplayOnly});continue;}
