@@ -9,6 +9,7 @@ import { fixedShopGameValues,restoreShopGameCorrections,renderShopGameNative } f
 import { resolveEquipSlot, resolveItemPart } from './slot_resolver.js';
 import { isJobAllowed } from './equipment_meta.js';
 import { shopVariableOptions, SHOP_VARIABLE_GROUP, SHOP_VARIABLE_GROUP_LEGACY } from './market_shop_variable.js';
+import { buildMarketNpcopSlot, NPCOP_STATS } from './npcop_enhancement.js';
 export { renderShopGameNative,restoreShopGameCorrections,serializeShopGameCorrections } from './market_shop_game_base.js';
 export { restoreShopNonstandard,serializeShopNonstandard } from './market_shop_nonstandard.js';
 export { shopItemRecord, restoreShopNative, serializeShopNative,preserveShopNative } from './market_shop_native.js';
@@ -34,6 +35,16 @@ export function honText(gold) {
 }
 
 function prefixOption(line, loader) {
+  if (Object.hasOwn(line, 'amplified_npcop')) {
+    const label = typeof line.label === 'string' ? clean(line.label) : '';
+    const option = buildMarketNpcopSlot(line.amplified_npcop?.id, line.amplified_npcop?.stat, line.slot, label);
+    const stat = NPCOP_STATS[option.npcEnhancement.stat];
+    const text = option.value != null
+      ? `${stat} ステータスを ${option.value.toLocaleString('ja-JP')}ほど増加させる。`
+      : `${stat} ステータスを ${option.divisor}レベル当たり、${option.addValue}ほど増加させる。`;
+    if (label !== clean(option.name) || clean(line.text) !== clean(text)) fail('宿命OPの効果が一致しません');
+    return option;
+  }
   const families = loader.optionPrefix?.families;
   const found = [];
   let named=false;
@@ -248,7 +259,17 @@ export function detailToShopEntry(detail, record, loader, seirenData, scrollData
   if (!detail.nonstandard && (base.length || unique.length || nx.length)) fail('復元できない効果が残っています');
   const prefixes = groups.get('称号オプション') || [];
   if (prefixes.length > 3) fail('称号オプション数が不正です');
-  entry.ops = prefixes.map(line => prefixOption(line, loader));
+  if (prefixes.some(line => Object.hasOwn(line, 'amplified_npcop'))) {
+    entry.ops = [null, null, null];
+    for (const line of prefixes) {
+      if (!Number.isInteger(line.slot) || line.slot < 1 || line.slot > 3 || entry.ops[line.slot - 1]) {
+        fail('称号オプション枠が不正です');
+      }
+      entry.ops[line.slot - 1] = prefixOption(line, loader);
+    }
+  } else {
+    entry.ops = prefixes.map(line => prefixOption(line, loader));
+  }
   if(detail.quantity>1)entry.shopQuantity=detail.quantity;
   Object.assign(entry, shopEnhancements(detail, record, groups, seirenData,loader));
   return entry;

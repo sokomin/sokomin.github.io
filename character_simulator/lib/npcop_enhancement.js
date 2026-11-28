@@ -59,6 +59,35 @@ export function removeOptionAt(ops, index, prefix) {
 }
 const FIXED = [[0, '', 250], [1, 'ケルベロス', 500], [2, 'ドラゴート', 700], [3, '骸骨王', 1000], [4, 'ハシュラム', 1250], [5, 'タビアクート', 1500], [6, 'スザルアンギール', 1750], [7, 'シュミット', 2000]];
 const RATIO = [[0, '', 2, 3], [4, '神々しい太陽', 3, 4], [5, 'かき回す神龍', 5, 6], [6, '深い静寂', 11, 12], [7, '偉大な者', 1, 1]];
+const AMPLIFIED_STAT_IDS = ['str', 'agi', 'con', 'int', 'wiz', 'chs', 'luc'];
+
+export function buildMarketNpcopSlot(titleId, statIndex, slot, observedName) {
+  const fixed = Number.isInteger(titleId) && titleId >= 961 && titleId <= 967;
+  const ratio = Number.isInteger(titleId) && titleId >= 968 && titleId <= 971;
+  const stat = Number.isInteger(statIndex) ? AMPLIFIED_STAT_IDS[statIndex] : undefined;
+  if ((!fixed && !ratio) || !stat || !Number.isInteger(slot) || slot < 1 || slot > 3) {
+    throw Error('宿命OPの段階・能力値が不正です。');
+  }
+  const stage = titleId - (fixed ? 960 : 964);
+  const tier = npcStages({ kind: fixed ? 'fixed' : 'ratio' }).find(t => t.stage === stage);
+  const name = titleId === 966 && observedName === '[スザルアンキール]' ? observedName : `[${tier.name}]`;
+  return {
+    familyId: fixed ? 1075 : 1076,
+    rowId: titleId,
+    name,
+    ...(fixed ? { value: tier.value } : { addValue: tier.value, divisor: tier.divisor }),
+    npcEnhancement: { stage, stat, marketSlot: slot },
+  };
+}
+
+function restoreMarketNpcopSlot(op, stage, stat, slot) {
+  const restored = buildMarketNpcopSlot(op.rowId, AMPLIFIED_STAT_IDS.indexOf(stat), slot, op.name);
+  if (restored.familyId !== op.familyId || restored.npcEnhancement.stage !== stage ||
+      restored.name !== op.name || slot !== op.npcEnhancement.marketSlot) {
+    throw Error('宿命OPの段階・能力値が不正です。');
+  }
+  return restored;
+}
 
 export function npcSource(op, prefix) {
   const family = prefix?.families?.[String(op?.familyId)];
@@ -74,6 +103,9 @@ export function npcStages(source) {
 }
 
 export function buildNpcopSlot(op, stage, stat, prefix, item, index, master) {
+  if (op?.npcEnhancement && Object.hasOwn(op.npcEnhancement, 'marketSlot')) {
+    return restoreMarketNpcopSlot(op, stage, stat, index + 1);
+  }
   const source = npcSource(op, prefix);
   if (!source) throw Error('強化できる宿命OPを選択してください。');
   if (!Number.isInteger(stage) || !npcStages(source).some(t => t.stage === stage) || !NPCOP_STATS[stat] || (stage === 0 && stat !== source.stat)) throw Error('宿命OPの段階・能力値が不正です。');
@@ -89,12 +121,24 @@ export function buildNpcopSlot(op, stage, stat, prefix, item, index, master) {
 
 export function npcEffect(op, prefix, level = 0) {
   if (op?.npcEnhancement == null) return null;
-  const source = npcSource(op, prefix);
   const { stage, stat } = op.npcEnhancement;
-  const tier = source && npcStages(source).find(t => t.stage === stage && stage > 0);
-  if (!tier || !NPCOP_STATS[stat]) throw Error('宿命OPの段階・能力値が不正です。');
-  const value = source.kind === 'fixed' ? tier.value : Math.floor(Math.min(2000, Math.max(0, level)) * tier.value / tier.divisor);
-  return { stat, value, name: `[${tier.name}]`, effect: source.kind === 'fixed' ? `${NPCOP_STATS[stat]} +${tier.value}` : `${NPCOP_STATS[stat]} +${tier.value} / レベル${tier.divisor}`, layer: source.kind === 'fixed' ? 'sum' : 'lvLinked' };
+  let name, amount, divisor;
+  if (Object.hasOwn(op.npcEnhancement, 'marketSlot')) {
+    const slot = restoreMarketNpcopSlot(op, stage, stat, op.npcEnhancement.marketSlot);
+    name = slot.name;
+    amount = slot.value ?? slot.addValue;
+    divisor = slot.divisor;
+  } else {
+    const source = npcSource(op, prefix);
+    const tier = source && npcStages(source).find(t => t.stage === stage && stage > 0);
+    if (!tier || !Object.hasOwn(NPCOP_STATS, stat)) throw Error('宿命OPの段階・能力値が不正です。');
+    name = `[${tier.name}]`;
+    amount = tier.value;
+    divisor = tier.divisor;
+  }
+  const value = divisor ? Math.floor(Math.min(2000, Math.max(0, level)) * amount / divisor) : amount;
+  const effect = `${NPCOP_STATS[stat]} +${amount}` + (divisor ? ` / レベル${divisor}` : '');
+  return { stat, value, name, effect, layer: divisor ? 'lvLinked' : 'sum' };
 }
 
 export function renderNpcopControls(document, op, prefix, index) {
