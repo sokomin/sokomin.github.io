@@ -165,10 +165,11 @@ export function calcOpValue(opOrSlot, inv, source, LvTemp, character) {
       }
 
       const hasStatsArray = Array.isArray(family.stat.stats) && family.stat.stats.length > 0;
+      const isSmeltedBaseDefense = source === 'seiren' && Number(opOrSlot.familyId) === 25 && family.stat.id === 'def';
       return {
         value:         v,
         constant:      0,
-        statId:        family.stat.id || null,
+        statId:        isSmeltedBaseDefense ? 'defFlat' : (family.stat.id || null),
         stats:         hasStatsArray ? family.stat.stats : undefined,
         layer:         hasStatsArray ? 'sumAll' : layer,
         multiplier:    1,
@@ -235,7 +236,7 @@ export function calcOpValue(opOrSlot, inv, source, LvTemp, character) {
       return {
         value:         v,
         constant:      0,
-        statId:        base.baseStat.id,
+        statId:        Number(opOrSlot.opId) === 0 && base.baseStat.id === 'def' ? 'defFlat' : base.baseStat.id,
         layer:         base.baseStat.layer || 'sum',
         multiplier:    1,
         isDisplayOnly: false,
@@ -406,6 +407,7 @@ function computeLvLinkedValue(base, slot, LvTemp) {
 
 export function applyOpToSTTemp(STTemp, calc, item) {
   if (!calc || calc.isDisplayOnly) return;
+  if (calc.source === 'item.base' && calc.statId === 'defFlat' && Number.isFinite(item?.combat?.def)) return;
 
   
   if (Array.isArray(calc.axisResults) && calc.axisResults.length) {

@@ -60,10 +60,32 @@
     const date = range ? dateRangeText(item.firstDate, item.lastDate) : dateText(item.date);
     return `<li><a class="detail-offer${selected ? " is-selected" : ""}" href="?${esc(params.toString())}" data-offer="${esc(target.id)}" data-date="${esc(target.date || "")}"${selected ? ' aria-current="true"' : ""}><span class="detail-offer-name">${esc(item.display_name)}</span><strong class="detail-offer-price">${esc(price)}</strong><span class="detail-badges">${badges(target)}${offers.length > 1 ? `<span class="detail-badge">${offers.length.toLocaleString("ja-JP")}出品</span>` : ""}${date ? `<span class="detail-badge">${esc(date)}</span>` : ""}</span></a></li>`;
   }
+  const SKILL_TITLE_JOBS = [
+    "剣士", "戦士", "ウィザード", "ウルフマン", "ビショップ", "追放天使",
+    "シーフ", "武道家", "ランサー", "アーチャー", "ビーストテイマー", "サマナー",
+    "プリンセス", "リトルウィッチ", "ネクロマンサー", "悪魔", "霊術師", "闘士",
+    "光奏師", "獣人", "メイド", "黒魔術師", "マスケッティア", "アルケミスト",
+    "キャプテン", "キャノニア",
+  ];
+  function skillTitleText(text) {
+    if (typeof text !== "string") return text;
+    const match = /^(スキルレベル\+[0-9]+)\((0|[1-9][0-9]?)系列職業\)$/.exec(text);
+    const job = match && match[0] === text && SKILL_TITLE_JOBS[Number(match[2])];
+    return job ? job + " " + match[1] : text;
+  }
   function renderDetail(item, offers = [item]) {
     if (excludedPrice(item.price)) return "";
     offers = offers.filter((offer) => !excludedPrice(offer.price));
-    const groups = (item.groups || []).map((group) => `<section class="detail-option-group"><h3>${esc(group.name)}</h3><ul>${group.lines.map((line) => `<li class="${line.active === false ? "is-sealed" : ""}">${line.slot ? `<span class="detail-slot">${line.slot}.</span> ` : ""}${line.label ? `<span class="detail-option-label">${esc(line.label)}</span> ` : ""}${esc(line.text)}${line.active === false ? ' <span class="detail-seal">封印</span>' : ""}</li>`).join("")}</ul></section>`).join("");
+    const groups = (item.groups || []).map((group) => {
+      if (!Array.isArray(group?.lines)) return "";
+      const skillTitles = group.name === "称号オプション";
+      const lines = group.lines.map((line) => {
+        if (!line || typeof line !== "object") return "";
+        const text = skillTitles ? skillTitleText(line.text) : line.text;
+        return `<li class="${line.active === false ? "is-sealed" : ""}">${line.slot ? `<span class="detail-slot">${line.slot}.</span> ` : ""}${line.label ? `<span class="detail-option-label">${esc(line.label)}</span> ` : ""}${esc(text)}${line.active === false ? ' <span class="detail-seal">封印</span>' : ""}</li>`;
+      }).join("");
+      return `<section class="detail-option-group"><h3>${esc(group.name)}</h3><ul>${lines}</ul></section>`;
+    }).join("");
     const date = item.date.replace(/^(....)(..)(..)$/, "$1/$2/$3");
     const sales = offers.map((offer) => `<div class="detail-sale"><span>販売価格${offer.quantity > 1 ? ` / ${esc(offer.quantity.toLocaleString("ja-JP"))}個` : ""}</span><strong>${esc(priceText(offer.price))}</strong></div>`).join("");
     return `<article class="detail-tooltip">${sales}<p class="detail-capture-date">${esc(SERVERS[item.server] || "")} / ${esc(date)}</p><h2>${esc(item.display_name)}</h2><p class="detail-item-type">${esc(item.item_type)}</p>${groups}${(item.notes || []).map((note) => `<p class="detail-note">${esc(note)}</p>`).join("")}</article>`;
@@ -77,7 +99,18 @@
   }
   function variantIdentity(item) {
     const canonical = (value) => Array.isArray(value) ? value.map(canonical) : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])])) : value;
-    return JSON.stringify(canonical(Object.fromEntries(Object.entries(item).filter(([key]) => !["schema", "id", "server", "date", "price", "quantity"].includes(key)))));
+    const value = Object.fromEntries(Object.entries(item).filter(([key]) => !["schema", "id", "server", "date", "price", "quantity"].includes(key)));
+    if (Array.isArray(value.groups)) {
+      value.groups = value.groups.map((group) => {
+        if (group?.name !== "称号オプション" || !Array.isArray(group.lines)) return group;
+        const lines = group.lines.map((line) => {
+          const text = skillTitleText(line?.text);
+          return text === line?.text ? line : { ...line, text };
+        });
+        return { ...group, lines };
+      });
+    }
+    return JSON.stringify(canonical(value));
   }
   async function mapLimited(values, callback) {
     const results = new Array(values.length);

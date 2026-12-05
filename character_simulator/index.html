@@ -8394,15 +8394,13 @@ function renderPotionRecovery(equipped, lifeSpeedPercent) {
 
 function computeAbilitiesWithOmni(ch, finalStats, equipped, loader) {
   const eq = finalStats.equipped;
-  const { hpFlat = 0, defFlat = 0, weaponAtkFlat = 0 } = eq;
-  if (!hpFlat && !defFlat && !weaponAtkFlat) return computeAbilities(ch, finalStats, equipped, loader);
-  const defenseMultiplier = 1 + (eq.defPercent || 0) / 100;
+  const { hpFlat = 0, weaponAtkFlat = 0 } = eq;
+  if (!hpFlat && !weaponAtkFlat) return computeAbilities(ch, finalStats, equipped, loader);
   return computeAbilities(ch, {
     ...finalStats,
     equipped: {
       ...eq,
       hp: (eq.hp || 0) + hpFlat,
-      def: (eq.def || 0) + defFlat * defenseMultiplier,
       atkMinFlat: (eq.atkMinFlat || 0) + weaponAtkFlat,
       atkMaxFlat: (eq.atkMaxFlat || 0) + weaponAtkFlat,
     },
@@ -17634,7 +17632,7 @@ const SennoKisekiIncusedEquipment = (() => {
     return { label, stats, value, unit };
   };
   const note = (label) => e(label, null, null);
-  const baseDef = (value) => e('防御力', 'def', value);
+  const baseDef = (value) => e('防御力', 'defFlat', value);
   const stack10 = () => note('スタックアイテム +10個');
 
   function clampLv(n) {

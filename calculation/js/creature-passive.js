@@ -557,22 +557,20 @@ function searchPassiveSkill() {
         skillName: a2,
         skillLv: 0,
     }
-    skillData.forEach(function (e) {
-        if (e.mainId === a2) {
-            memo_main.push(e);
-            nameList += e.name
-            nameList += ", "
+    var selectable = new Set();
+    for (var input of document.querySelectorAll("input[onclick]")) {
+        var pick = /^setCreature\('(\d+)'\)$/.exec(input.getAttribute("onclick"));
+        if (pick && Number(pick[1]) < 9996) {
+            selectable.add(Number(pick[1]));
         }
-        if (e.sub1Id === a2) {
-            memo_sub.push(e);
-            nameList += e.name
-            nameList += ", "
-        }
-        if (e.sub2Id === a2) {
-            memo_sub.push(e);
-            nameList += e.name
-            nameList += ", "
-        }
+    }
+    skillData.forEach(function (creature) {
+        if (!selectable.delete(Number(creature.id))) return;
+        var isMain = creature.mainId === a2;
+        var isSub = subLevelFor(creature, a2) > 0;
+        if (isMain) memo_main.push(creature);
+        if (isSub) memo_sub.push(creature);
+        if (isMain || isSub) nameList += creature.name + ", ";
     });
     var match = matchSkill(memo_main, memo_sub, a2);
     tmpSkill.skillLv = match.best_slv;
@@ -590,61 +588,33 @@ function searchPassiveSkill() {
     greet4.innerHTML = '<p style="text-align: left">' + output2(skillset) + '</p>';
 
 }
-function matchSkill(main, sub, name) {
-    var result = {
-        matched: [], // その他(ロジック上出せる範囲で)
-        best: "[ ", //最大値
-        best_main: null,
-        best3: null,
-        best_slv: 0,
-    }
-    //メインは最大値を取るように選ぶ(それ以外は選ばない)
-    if (main.length > 0) {
-        var tmp_b = "";
-        main.forEach(function (e, index) {
-            if (e.mainLv > result.best_slv) {
-                result.best_slv = e.mainLv;
-                tmp_b = e.name;
-            }
-        });
-        result.best += (tmp_b + ", ");
-    }
-    //メインは確定したので、サブだけで組む。(ロジック上同じの２匹は選ばれない)
-    var best3 = [{ id: -1, name: "", slv: 0 }, { id: -1, name: "", slv: 0 }, { id: -1, name: "", slv: 0 }];
-    sub.forEach(function (e, index) {
-        if (e.sub1Id === name) {
-            if (e.sub1IdLv > best3[0].slv) {
-                best3[0] = { id: e.id, name: e.name, slv: e.sub1IdLv };
-                best3.sort(function (a, b) {
-                    if (a.slv > b.slv) {
-                        return 1;
-                    } else {
-                        return -1;
-                    }
-                });
-            }
-        }
-        if (e.sub2Id === name) {
-            if (e.sub2IdLv > best3[0].slv) {
-                best3[0] = { id: e.id, name: e.name, slv: e.sub2IdLv };
-                best3.sort(function (a, b) {
-                    if (a.slv > b.slv) {
-                        return 1;
-                    } else {
-                        return -1;
-                    }
-                });
-            }
-        }
-    });
+function subLevelFor(creature, skillId) {
+    return (creature.sub1Id === skillId ? creature.sub1IdLv : 0)
+         + (creature.sub2Id === skillId ? creature.sub2IdLv : 0)
+         + (creature.sub3Id === skillId ? creature.sub3IdLv : 0);
+}
 
-    //結果出力
-    result.best3 = best3;
-    best3.forEach(function (e) {
-        if (e.id !== -1) {
-            result.best += (e.name + ", ");
-            result.best_slv += parseInt(e.slv);
+function matchSkill(main, sub, skillId) {
+    const rankedSubs = sub.map(creature => ({
+        creature,
+        level: subLevelFor(creature, skillId)
+    })).sort((a, b) => b.level - a.level);
+
+    const result = { best: "[ ", best_slv: 0 };
+    for (const leader of main.length ? main : [null]) {
+        const members = rankedSubs
+            .filter(entry => entry.creature.id !== leader?.id)
+            .slice(0, 3);
+        const leaderLevel = leader ? leader.mainLv + subLevelFor(leader, skillId) : 0;
+        const level = members.reduce((sum, entry) => sum + entry.level, leaderLevel);
+
+        if (level > result.best_slv) {
+            result.best_slv = level;
+            result.best = "[ " + [
+                leader?.name ?? "メイン空欄",
+                ...members.map(entry => entry.creature.name)
+            ].join(", ");
         }
-    });
+    }
     return result;
-};
+}

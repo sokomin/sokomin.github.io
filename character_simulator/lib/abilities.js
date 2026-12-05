@@ -36,7 +36,8 @@ export function computeAbilities(character, finalStats, equippedItems, loader) {
   const hpPercent    = numOrZero(eq.hpPercent);
   const cpFlat       = numOrZero(eq.cp);
   const cpPercent    = numOrZero(eq.cpPercent);
-  const defFlat      = numOrZero(eq.def);
+  const baseDefense  = numOrZero(eq.defFlat);
+  const addedDefense = numOrZero(eq.def);
   const defPercent   = numOrZero(eq.defPercent);
   const atkMinFlat   = numOrZero(eq.atkMinFlat);
   const atkMaxFlat   = numOrZero(eq.atkMaxFlat);
@@ -79,7 +80,7 @@ export function computeAbilities(character, finalStats, equippedItems, loader) {
     }
   }
   const def = Math.floor(
-    (itemDefSum * (1 + defPercent / 100) + defFlat) * (1 + defStat / 100)
+    ((baseDefense + itemDefSum) * (1 + defPercent / 100) + addedDefense) * (1 + defStat / 100)
   );
 
   return {
