@@ -1,0 +1,161 @@
+<!doctype html>
+<!--
+  Material Design Lite
+  Copyright 2015 Google Inc. All rights reserved.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License
+-->
+<!-- Terms of use for original articles and guides on Redstone Sokomin: https://sokomin.github.io/information/p.html -->
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=960">
+  <title>REDSTONE用タイマー 赤石の民衆</title>
+  <meta name="description" content="REDSTONEのデイリーアラート、レイド予約、かけら交換予約を音で知らせるタイマーです。">
+  <link rel="stylesheet" href="../material.indigo-pink.min.css">
+  <link rel="stylesheet" href="css/redstone-timer.css">
+  <link rel="icon" href="../design/RedStoneLogo.png" sizes="32x32">
+  <link rel="canonical" href="https://sokomin.github.io/calculation/redstone-timer.html">
+  <script type="module" src="js/redstone-timer.mjs"></script>
+</head>
+<body>
+  <div class="mdl-layout mdl-js-layout mdl-layout--fixed-header">
+    <a id="container"></a>
+    <div class="android-header mdl-layout__header mdl-layout__header--waterfall">
+      <div class="mdl-layout__header-row">
+        <span class="android-title mdl-layout-title">
+          <a href="../index.html"><img class="android-logo-image" src="../design/logo3.png" alt="赤石の民衆"></a>
+        </span>
+        <div class="android-header-spacer mdl-layout-spacer"></div>
+        <form class="android-search-box mdl-textfield mdl-js-textfield mdl-textfield--expandable mdl-textfield--floating-label mdl-textfield--align-right" action="https://www.google.com/search" method="get">
+          <input type="hidden" name="sitesearch" value="sokomin.github.io">
+          <label class="mdl-button mdl-js-button mdl-button--icon" for="search-field" aria-label="サイト内検索">
+            <span class="rs-search-icon" aria-hidden="true"></span>
+          </label>
+          <div class="mdl-textfield__expandable-holder">
+            <input class="mdl-textfield__input" id="search-field" type="search" name="q" aria-label="サイト内検索" placeholder="サイト内検索" required>
+          </div>
+        </form>
+        <div class="android-navigation-container">
+          <nav class="android-navigation mdl-navigation" aria-label="サイト">
+            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="../index.html">ホーム</a>
+            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="../calculator.html">計算機</a>
+            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="../history.html">赤石史</a>
+            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="../link.html">リンク</a>
+          </nav>
+        </div>
+        <span class="android-mobile-title mdl-layout-title">
+          <a href="../index.html"><img class="android-logo-image" src="../design/logo3.png" alt="赤石の民衆"></a>
+        </span>
+        <button class="android-more-button mdl-button mdl-js-button mdl-button--icon" id="more-button" type="button" aria-label="サイトメニュー">⋮</button>
+        <ul class="mdl-menu mdl-js-menu mdl-menu--bottom-right" for="more-button">
+          <li class="mdl-menu__item"><a href="../calculator.html">計算機</a></li>
+          <li class="mdl-menu__item"><a href="../history.html">赤石史</a></li>
+          <li class="mdl-menu__item"><a href="../link.html">リンク</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="android-drawer mdl-layout__drawer">
+      <span class="mdl-layout-title"><h2>メニュー</h2></span>
+      <nav class="mdl-navigation" aria-label="カテゴリ">
+        <a class="mdl-navigation__link sokomin-layout-item" href="../item/item.html"><strong>アイテム</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-skill" href="../skill/skill.html"><strong>スキル</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-pt" href="../monster/monster.html"><strong>モンスター</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-pt" href="../secret/secret.html"><strong>ダンジョン</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-quest" href="../quest/quest.html"><strong>クエスト</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-guild" href="../guild/guild.html"><strong>ギルド</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-friend" href="../korea/korea-update.html"><strong>韓国情報</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-info" href="../information/information.html"><strong>雑学</strong></a>
+      </nav>
+    </div>
+    <main class="android-large-table mdl-layout__content rs-timer-content" data-first-view>
+      <nav class="rs-timer-breadcrumb" style="text-align:left" data-breadcrumb aria-label="パンくず">
+        <a href="../index.html">赤石の民衆</a>
+        <span aria-hidden="true"> &gt;&gt; </span>
+        <a href="../calculator.html">計算機</a>
+        <span aria-hidden="true"> &gt;&gt; </span>
+        <span aria-current="page">REDSTONE用タイマー</span>
+      </nav>
+      <div class="main-background mdl-typography--text-center korea-content">
+        <section class="rs-timer">
+          <h1>REDSTONE用タイマー</h1>
+          <fieldset class="rs-timer-card">
+            <legend>通知音</legend>
+            <div class="rs-timer-row">
+              <label for="timer-audio">音声ファイル</label>
+              <input id="timer-audio" type="file" accept="audio/*" aria-describedby="timer-audio-name" disabled>
+              <button id="timer-preview" type="button" disabled>試聴</button>
+            </div>
+            <p class="rs-timer-filename" id="timer-audio-name" role="status">音声ファイルを選択</p>
+            <div class="rs-timer-row">
+              <button class="rs-timer-primary" id="timer-toggle" type="button" disabled>有効にする</button>
+              <strong id="timer-status" role="status">通知オフ</strong>
+            </div>
+            <p>通知を有効にしたら、このページを開いておいてください。</p>
+            <dl class="rs-timer-next">
+              <dt>次の通知</dt><dd id="timer-next">—</dd>
+              <dt>最後の通知</dt><dd id="timer-last" role="status">—</dd>
+            </dl>
+            <p id="timer-error" class="rs-timer-error" role="alert"></p>
+          </fieldset>
+          <fieldset class="rs-timer-card" id="timer-controls" disabled>
+            <legend>通知時刻</legend>
+            <table id="table10">
+              <thead>
+                <tr><th scope="col">通知</th><th scope="col">時刻（日本時間）</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">デイリーアラート</th><td>毎時50分</td></tr>
+                <tr><th scope="row">レイド予約</th><td>毎時00分</td></tr>
+                <tr><th scope="row">かけら交換予約</th><td id="timer-weekly-state">曜日・時刻を設定</td></tr>
+              </tbody>
+            </table>
+            <form class="rs-timer-row" id="timer-weekly" aria-label="かけら交換予約">
+              <label>曜日
+                <select id="timer-day" required>
+                  <option value="">選択</option>
+                  <option value="0">日曜</option>
+                  <option value="1">月曜</option>
+                  <option value="2">火曜</option>
+                  <option value="3">水曜</option>
+                  <option value="4">木曜</option>
+                  <option value="5">金曜</option>
+                  <option value="6">土曜</option>
+                </select>
+              </label>
+              <label>時刻 <input id="timer-time" type="time" step="60" required></label>
+              <button class="rs-timer-primary" type="submit">保存</button>
+              <button type="button" id="timer-weekly-clear" disabled>解除</button>
+            </form>
+            <p id="timer-settings-error" class="rs-timer-error" role="alert"></p>
+          </fieldset>
+          <small>音声と設定はこのブラウザーに保存します。</small>
+          <noscript>通知を使うにはJavaScriptを有効にしてください。</noscript>
+        </section>
+      </div>
+      <br>
+      <br>
+      <br>
+      <br>
+      <br>
+      <footer class="android-footer mdl-mega-footer">
+        <span class="rs-site-rights">当サイトで利用している画像及びデータは、L&amp;K Co., Ltd.に帰属します。<br>
+          許可無くご利用又は転用する事は出来ませんので、予めご了承下さい。</span><br>
+        © L&amp;K Co., Ltd. All Rights Reserved.
+      </footer>
+      <!-- Copyright (c) This site is created by Sokomin. All Rights Reserved. -->
+    </main>
+  </div>
+  <script src="../material.min.js" defer></script>
+</body>
+</html>
