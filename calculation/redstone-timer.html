@@ -21,7 +21,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=960">
   <title>REDSTONE用タイマー 赤石の民衆</title>
-  <meta name="description" content="REDSTONEのデイリーアラート、レイド予約、かけら交換予約を音で知らせるタイマーです。">
+  <meta name="description" content="REDSTONEのデイリー、隔日デイリー、レイド予約、かけら交換予約を音で知らせるタイマーです。">
   <link rel="stylesheet" href="../material.indigo-pink.min.css">
   <link rel="stylesheet" href="css/redstone-timer.css">
   <link rel="icon" href="../design/RedStoneLogo.png" sizes="32x32">
@@ -106,6 +106,8 @@
               <dt>次の通知</dt><dd id="timer-next">—</dd>
               <dt>最後の通知</dt><dd id="timer-last" role="status">—</dd>
             </dl>
+            <p id="timer-alternate-notice" role="status"></p>
+            <button id="timer-alternate-silence" type="button" hidden>音を止めて作業開始</button>
             <p id="timer-error" class="rs-timer-error" role="alert"></p>
           </fieldset>
           <fieldset class="rs-timer-card" id="timer-controls" disabled>
@@ -115,7 +117,8 @@
                 <tr><th scope="col">通知</th><th scope="col">時刻（日本時間）</th></tr>
               </thead>
               <tbody>
-                <tr><th scope="row">デイリーアラート</th><td>毎時50分</td></tr>
+                <tr><th scope="row">デイリーアラート</th><td>毎日23:50</td></tr>
+                <tr><th scope="row">隔日デイリーアラート</th><td id="timer-alternate-state">予定日を設定</td></tr>
                 <tr><th scope="row">レイド予約</th><td>毎時00分</td></tr>
                 <tr><th scope="row">かけら交換予約</th><td id="timer-weekly-state">曜日・時刻を設定</td></tr>
               </tbody>
@@ -138,6 +141,22 @@
               <button type="button" id="timer-weekly-clear" disabled>解除</button>
             </form>
             <p id="timer-settings-error" class="rs-timer-error" role="alert"></p>
+          </fieldset>
+          <fieldset class="rs-timer-card" id="timer-alternate" disabled>
+            <legend>隔日デイリー</legend>
+            <div class="rs-timer-row" id="timer-alternate-actions" hidden>
+              <button type="button" id="timer-alternate-complete" class="rs-timer-primary">完了</button>
+              <button type="button" id="timer-alternate-postpone">1日延期</button>
+              <button type="button" id="timer-alternate-pause">隔日通知を停止</button>
+            </div>
+            <details id="timer-alternate-settings" open>
+              <summary>予定日の設定</summary>
+              <form id="timer-alternate-date-form" class="rs-timer-row">
+                <label>予定日 <input id="timer-alternate-date" type="date" required></label>
+                <button type="submit" class="rs-timer-primary">保存</button>
+              </form>
+            </details>
+            <p id="timer-alternate-error" class="rs-timer-error" role="alert"></p>
           </fieldset>
           <small>音声と設定はこのブラウザーに保存します。</small>
           <noscript>通知を使うにはJavaScriptを有効にしてください。</noscript>

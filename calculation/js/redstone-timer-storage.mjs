@@ -1,4 +1,4 @@
-import { dueAlerts, MINUTE } from "./redstone-timer-schedule.mjs";
+import { advanceAlternate, dueAlerts, MINUTE, unseenAlternatePhase } from "./redstone-timer-schedule.mjs";
 
 const storeName = "timer";
 
@@ -39,10 +39,19 @@ export function claimAlerts(db, now, firstMinute, isActive) {
     const transaction = db.transaction(storeName, "readwrite");
     const store = transaction.objectStore(storeName);
     const weekly = store.get("weekly");
+    const alternate = store.get("alternate");
     const ledger = store.get("delivered");
-    const claimed = [];
+    const claimed = { alerts: [], alternate: undefined, alternateStarted: false };
     ledger.onsuccess = () => {
+      claimed.alternate = alternate.result;
       if (!isActive()) return;
+
+      const phase = unseenAlternatePhase(now, claimed.alternate);
+      if (phase) {
+        claimed.alternate = { ...claimed.alternate, notice: { ...phase, active: true } };
+        claimed.alternateStarted = true;
+        store.put(claimed.alternate, "alternate");
+      }
 
       // Keep the recent occurrence IDs across reloads and serialize claims across tabs.
       const previous = ledger.result ?? {};
@@ -53,9 +62,32 @@ export function claimAlerts(db, now, firstMinute, isActive) {
         Math.abs(now - time) <= 2 * 24 * 60 * MINUTE));
       for (const { kind, time } of fresh) delivered[`${kind}:${time}`] = time;
       store.put(delivered, "delivered");
-      claimed.push(...fresh);
+      claimed.alerts.push(...fresh);
     };
     transaction.oncomplete = () => resolve(claimed);
+    transaction.onabort = () => reject(transaction.error);
+  });
+}
+
+export function updateAlternate(db, action, now, chosenDay, expected) {
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(storeName, "readwrite");
+    const store = transaction.objectStore(storeName);
+    const request = store.get("alternate");
+    let result;
+    request.onsuccess = () => {
+      const state = request.result;
+      if (state?.dueDay !== expected?.dueDay || state?.paused !== expected?.paused
+        || (action === "silence" && (state?.notice?.session !== expected?.notice?.session
+          || state?.notice?.phase !== expected?.notice?.phase))) {
+        result = { state, stale: true };
+        return;
+      }
+      const next = advanceAlternate(state, action, now, chosenDay);
+      result = { state: next, stale: false };
+      if (next !== state) store.put(next, "alternate");
+    };
+    transaction.oncomplete = () => resolve(result);
     transaction.onabort = () => reject(transaction.error);
   });
 }
