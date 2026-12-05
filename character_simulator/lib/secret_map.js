@@ -1,6 +1,25 @@
 import { getMonsterById } from './map_monster.js';
+import { getSecretMapMonsterModifier } from './map_monster_modifiers.js';
 
 const SECRET_MAP_DATA_URL = './lib/data/secret_maps.json';
+
+const phaseBosses = new Map([
+  ['GateofSun|000', [
+    { monsterId: 2208, lvMin: 1250, hpMul: 102171.05836189653, damageCutPct: 99 },
+  ]],
+  ['Starcasket_of_Quiet|000', [
+    { monsterId: 2251, lvMin: 1250, hpMul: 2554276.4590474134, damageCutPct: 99 },
+    { monsterId: 2254, name: '深淵の中の星、エルシュカ', lvMin: 1250, damageCutPct: 99.5 },
+  ]],
+  ['Tomb_of_Klippe|000', [
+    { monsterId: 2347, name: '大海をかき回すヌケロン', lvMin: 1250, hpMul: 2554276.4590474134, damageCutPct: 99 },
+  ]],
+]);
+
+const klippeMap = {
+  id: 'secret:Tomb_of_Klippe|000', key: 'Tomb_of_Klippe|000', secretId: 10203,
+  name: 'クリペの墓', rmdIndex: '000', levelMin: 1250, levelMax: 1250, monsters: [],
+};
 
 let loadPromise = null;
 let secretMaps = [];
@@ -13,7 +32,9 @@ export async function loadSecretMapIndex(url = SECRET_MAP_DATA_URL) {
     if (!response.ok) throw new Error('fetch failed: ' + url + ' status=' + response.status);
     const data = await response.json();
     if (!data || !Array.isArray(data.maps)) throw new Error('invalid secret map data');
-    secretMaps = data.maps.filter((map) => map && typeof map.id === 'string' && Array.isArray(map.monsters));
+    const maps = data.maps.filter((map) => map && typeof map.id === 'string' && Array.isArray(map.monsters));
+    if (!maps.some((map) => map.id === klippeMap.id)) maps.push(klippeMap);
+    secretMaps = maps;
     secretMapById = new Map(secretMaps.map((map) => [map.id, map]));
     return secretMaps;
   })();
@@ -40,15 +61,25 @@ export function getSecretMapMeta(id) {
   return secretMapById.get(String(id)) || null;
 }
 
+export function getSecretMonsterModifier(secretKey, monsterId) {
+  const base = getSecretMapMonsterModifier(secretKey);
+  const boss = phaseBosses.get(secretKey)?.find((row) => row.monsterId === monsterId);
+  if (!boss) return base;
+  return { ...base, hpMul: boss.hpMul ?? base.hpMul, damageCutPct: boss.damageCutPct };
+}
+
 export function getMonstersForSecretMap(id) {
   const map = getSecretMapMeta(id);
   if (!map) return [];
   const result = [];
-  for (const row of map.monsters) {
+  const bosses = phaseBosses.get(map.key) ?? [];
+  const missingBosses = bosses.filter((boss) => !map.monsters.some((row) => row.monsterId === boss.monsterId));
+  for (const row of [...map.monsters, ...missingBosses]) {
     const monster = getMonsterById(row.monsterId);
     if (!monster) continue;
     result.push({
       mapMobName: row.name || monster.name,
+      ...(bosses.some((boss) => boss.monsterId === row.monsterId) ? { bossEstimate: true } : {}),
       lvMin: Number(row.lvMin) || Number(map.levelMin) || 1,
       lvMax: Number(row.lvMax) || Number(row.lvMin) || Number(map.levelMin) || 1,
       width: 0,

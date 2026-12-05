@@ -4634,7 +4634,7 @@
                   <tr><th>攻撃速度%</th><td><input type="number" id="dmg-in-attackSpd" value="0" step="1"></td></tr>
                   <tr><th>スキルCT減少%</th><td><input type="number" id="dmg-in-skillCdReduce" value="0" step="1"></td></tr>
                   <tr><th>Mob防御力</th><td><input type="number" id="dmg-in-mobDef" value="0" step="1"></td></tr>
-                  <tr><th>敵ダメージカット%</th><td><input type="number" id="dmg-in-mobCut" value="0" step="1"></td></tr>
+                  <tr><th>敵ダメージカット%</th><td><input type="number" id="dmg-in-mobCut" value="0" step="0.1"></td></tr>
                 </tbody></table>
 
                 <details id="damage-ranzan-settings" hidden>
@@ -4704,7 +4704,7 @@
                   <tr><th><label id="damage-weaken-label" for="dmg-in-mEnemyWeaken">敵の属性弱化%</label></th><td><input type="number" id="dmg-in-mEnemyWeaken" value="0" step="1"></td></tr>
                   <tr><th>最終ダメ%</th><td><input type="number" id="dmg-in-mFinalDmg" value="0" step="1"></td></tr>
                   <tr><th>ブラッドレコード最終ダメ%</th><td><input type="number" id="dmg-in-mBloodFieldDmg" value="0" step="1" title="ブラッドレコード適用マップで発生する 「外側」 の最終ダメージ層。 通常の最終ダメ% とは別に独立して × (1+x/100) で乗算される。"></td></tr>
-                  <tr><th>敵ダメージカット%</th><td><input type="number" id="dmg-in-mMobCut" value="0" step="1"></td></tr>
+                  <tr><th>敵ダメージカット%</th><td><input type="number" id="dmg-in-mMobCut" value="0" step="0.1"></td></tr>
                   <tr><th>魔法致命打率%</th><td><input type="number" id="dmg-in-mCritRate" value="0" step="0.1"></td></tr>
                   <tr><th><label for="dmg-in-mCritDmg">魔法致命打ダメージ%</label></th><td><input type="number" id="dmg-in-mCritDmg" value="0" step="0.1"></td></tr>
                   <tr><th>魔法強打率%</th><td><input type="number" id="dmg-in-mStrongRate" value="0" step="0.1"></td></tr>
@@ -5176,7 +5176,7 @@ import {
 } from './lib/map_monster_modifiers.js';
 import {
   loadSecretMapIndex, searchSecretMaps,
-  getSecretMapMeta, getMonstersForSecretMap,
+  getSecretMapMeta, getMonstersForSecretMap, getSecretMonsterModifier,
 } from './lib/secret_map.js';
 import { applyMonsterLevel } from './lib/monster_level_calc.js';
 import { calculatePetFinalDamage, computePetStats, isPetCapableJob } from './lib/pet_calc.js';
@@ -8301,7 +8301,7 @@ function getCurrentMapMonsterModifier() {
   if (mapMonsterState.source === 'gvg') return null;
   if (mapMonsterState.source === 'secret') {
     const map = getSecretMapMeta(mapMonsterState.secretMapId);
-    return map ? getSecretMapMonsterModifier(map.key) : null;
+    return map ? getSecretMonsterModifier(map.key, mapMonsterState.selectedMobid) : null;
   }
   if (mapMonsterState.source === 'collapsed') {
     if (mapMonsterState.mapId == null || !getCollapsedMirrorMapType(mapMonsterState.mapId)) return null;
@@ -10912,6 +10912,7 @@ function bindMapMonsterControls() {
       mapMonsterState.selectedRowKey = mobRowKey(row);
       mapMonsterState.detailLv       = mapMonsterState.source === 'collapsed' ? 1250 : null;
       renderMonsterDetailFromRow(row);
+      if (mapMonsterState.source === 'secret') recalcAll().catch((e) => console.warn('[MapMonster] recalc failed:', e));
       scheduleAutosave();
     });
   }
@@ -11042,20 +11043,20 @@ function renderSecretMapSelection(secretMapId) {
     renderEmptyMapSelection('該当する秘密ダンジョンがありません');
     return;
   }
-  const si = map.subInfo || {};
+  const si = map.subInfo;
   const modifier = getSecretMapMonsterModifier(map.key);
   const info = $('mapmon-map-info');
   if (info) {
     info.innerHTML = '<div class="mapmon-mname">' + esc(map.name) + '</div>'
       + '<div>秘密ダンジョン / ID ' + esc(map.secretId) + ' / 最低Lv ' + esc(map.levelMin || '-') + '</div>'
-      + '<table class="mapmon-down-table"><thead>'
+      + (si ? '<table class="mapmon-down-table"><thead>'
       + '<tr><th>火</th><th>水</th><th>風</th><th>大地</th><th>光</th><th>闇</th><th>ステ低下</th><th>抵抗上限</th></tr>'
       + '</thead><tbody><tr><td>' + esc(si.dfi || 0) + '</td><td>' + esc(si.dwa || 0) + '</td><td>' + esc(si.dwi || 0)
       + '</td><td>' + esc(si.dea || 0) + '</td><td>' + esc(si.dli || 0) + '</td><td>' + esc(si.dda || 0)
-      + '</td><td>' + esc(si.st_down || 0) + '</td><td>' + esc(si.lbd || 90) + '%</td></tr></tbody></table>'
-      + '<div style="margin-top:4px;">モンスター補正: HP x' + esc(modifier.hpMul)
-      + ' / ダメージカット ' + esc(modifier.damageCutPct) + '%</div>'
-      + '<div style="margin-top:2px;color:#b0944c;">モンスターLvは配置データから取得できないため、初期値にダンジョン最低Lvを使用します。</div>';
+      + '</td><td>' + esc(si.st_down || 0) + '</td><td>' + esc(si.lbd || 90) + '%</td></tr></tbody></table>' : '')
+      + ((modifier.hpMul !== 1 || modifier.damageCutPct !== 0)
+        ? '<div style="margin-top:4px;">モンスター補正: HP x' + esc(modifier.hpMul)
+          + ' / ダメージカット ' + esc(modifier.damageCutPct) + '%</div>' : '');
   }
 
   const mobs = getMonstersForSecretMap(secretMapId);
@@ -11067,7 +11068,8 @@ function renderSecretMapSelection(secretMapId) {
     mobSel.disabled = false;
     mobSel.innerHTML = mobs.map((row, index) => {
       const lv = row.lvMin ? ` [初期Lv${row.lvMin}]` : '';
-      return '<option value="' + index + '">' + esc((row.mapMobName || row.monster.name) + lv) + '</option>';
+      const name = (row.mapMobName || row.monster.name) + (row.bossEstimate ? '（試算）' : '');
+      return '<option value="' + index + '">' + esc(name + lv) + '</option>';
     }).join('') || '<option value="">取得可能なモンスター情報なし</option>';
     let restoreIdx = -1;
     if (mapMonsterState.selectedRowKey) {
@@ -11195,7 +11197,7 @@ function renderMonsterDetailFromRow(row) {
   const leveled     = applyMonsterLevel(raw, lvCurrent, 0);
   const subAdjusted = applyMapSubInfoToMonster(leveled, meta?.subInfo);
   const modifier    = secretMeta
-    ? getSecretMapMonsterModifier(secretMeta.key)
+    ? getSecretMonsterModifier(secretMeta.key, raw.id)
     : getMapMonsterModifier(mapMonsterState.mapId);
   const final       = isCollapsed
     ? applyCollapsedMirrorMonsterStats(subAdjusted, mapMonsterState.mapId, lvCurrent)
@@ -11219,7 +11221,7 @@ function renderMonsterDetailFromRow(row) {
   html += '<div class="mapmon-detail">';
   html += '  <div class="mapmon-mob-img"><img src="' + esc(imgUrl) + '" onerror="this.style.display=\'none\'"></div>';
   html += '  <div class="mapmon-mob-meta">';
-  html += '    <div class="mapmon-mob-name">' + esc(row.mapMobName || raw.name) + '</div>';
+  html += '    <div class="mapmon-mob-name">' + esc((row.mapMobName || raw.name) + (row.bossEstimate ? '（試算）' : '')) + '</div>';
   if (raw.name && raw.name !== row.mapMobName) {
     html += '    <div class="mapmon-mob-name-db">(' + esc(raw.name) + ')</div>';
   }
