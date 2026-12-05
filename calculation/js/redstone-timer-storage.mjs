@@ -1,4 +1,4 @@
-import { advanceAlternate, dueAlerts, MINUTE, unseenAlternatePhase } from "./redstone-timer-schedule.mjs";
+import { advanceAlternate, dueAlerts, MINUTE, nextMinute, unseenAlternatePhase } from "./redstone-timer-schedule.mjs";
 
 const storeName = "timer";
 
@@ -34,12 +34,28 @@ export function writeSetting(db, key, value) {
   });
 }
 
+export function updateTimerSetting(db, kind, on, now) {
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(storeName, "readwrite");
+    const store = transaction.objectStore(storeName);
+    const request = store.get("enabledTimers");
+    let settings;
+    request.onsuccess = () => {
+      settings = { ...request.result, [kind]: on ? nextMinute(now) : false };
+      store.put(settings, "enabledTimers");
+    };
+    transaction.oncomplete = () => resolve(settings);
+    transaction.onabort = () => reject(transaction.error);
+  });
+}
+
 export function claimAlerts(db, now, firstMinute, isActive) {
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(storeName, "readwrite");
     const store = transaction.objectStore(storeName);
     const weekly = store.get("weekly");
     const alternate = store.get("alternate");
+    const settings = store.get("enabledTimers");
     const ledger = store.get("delivered");
     const claimed = { alerts: [], alternate: undefined, alternateStarted: false };
     ledger.onsuccess = () => {
@@ -55,7 +71,7 @@ export function claimAlerts(db, now, firstMinute, isActive) {
 
       // Keep the recent occurrence IDs across reloads and serialize claims across tabs.
       const previous = ledger.result ?? {};
-      const fresh = dueAlerts(now, firstMinute, weekly.result).filter(({ kind, time }) =>
+      const fresh = dueAlerts(now, firstMinute, weekly.result, settings.result).filter(({ kind, time }) =>
         !Object.hasOwn(previous, `${kind}:${time}`));
       if (!fresh.length) return;
       const delivered = Object.fromEntries(Object.entries(previous).filter(([, time]) =>
@@ -85,7 +101,8 @@ export function updateAlternate(db, action, now, chosenDay, expected) {
       }
       const next = advanceAlternate(state, action, now, chosenDay);
       result = { state: next, stale: false };
-      if (next !== state) store.put(next, "alternate");
+      if (next === undefined) store.delete("alternate");
+      else if (next !== state) store.put(next, "alternate");
     };
     transaction.oncomplete = () => resolve(result);
     transaction.onabort = () => reject(transaction.error);

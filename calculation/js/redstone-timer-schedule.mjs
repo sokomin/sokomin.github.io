@@ -1,6 +1,8 @@
 export const MINUTE = 60_000;
 export const DAY = 24 * 60 * MINUTE;
 const JST_OFFSET = 9 * 60 * MINUTE;
+const HOUR = 60 * MINUTE;
+const WEEK = 7 * DAY;
 const ALTERNATE_START = 23 * 60 + 50;
 const ALTERNATE_FINAL = 45;
 const ALTERNATE_END = 50;
@@ -38,25 +40,53 @@ function triggersAt(time, weekly) {
   return kinds;
 }
 
-export function dueAlerts(now, firstMinute, weekly) {
+export function timerAllows(settings, kind, time) {
+  const from = settings?.[kind];
+  return from !== false && (from === undefined || time >= from);
+}
+
+export function dueAlerts(now, firstMinute, weekly, settings) {
   const current = nextMinute(now) - MINUTE;
   // A delayed background callback can still deliver a recent alert.
   const earliest = Math.max(firstMinute, nextMinute(now - 90_000 - 1));
   const due = [];
   for (let time = earliest; time <= current; time += MINUTE) {
-    for (const kind of triggersAt(time, weekly)) due.push({ kind, time });
+    for (const kind of triggersAt(time, weekly)) {
+      if (timerAllows(settings, kind, time)) due.push({ kind, time });
+    }
   }
   return due;
 }
 
-export function nextAlert(now, weekly, alternate) {
+function nextOccurrence(start, anchor, interval) {
+  return anchor + Math.ceil((start - anchor) / interval) * interval;
+}
+
+export function nextAlert(now, weekly, alternate, settings) {
   const start = nextMinute(now);
-  for (let time = start; time < start + 60 * MINUTE; time += MINUTE) {
-    const kinds = triggersAt(time, weekly);
-    if (unseenAlternatePhase(time, alternate)) kinds.push("alternate");
-    if (kinds.length) return { time, kinds };
+  const candidates = {};
+  if (settings?.daily !== false) {
+    candidates.daily = nextOccurrence(Math.max(start, settings?.daily ?? start),
+      ALTERNATE_START * MINUTE - JST_OFFSET, DAY);
   }
-  throw new Error("Hourly alert missing");
+  if (settings?.raid !== false) {
+    candidates.raid = nextOccurrence(Math.max(start, settings?.raid ?? start), -JST_OFFSET, HOUR);
+  }
+  if (settings?.exchange !== false && validWeekly(weekly) && Number.isFinite(weekly.from)) {
+    const sunday = 3 * DAY - JST_OFFSET;
+    const anchor = sunday + weekly.day * DAY + weekly.hour * HOUR + weekly.minute * MINUTE;
+    candidates.exchange = nextOccurrence(Math.max(start, settings?.exchange ?? start, weekly.from), anchor, WEEK);
+  }
+  if (Number.isInteger(alternate?.dueDay) && !alternate.paused) {
+    const day = Math.max(alternate.dueDay, alternateSessionDay(start));
+    const opening = day * DAY - JST_OFFSET + ALTERNATE_START * MINUTE;
+    const final = (day + 1) * DAY - JST_OFFSET + ALTERNATE_FINAL * MINUTE;
+    candidates.alternate = [Math.max(start, opening), final, opening + DAY].find((time) =>
+      time >= start && unseenAlternatePhase(time, alternate));
+  }
+  const time = Math.min(...Object.values(candidates).filter(Number.isFinite));
+  if (!Number.isFinite(time)) return null;
+  return { time, kinds: Object.keys(candidates).filter((kind) => candidates[kind] === time) };
 }
 
 export function clockLabel(time) {
@@ -76,7 +106,7 @@ export function alternateSessionDay(time) {
 }
 
 export function alternatePhase(time, state) {
-  if (!state || state.paused) return null;
+  if (!Number.isInteger(state?.dueDay) || state.paused) return null;
   const { day, minute } = japanDayAndMinute(time);
   const session = minute <= ALTERNATE_END ? day - 1 : day;
   if (state.dueDay > session || (minute > ALTERNATE_END && minute < ALTERNATE_START)) return null;
@@ -96,9 +126,10 @@ export function advanceAlternate(state, action, now, chosenDay) {
     if (!Number.isInteger(chosenDay)) return state;
     return { dueDay: chosenDay, paused: state?.paused ?? false, notice: null };
   }
-  if (!state) return state;
   if (action === "pause") return { ...state, paused: true, notice: null };
-  if (action === "resume") return { ...state, paused: false, notice: null };
+  if (action === "resume") return Number.isInteger(state?.dueDay)
+    ? { ...state, paused: false, notice: null } : undefined;
+  if (!Number.isInteger(state?.dueDay)) return state;
   if (action === "silence") {
     if (!state.notice?.active) return state;
     return { ...state, notice: { ...state.notice, active: false } };

@@ -90,13 +90,19 @@
         <section class="rs-timer">
           <h1>REDSTONE用タイマー</h1>
           <fieldset class="rs-timer-card">
-            <legend>通知音</legend>
+            <legend>通知</legend>
             <div class="rs-timer-row">
               <label for="timer-audio">音声ファイル</label>
               <input id="timer-audio" type="file" accept="audio/*" aria-describedby="timer-audio-name" disabled>
               <button id="timer-preview" type="button" disabled>試聴</button>
+              <button id="timer-reset-audio" type="button" hidden disabled>既定音に戻す</button>
             </div>
-            <p class="rs-timer-filename" id="timer-audio-name" role="status">音声ファイルを選択</p>
+            <p class="rs-timer-filename" id="timer-audio-name" role="status">既定の通知音</p>
+            <div class="rs-timer-row">
+              <span id="timer-browser-label">ブラウザー通知</span>
+              <button class="rs-timer-switch" id="timer-browser" type="button" role="switch" aria-checked="false" aria-labelledby="timer-browser-label" disabled>OFF</button>
+            </div>
+            <p id="timer-browser-error" class="rs-timer-error" role="alert"></p>
             <div class="rs-timer-row">
               <button class="rs-timer-primary" id="timer-toggle" type="button" disabled>有効にする</button>
               <strong id="timer-status" role="status">通知オフ</strong>
@@ -114,15 +120,16 @@
             <legend>通知時刻</legend>
             <table id="table10">
               <thead>
-                <tr><th scope="col">通知</th><th scope="col">時刻（日本時間）</th></tr>
+                <tr><th scope="col">通知</th><th scope="col">時刻（日本時間）</th><th scope="col" class="rs-timer-switch-cell">ON/OFF</th></tr>
               </thead>
               <tbody>
-                <tr><th scope="row">デイリーアラート</th><td>毎日23:50</td></tr>
-                <tr><th scope="row">隔日デイリーアラート</th><td id="timer-alternate-state">予定日を設定</td></tr>
-                <tr><th scope="row">レイド予約</th><td>毎時00分</td></tr>
-                <tr><th scope="row">かけら交換予約</th><td id="timer-weekly-state">曜日・時刻を設定</td></tr>
+                <tr><th scope="row" id="timer-name-daily">デイリーアラート</th><td>毎日23:50</td><td class="rs-timer-switch-cell"><button type="button" class="rs-timer-switch" data-timer-kind="daily" role="switch" aria-checked="true" aria-labelledby="timer-name-daily">ON</button></td></tr>
+                <tr><th scope="row" id="timer-name-alternate">隔日デイリーアラート</th><td id="timer-alternate-state">予定日を設定</td><td class="rs-timer-switch-cell"><button type="button" class="rs-timer-switch" data-timer-kind="alternate" role="switch" aria-checked="true" aria-labelledby="timer-name-alternate">ON</button></td></tr>
+                <tr><th scope="row" id="timer-name-raid">レイド予約</th><td>毎時00分</td><td class="rs-timer-switch-cell"><button type="button" class="rs-timer-switch" data-timer-kind="raid" role="switch" aria-checked="true" aria-labelledby="timer-name-raid">ON</button></td></tr>
+                <tr><th scope="row" id="timer-name-exchange">かけら交換予約</th><td id="timer-weekly-state">曜日・時刻を設定</td><td class="rs-timer-switch-cell"><button type="button" class="rs-timer-switch" data-timer-kind="exchange" role="switch" aria-checked="true" aria-labelledby="timer-name-exchange">ON</button></td></tr>
               </tbody>
             </table>
+            <p id="timer-switch-error" class="rs-timer-error" role="alert"></p>
             <form class="rs-timer-row" id="timer-weekly" aria-label="かけら交換予約">
               <label>曜日
                 <select id="timer-day" required>
@@ -147,7 +154,6 @@
             <div class="rs-timer-row" id="timer-alternate-actions" hidden>
               <button type="button" id="timer-alternate-complete" class="rs-timer-primary">完了</button>
               <button type="button" id="timer-alternate-postpone">1日延期</button>
-              <button type="button" id="timer-alternate-pause">隔日通知を停止</button>
             </div>
             <details id="timer-alternate-settings" open>
               <summary>予定日の設定</summary>
@@ -171,6 +177,7 @@
         <span class="rs-site-rights">当サイトで利用している画像及びデータは、L&amp;K Co., Ltd.に帰属します。<br>
           許可無くご利用又は転用する事は出来ませんので、予めご了承下さい。</span><br>
         © L&amp;K Co., Ltd. All Rights Reserved.
+        <p>Kenney · Interface Sounds · <a href="audio/kenney-interface-sounds-license.txt">CC0 1.0</a></p>
       </footer>
       <!-- Copyright (c) This site is created by Sokomin. All Rights Reserved. -->
     </main>

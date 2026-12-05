@@ -1,11 +1,15 @@
-import { alternatePhase, alternateSessionDay, clockLabel, DAY, labels, nextAlert, nextMinute, validWeekly, weekdays } from "./redstone-timer-schedule.mjs";
-import { claimAlerts, openTimerStorage, readSetting, updateAlternate, writeSetting } from "./redstone-timer-storage.mjs";
+import { alternatePhase, alternateSessionDay, clockLabel, DAY, labels, nextAlert, nextMinute, timerAllows, validWeekly, weekdays } from "./redstone-timer-schedule.mjs";
+import { claimAlerts, openTimerStorage, readSetting, updateAlternate, updateTimerSetting, writeSetting } from "./redstone-timer-storage.mjs";
 
 const byId = (id) => document.getElementById(id);
 const toggle = byId("timer-toggle");
+const browserToggle = byId("timer-browser");
+const browserError = byId("timer-browser-error");
 const preview = byId("timer-preview");
 const fileInput = byId("timer-audio");
 const fileName = byId("timer-audio-name");
+const resetAudio = byId("timer-reset-audio");
+const defaultAudioUrl = new URL("../audio/confirmation_004.ogg", import.meta.url);
 const weeklyForm = byId("timer-weekly");
 const weeklyState = byId("timer-weekly-state");
 const dayInput = byId("timer-day");
@@ -26,18 +30,23 @@ const alternateNotice = byId("timer-alternate-notice");
 const alternateError = byId("timer-alternate-error");
 const alternateComplete = byId("timer-alternate-complete");
 const alternatePostpone = byId("timer-alternate-postpone");
-const alternatePause = byId("timer-alternate-pause");
 const alternateSilence = byId("timer-alternate-silence");
+const switches = Object.fromEntries(Array.from(document.querySelectorAll("[data-timer-kind]"),
+  (button) => [button.dataset.timerKind, button]));
 const alternateChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("redstone-timer-alternate") : null;
+const supportsBrowserNotices = typeof Notification !== "undefined" && "serviceWorker" in navigator;
 
 let db;
 let audioFile;
 let decoded;
+let defaultBuffer;
 let weekly;
 let alternate;
+let timerSettings;
 let context;
 let decoder;
 let source;
+let sourceKinds = [];
 let alternateSource;
 let alternateSourceDay;
 let enabled = false;
@@ -46,21 +55,38 @@ let wake;
 let pending = false;
 let ticking = false;
 let savingAlternate = false;
+let browserNotices = false;
+let browserNoticeSetup;
+let browserNoticeWorker;
+let savingBrowserNotices = false;
+const savingTimers = new Map();
 
 function showNext() {
-  if (!enabled) {
-    if (nextLabel.textContent !== "—") nextLabel.textContent = "—";
-    return;
-  }
-  const { time, kinds } = nextAlert(Date.now(), weekly, alternate);
-  const value = `${clockLabel(time)}　${kinds.map((kind) => labels[kind]).join("・")}`;
+  const next = enabled && nextAlert(Date.now(), weekly, alternate, timerSettings);
+  const value = next ? `${clockLabel(next.time)}　${next.kinds.map((kind) => labels[kind]).join("・")}` : "—";
   if (nextLabel.textContent !== value) nextLabel.textContent = value;
 }
 
+function showSwitch(kind, on) {
+  const button = switches[kind];
+  const checked = String(on);
+  if (button.getAttribute("aria-checked") === checked) return;
+  button.setAttribute("aria-checked", checked);
+  button.textContent = on ? "ON" : "OFF";
+}
+
+function showTimerSettings(settings) {
+  timerSettings = settings;
+  for (const kind of ["daily", "raid", "exchange"]) showSwitch(kind, settings?.[kind] !== false);
+  if (source && sourceKinds.length && sourceKinds.every((kind) => settings?.[kind] === false)) source.stop();
+  showNext();
+}
+
 function showAlternate(state) {
-  const firstSchedule = !alternate && state;
+  const hasSchedule = Number.isInteger(state?.dueDay);
+  const firstSchedule = hasSchedule && !Number.isInteger(alternate?.dueDay);
   alternate = state;
-  alternateActions.hidden = !state;
+  alternateActions.hidden = !hasSchedule;
   if (firstSchedule) {
     alternateDate.valueAsNumber = state.dueDay * DAY;
     alternateSettings.open = false;
@@ -69,10 +95,10 @@ function showAlternate(state) {
   const now = Date.now();
   const sessionDay = alternateSessionDay(now);
   let summary = "予定日を設定";
-  if (state) {
+  if (hasSchedule) {
     const date = new Date(state.dueDay * DAY);
     const day = `${date.getUTCFullYear()}/${date.getUTCMonth() + 1}/${date.getUTCDate()}`;
-    const status = state.paused ? "（停止中）" : state.dueDay < sessionDay ? "（繰越）" : "";
+    const status = !state.paused && state.dueDay < sessionDay ? "（繰越）" : "";
     summary = `${day} 23:50〜翌0:50${status}`;
   }
   if (alternateStatus.textContent !== summary) alternateStatus.textContent = summary;
@@ -85,13 +111,13 @@ function showAlternate(state) {
   if (alternateNotice.textContent !== message) alternateNotice.textContent = message;
   alternateSilence.hidden = !showingNotice;
   alternateSilence.disabled = savingAlternate;
-  const silenceLabel = ending ? "確認して音を止める" : "音を止めて作業開始";
+  const silenceLabel = session && !session.audio
+    ? (ending ? "確認" : "確認して作業開始")
+    : (ending ? "確認して音を止める" : "音を止めて作業開始");
   if (alternateSilence.textContent !== silenceLabel) alternateSilence.textContent = silenceLabel;
-  alternateComplete.disabled = savingAlternate || !state || state.dueDay > sessionDay;
+  alternateComplete.disabled = savingAlternate || !hasSchedule || state.dueDay > sessionDay;
   alternatePostpone.disabled = savingAlternate;
-  alternatePause.disabled = savingAlternate;
-  const pauseLabel = state?.paused ? "隔日通知を再開" : "隔日通知を停止";
-  if (alternatePause.textContent !== pauseLabel) alternatePause.textContent = pauseLabel;
+  showSwitch("alternate", !state?.paused);
   showNext();
 }
 
@@ -105,11 +131,111 @@ function showWeekly() {
   showNext();
 }
 
+function showAudioChoice() {
+  fileName.textContent = audioFile?.name ?? "既定の通知音";
+  if (resetAudio) resetAudio.hidden = !audioFile;
+}
+
 function setBusy(value) {
   pending = value;
-  toggle.disabled = value || !audioFile;
-  preview.disabled = value || !audioFile;
+  toggle.disabled = value;
+  preview.disabled = value;
   fileInput.disabled = value;
+  if (resetAudio) resetAudio.disabled = value;
+}
+
+function canNotify() {
+  return browserNotices && browserNoticeWorker?.active && Notification.permission === "granted";
+}
+
+function canPlay() {
+  return session?.audio && context?.state === "running";
+}
+
+function renderBrowserNotices() {
+  const on = Boolean(canNotify());
+  browserToggle.setAttribute("aria-checked", String(on));
+  browserToggle.textContent = on ? "ON" : "OFF";
+}
+
+function prepareBrowserNotices() {
+  browserNoticeSetup ??= navigator.serviceWorker.register(
+    new URL("../redstone-timer-notifications-sw.js", import.meta.url),
+    { scope: new URL("../redstone-timer.html", import.meta.url).href },
+  ).then(async (registration) => {
+    if (!registration.active) {
+      const worker = registration.installing || registration.waiting;
+      if (!worker) throw new Error("Notification worker unavailable");
+      await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => finish(reject), 10_000);
+        function finish(settle) {
+          clearTimeout(timeout);
+          worker.removeEventListener("statechange", check);
+          settle();
+        }
+        function check() {
+          if (worker.state === "activated") finish(resolve);
+          if (worker.state === "redundant") finish(reject);
+        }
+        worker.addEventListener("statechange", check);
+        check();
+      });
+    }
+    return registration;
+  }).catch((failure) => {
+    browserNoticeSetup = undefined;
+    throw failure;
+  });
+  return browserNoticeSetup;
+}
+
+async function applyBrowserNotices(on, allowPrompt = false) {
+  browserNotices = on;
+  if (on && supportsBrowserNotices) {
+    const permission = allowPrompt && Notification.permission === "default"
+      ? await Notification.requestPermission() : Notification.permission;
+    if (permission === "granted") {
+      browserNoticeWorker = await prepareBrowserNotices();
+    } else {
+      browserError.textContent = permission === "denied"
+        ? "ブラウザーのサイト設定で通知を許可してください。" : "ブラウザー通知を使うには通知を許可してください。";
+    }
+  }
+  renderBrowserNotices();
+}
+
+browserToggle.addEventListener("click", async () => {
+  if (savingBrowserNotices) return;
+  const previous = browserNotices;
+  const on = browserToggle.getAttribute("aria-checked") === "false";
+  savingBrowserNotices = true;
+  browserError.textContent = "";
+  try {
+    await applyBrowserNotices(on, true);
+    await writeSetting(db, "browserNotices", Boolean(canNotify()));
+    browserNotices = Boolean(canNotify());
+    alternateChannel?.postMessage("browserNotices");
+    if (enabled && !session.audio && !canNotify()) setEnabled(false);
+  } catch {
+    browserNotices = previous;
+    renderBrowserNotices();
+    browserError.textContent = "ブラウザー通知を設定できませんでした。もう一度お試しください。";
+  } finally {
+    savingBrowserNotices = false;
+  }
+});
+
+async function notifyBrowser(names, silent) {
+  if (!canNotify()) return;
+  try {
+    await browserNoticeWorker.showNotification("REDSTONE用タイマー", {
+      body: names.join("\n"),
+      icon: new URL("../../design/RedStoneLogo.png", import.meta.url).href,
+      silent,
+    });
+  } catch {
+    browserError.textContent = "ブラウザー通知を表示できませんでした。";
+  }
 }
 
 function audioContext() {
@@ -117,14 +243,25 @@ function audioContext() {
   return context;
 }
 
+async function loadDefaultAudio(audio) {
+  if (!defaultBuffer) {
+    const response = await fetch(defaultAudioUrl);
+    if (!response.ok) throw new Error("Default audio unavailable");
+    defaultBuffer = await audio.decodeAudioData(await response.arrayBuffer());
+  }
+  return defaultBuffer;
+}
+
 async function resumeFromClick() {
   const audio = audioContext();
   await audio.resume();
   if (audio.state !== "running") throw new Error("Audio unavailable");
-  decoded ??= await audio.decodeAudioData(await audioFile.arrayBuffer());
+  decoded ??= audioFile
+    ? await audio.decodeAudioData(await audioFile.arrayBuffer())
+    : await loadDefaultAudio(audio);
 }
 
-function playSound(loopDay) {
+function playSound(loopDay, kinds = []) {
   if (context.state !== "running") throw new Error("Audio suspended");
   const looping = loopDay !== undefined;
   if (looping) stopAlternateSound();
@@ -144,6 +281,7 @@ function playSound(loopDay) {
     alternateSourceDay = loopDay;
   } else {
     source = sound;
+    sourceKinds = kinds;
   }
 }
 
@@ -178,25 +316,39 @@ async function tick() {
   const activeSession = session;
   const stillActive = () => session === activeSession;
   try {
-    if (context.state !== "running") throw new Error("Audio suspended");
+    if (!canPlay() && !canNotify()) throw new Error("Notifications unavailable");
     const result = await claimAlerts(db, Date.now(), activeSession.firstMinute, () =>
-      stillActive() && context.state === "running");
+      stillActive() && (canPlay() || canNotify()));
     if (stillActive()) {
       showAlternate(result.alternate);
-      const names = result.alerts.map(({ kind, time }) => `${clockLabel(time)} ${labels[kind]}`);
+      const alerts = result.alerts.filter(({ kind, time }) =>
+        savingTimers.get(kind) !== false && timerAllows(timerSettings, kind, time));
+      const names = alerts.map(({ kind, time }) => `${clockLabel(time)} ${labels[kind]}`);
+      let sound = Boolean(canPlay());
+      if (sound) {
+        try {
+          if (result.alternateStarted) playSound(result.alternate.notice.session);
+          else if (names.length) playSound(undefined, alerts.map(({ kind }) => kind));
+        } catch (failure) {
+          if (!canNotify()) throw failure;
+          sound = false;
+        }
+      }
       if (result.alternateStarted) {
-        playSound(result.alternate.notice.session);
         names.push(`${clockLabel(Date.now())} ${labels.alternate}`);
         alternateChannel?.postMessage("alternate");
-      } else if (names.length) {
-        playSound();
       }
-      if (names.length) last.textContent = names.join("・");
+      if (names.length) {
+        last.textContent = names.join("・");
+        const noticeNames = result.alternateStarted && result.alternate.notice.phase === "final"
+          ? [...names.slice(0, -1), `${clockLabel(Date.now())} 隔日デイリーの終了確認`] : names;
+        void notifyBrowser(noticeNames, sound);
+      }
     }
   } catch {
     if (stillActive()) {
       setEnabled(false);
-      error.textContent = "通知音を鳴らせませんでした。もう一度有効にしてください。";
+      error.textContent = "通知できませんでした。設定を確認して、もう一度有効にしてください。";
     }
   } finally {
     ticking = false;
@@ -214,8 +366,15 @@ toggle.addEventListener("click", async () => {
   }
   setBusy(true);
   try {
-    await resumeFromClick();
-    session = { firstMinute: nextMinute(Date.now()) };
+    let audio = true;
+    try {
+      await resumeFromClick();
+    } catch (failure) {
+      if (!canNotify()) throw failure;
+      audio = false;
+      error.textContent = "通知音を再生できません。音声ファイルを選んでください。";
+    }
+    session = { firstMinute: nextMinute(Date.now()), audio };
     setEnabled(true);
     showNext();
     void tick();
@@ -256,9 +415,26 @@ fileInput.addEventListener("change", async () => {
     }
     audioFile = file;
     decoded = buffer;
-    fileName.textContent = file.name;
+    showAudioChoice();
   } catch {
     error.textContent = "この音声ファイルは再生できません。別のファイルを選んでください。";
+  } finally {
+    setBusy(false);
+  }
+});
+
+resetAudio?.addEventListener("click", async () => {
+  if (pending || !audioFile) return;
+  error.textContent = "";
+  setBusy(true);
+  try {
+    const replacement = session?.audio ? await loadDefaultAudio(context) : defaultBuffer;
+    await writeSetting(db, "audio", undefined);
+    audioFile = undefined;
+    decoded = replacement;
+    showAudioChoice();
+  } catch {
+    error.textContent = "既定音に戻せませんでした。もう一度お試しください。";
   } finally {
     setBusy(false);
   }
@@ -320,19 +496,47 @@ alternateForm.addEventListener("submit", (event) => {
 alternateComplete.addEventListener("click", () => void changeAlternate("completed"));
 alternatePostpone.addEventListener("click", () => void changeAlternate("postponed"));
 alternateSilence.addEventListener("click", () => void changeAlternate("silence"));
-alternatePause.addEventListener("click", () => void changeAlternate(alternate?.paused ? "resume" : "pause"));
+switches.alternate.addEventListener("click", () => void changeAlternate(alternate?.paused ? "resume" : "pause"));
 
-alternateChannel?.addEventListener("message", async () => {
+async function changeTimer(kind) {
+  if (savingTimers.has(kind)) return;
+  const on = timerSettings?.[kind] === false;
+  savingTimers.set(kind, on);
+  byId("timer-switch-error").textContent = "";
+  try {
+    showTimerSettings(await updateTimerSetting(db, kind, on, Date.now()));
+    alternateChannel?.postMessage("enabledTimers");
+  } catch {
+    byId("timer-switch-error").textContent = "通知設定を保存できませんでした。";
+  } finally {
+    savingTimers.delete(kind);
+  }
+}
+
+for (const kind of ["daily", "raid", "exchange"]) {
+  switches[kind].addEventListener("click", () => void changeTimer(kind));
+}
+
+alternateChannel?.addEventListener("message", async ({ data }) => {
   if (!db) return;
   try {
-    showAlternate(await readSetting(db, "alternate"));
-    if (enabled) void tick();
+    if (data === "enabledTimers") {
+      showTimerSettings(await readSetting(db, "enabledTimers"));
+    } else if (data === "browserNotices") {
+      browserError.textContent = "";
+      await applyBrowserNotices(await readSetting(db, "browserNotices") === true);
+      if (enabled && !session.audio && !canNotify()) setEnabled(false);
+    } else if (data === "alternate") {
+      showAlternate(await readSetting(db, "alternate"));
+      if (enabled) void tick();
+    }
   } catch {
-    alternateError.textContent = "隔日デイリーの設定を読み込めませんでした。";
+    byId("timer-switch-error").textContent = "通知設定を読み込めませんでした。";
   }
 });
 
 document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) renderBrowserNotices();
   if (enabled) void tick();
   else if (!document.hidden) showAlternate(alternate);
 });
@@ -341,17 +545,26 @@ window.addEventListener("pagehide", () => setEnabled(false));
 
 try {
   db = await openTimerStorage();
-  const [savedAudio, savedWeekly, savedAlternate] = await Promise.all([
+  const [savedAudio, savedWeekly, savedAlternate, savedTimers, savedBrowserNotices] = await Promise.all([
     readSetting(db, "audio"), readSetting(db, "weekly"), readSetting(db, "alternate"),
+    readSetting(db, "enabledTimers"), readSetting(db, "browserNotices"),
   ]);
   audioFile = savedAudio;
   weekly = savedWeekly;
-  if (audioFile) fileName.textContent = audioFile.name;
+  showAudioChoice();
   showWeekly();
   showAlternate(savedAlternate);
+  showTimerSettings(savedTimers);
   byId("timer-controls").disabled = false;
   alternateControls.disabled = false;
   setBusy(false);
+  browserToggle.disabled = !supportsBrowserNotices;
+  if (supportsBrowserNotices && savedBrowserNotices) {
+    savingBrowserNotices = true;
+    void applyBrowserNotices(true).catch(() => {
+      browserError.textContent = "ブラウザー通知を準備できませんでした。";
+    }).finally(() => { savingBrowserNotices = false; });
+  }
 } catch {
   error.textContent = "設定を読み込めません。ブラウザーの保存設定を確認してください。";
 }
