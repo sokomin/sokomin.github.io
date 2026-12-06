@@ -2518,6 +2518,25 @@
     @media (max-width: 900px) { .guild-tab-layout { grid-template-columns: 1fr; } }
     @media (max-width: 640px) { .guild-statue-grid { grid-template-columns: 1fr; } }
   </style>
+<style>
+  .full-build-controls, .full-build-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .full-build-controls { margin-top: 8px; }
+  .full-build-controls select { max-width: 100%; }
+  #full-build-dialog {
+    box-sizing: border-box;
+    width: min(28rem, calc(100% - 24px));
+    max-height: calc(100% - 24px);
+    padding: 16px;
+    border: 1px solid #8b6a28;
+    border-radius: 6px;
+    background: #fff8e7;
+    color: #382709;
+  }
+  #full-build-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+  #full-build-dialog h3 { margin: 0; font-size: 1rem; }
+  #full-build-dialog button { min-height: 44px; }
+  #full-build-dialog-status:empty { display: none; }
+</style>
 </head>
 <body>
 
@@ -3504,6 +3523,15 @@
                     <span id="preset-status" role="status" aria-live="polite" style="margin-left:auto; font-size:11px; color:#a08858"></span>
                   </div>
                   <div id="preset-description" style="font-size:11px; margin-top:6px; color:#a08858;"></div>
+                  <div class="full-build-controls">
+                    <select id="full-build-select" aria-label="フルビルド">
+                      <option value="necro-conjurer-20261201" data-job="14">ネクロマンサー／ストレンジコンジュラー（物理強打・召喚）</option>
+                      <option value="necro-psychologist-20261201" data-job="14">ネクロマンサー／ウィキッドサイコロジスト（闇呪い）</option>
+                      <option value="necro-tuner-20261201" data-job="14">ネクロマンサー／デモニックチューナー（幻影・耐久）</option>
+                    </select>
+                    <button type="button" id="full-build-open" disabled>このビルドをセット</button>
+                    <span id="full-build-status" role="status"></span>
+                  </div>
                 </div>
                 <div class="light-panel">
                   <h4>セッション (保存/読込)</h4>
@@ -5136,6 +5164,17 @@
 
 <div id="item-detail-popup" class="item-detail-popup"></div>
 
+<dialog id="full-build-dialog" aria-labelledby="full-build-title" aria-describedby="full-build-warning">
+  <h3 id="full-build-title"></h3>
+  <p id="full-build-warning">職業・装備・スキルなど、現在の設定とブラウザーの保存を上書きします。</p>
+  <div class="full-build-actions">
+    <button type="button" id="full-build-backup">現在の設定をダウンロード</button>
+    <button type="button" id="full-build-apply">適用</button>
+    <button type="button" id="full-build-cancel" autofocus>キャンセル</button>
+  </div>
+  <p id="full-build-dialog-status" role="status"></p>
+</dialog>
+
 <script type="module">
 import { createShop, restoreShopAvailability, serializeShopAvailability, restoreShopBf, serializeShopBf, renderShopBfEditor, restoreShopNx, serializeShopNx, preserveShopNx, renderShopNxSelection, shopSeirenFamily, shopItemRecord, restoreShopNative, serializeShopNative, preserveShopNative, restoreShopNonstandard, serializeShopNonstandard, restoreShopSeiren, serializeShopSeiren, renderShopGameNative, restoreShopGameCorrections, serializeShopGameCorrections } from './lib/market_shop.js';
 import { mountMarketShop } from './lib/market_shop_search_ui.js';
@@ -5145,6 +5184,7 @@ import { DataLoader } from './lib/data_loader.js';
 import { setLoader, Item, Op, OpPrefix, iterateAllOps } from './lib/item_api.js';
 import { Inventory, newInventoryItem } from './lib/inventory.js';
 import { presetsForJob, defaultPresetForJob, validateEquipmentPresets, distributeEquipmentPreset, equipEquipmentPreset } from './lib/equipment_presets.js';
+import { SLOT_DEFINITIONS } from './lib/preset_codec.js';
 import { resolveEquipSlot, resolveItemPart } from './lib/slot_resolver.js';
 import { makeItem, seirenUnlockedCount } from './lib/make_item.js';
 import { newCharacter } from './lib/character.js';
@@ -8459,7 +8499,7 @@ function applyMapEffectsToCharacter(f, subInfo) {
   f.equipped.__attrResistCap = Number(subInfo.lbd) || 90;
 }
 
-const recalcAll = serialTaskQueue(recalcAllNow);
+const recalcAll = serialTaskQueue((options) => options?.settleOnly ? undefined : recalcAllNow(options));
 function calcPotionHealingPerSecond(health, potionSpeedPercent, lifeSpeedPercent = 0) {
   const con = Math.max(0, Number(health) || 0);
   const potionSpeed = Math.min(255, Math.max(0, Number(potionSpeedPercent) || 0));
@@ -8506,7 +8546,7 @@ function collectMagicLimitBreak(equipped, nativePct, setPct, titlePct, potential
   };
 }
 
-async function recalcAllNow() {
+async function recalcAllNow({ strict = false } = {}) {
   const ch = readCharacter();
   const barrelAttackPct = DamageCalc.barrelAttackPct(ch.job);
 
@@ -9015,7 +9055,10 @@ async function recalcAllNow() {
   IncomingDamageCalc.syncFromCharacter(f.equipped, wisdomBonus, ATTR_RESIST_CAP);
   FirstAidCalc.syncFromCharacter(f.equipped, ab.hpMax);
   try { DamageCalc.syncFromCharacter(ch, f, ab, barrelAttackPct, scrollSummary); }
-  catch (e) { console.warn('[DamageCalc] sync failed:', e); }
+  catch (e) {
+    if (strict) throw e;
+    console.warn('[DamageCalc] sync failed:', e);
+  }
 
   
   try { MissionBook._rerender(); }
@@ -10073,6 +10116,13 @@ async function restoreInventoryEntry(entry) {
 
 async function loadSnapshotCalculationData(data) {
   const loads = [];
+  const creatures = data.creature;
+  const hasEquippedCreature = Array.isArray(creatures?.inventory)
+    ? Array.isArray(creatures.equipped) && creatures.equipped.some((index) => index != null && creatures.inventory[index]?.id)
+    : Array.isArray(creatures?.slots) && creatures.slots.some((slot) => slot?.id);
+  if (hasEquippedCreature || Object.values(creatures?.book?.registered || {}).some(Boolean)) {
+    loads.push(['クリーチャー', loadCreatureDataOnce()]);
+  }
   if (data.minipet?.compositionId || (Array.isArray(data.minipet?.slots) && data.minipet.slots.some((slot) => slot?.petId))) loads.push(['ミニペット', loadMinipetDataOnce()]);
   if (Object.values(data.omniSkill?.levels || {}).some((lv) => Number(lv) > 0)) loads.push(['オムニスキル', OmniSkill.ensureDataLoaded()]);
   const results = await Promise.allSettled(loads.map(([, promise]) => promise));
@@ -10086,30 +10136,38 @@ async function loadSnapshotCalculationData(data) {
   return failed;
 }
 
+async function prepareSnapshot(data) {
+  const parsed = deserializeSession(data);
+  const shopCheck = createShop({});
+  shopCheck.reset(data.settings?.marketShop || []);
+  const hasConvertedNx = parsed.inventory?.some((item) => Array.isArray(item?.nxUnlockedOps)
+    && item.nxUnlockedOps.some((op) => op?.name && op.value != null && !String(op.converter || '').startsWith('nonstandard-')));
+  if (hasConvertedNx) await loadOpConvertData();
+  const calculationDataFailures = await loadSnapshotCalculationData(data);
+  const restoredInventory = new Inventory(INVENTORY_MAX);
+  for (const entry of (parsed.inventory || [])) {
+    const inv = await restoreInventoryEntry(entry);
+    if (!inv) throw new Error(`アイテム ${entry?.itemId} を復元できません`);
+    const added = entry.slotIndex == null ? restoredInventory.add(inv) : restoredInventory.addAt(inv, entry.slotIndex);
+    if (!added) throw new Error('インベントリの個体位置が重複または範囲外です');
+    if (entry.equippedSlot === 'job_armor') {
+      inv.equippedSlot = [...restoredInventory.items()].some((other) => other !== inv && other.equippedSlot === 'body') ? null : 'body';
+    } else inv.equippedSlot = entry.equippedSlot || null;
+  }
+  return { parsed, calculationDataFailures, restoredInventory };
+}
+
 async function loadSnapshot(data, sourceLabel) {
   if (!data) { setSessionStatus(`${sourceLabel || ''} 保存データ無し`); return; }
-  let parsed;
-  try { parsed = deserializeSession(data); }
+  let prepared;
+  try { prepared = await prepareSnapshot(data); }
   catch (err) { setSessionStatus('読込失敗: ' + err.message); return; }
+  await applySnapshot(data, prepared);
+  const { parsed, calculationDataFailures } = prepared;
+  setSessionStatus(calculationDataFailures.length ? `${sourceLabel || ''} 読込: ${calculationDataFailures.join('・')}の効果を取得できません。再読込してください。` : `${sourceLabel || ''} 読込完了: inv=${parsed.inventory?.length || 0} 件`);
+}
 
-  try { const shopCheck = createShop({}); shopCheck.reset(data.settings?.marketShop || []); }
-  catch (err) { setSessionStatus('読込失敗: ' + err.message); return; }
-  const calculationDataFailures = await loadSnapshotCalculationData(data);
-
-  
-  const restoredInventory = new Inventory(INVENTORY_MAX);
-  try {
-    for (const entry of (parsed.inventory || [])) {
-      const inv = await restoreInventoryEntry(entry);
-      if (!inv) throw new Error(`アイテム ${entry.itemId} を復元できません`);
-      const added = entry.slotIndex == null ? restoredInventory.add(inv) : restoredInventory.addAt(inv, entry.slotIndex);
-      if (!added) throw new Error('インベントリの個体位置が重複または範囲外です');
-      if (entry.equippedSlot === 'job_armor') {
-        inv.equippedSlot = [...restoredInventory.items()].some((other) => other !== inv && other.equippedSlot === 'body') ? null : 'body';
-      } else inv.equippedSlot = entry.equippedSlot || null;
-    }
-  } catch (err) { setSessionStatus('読込失敗: ' + err.message); return; }
-
+async function applySnapshot(data, { parsed, restoredInventory }, { damageDb, strict = false, deferSkillFrame = false, selectedItem = null } = {}) {
   setSettingsState(data.settings);
   buildOpSearchIndex();
   refreshCurrentOpSearchResults();
@@ -10118,7 +10176,7 @@ async function loadSnapshot(data, sourceLabel) {
   if (data.skills && typeof data.skills === 'object') {
     skillStates = normalizeSkillStatesMap(data.skills);
     const frame = $('skill-frame');
-    if (skillFrameLoaded && skillStates[skillFrameLoaded]) {
+    if (!deferSkillFrame && skillFrameLoaded && skillStates[skillFrameLoaded]) {
       postSkillRestore(frame, skillFrameLoaded, skillStates[skillFrameLoaded]);
     }
   } else {
@@ -10247,21 +10305,20 @@ async function loadSnapshot(data, sourceLabel) {
 
 
   for (const inv of [...inventory.items()]) inventory.remove(inv.slotIndex);
-  selectedInv = null;
+  selectedInv = selectedItem;
   for (const inv of restoredInventory.items()) inventory.addAt(inv, inv.slotIndex);
   marketShop.reset(data.settings?.marketShop || []);
   marketShopUI?.reset();
   invalidateFeasibleCache();
-  if (data.damageCalc) await DamageCalc.setState(data.damageCalc);
+  if (data.damageCalc) await DamageCalc.setState(data.damageCalc, damageDb);
   else {
     DamageCalc.resetCannonInputs();
     DamageCalc.resetRanzanDistance();
     DamageCalc.resetScrollInputs();
   }
   IncomingDamageCalc.setState(data.incomingDamageCalc);
-  await recalcAll();
+  await recalcAll({ strict });
   await refreshItemList();
-  setSessionStatus(calculationDataFailures.length ? `${sourceLabel || ''} 読込: ${calculationDataFailures.join('・')}の効果を取得できません。再読込してください。` : `${sourceLabel || ''} 読込完了: inv=${parsed.inventory?.length || 0} 件`);
 }
 
 let sessionStatusTimer = null;
@@ -10279,6 +10336,7 @@ function scheduleAutosave() {
   if (suppressAutosave) return;
   clearTimeout(autosaveTimer);
   autosaveTimer = setTimeout(() => {
+    autosaveTimer = null;
     const data = buildSnapshot();
     if (saveToLocalStorage(SESSION_KEY, data)) {
       
@@ -12528,15 +12586,17 @@ function bindTabBar() {
 }
 
 
-let skillStates = {};       
-let skillFrameLoaded = '';  
+let skillStates = {};
+let skillFrameLoaded = '';
 let skillFrameExpected = '';
+let skillFrameLoadedUrl = '';
 let skillFramePending = null;
 
 
 const SKILL_TRANS_TYPE_IDS  = [900, 1000, 1100, 1200, 1300];
 const SKILL_TRANS_LEVEL_IDS = [901, 1001, 1101, 1201, 1301];
 const SKILL_BRIDGE_CHANNEL = 'rs-character-simulator.skill.v1';
+const NECRO_SKILL_LAYOUT = 'necro-awakenings-2024';
 const SKILL_VALID_FILES = new Set(Object.values(JOB_SKILL_SIMULATOR_MAP).map((m) => m.file));
 
 function clampSkillIndex(value) {
@@ -12544,9 +12604,10 @@ function clampSkillIndex(value) {
   return Math.max(0, Math.min(200, n));
 }
 
-function normalizeSkillState(raw) {
+function normalizeSkillState(raw, file) {
   const state = { rebirth: 0, mq1: 0, mq2: 0, questBonus: '', ids: {}, trans: {} };
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return state;
+  if (file === 'necro' && raw.layout === NECRO_SKILL_LAYOUT) state.layout = raw.layout;
   state.rebirth = clampSkillIndex(raw.rebirth);
   state.mq1 = clampSkillIndex(raw.mq1);
   state.mq2 = clampSkillIndex(raw.mq2);
@@ -12564,7 +12625,7 @@ function normalizeSkillStatesMap(raw) {
   const out = {};
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
   for (const [file, state] of Object.entries(raw)) {
-    if (SKILL_VALID_FILES.has(file)) out[file] = normalizeSkillState(state);
+    if (SKILL_VALID_FILES.has(file)) out[file] = normalizeSkillState(state, file);
   }
   return out;
 }
@@ -12575,60 +12636,78 @@ function postSkillRestore(frame, file, state) {
     channel: SKILL_BRIDGE_CHANNEL,
     type: 'restore',
     file,
-    state: normalizeSkillState(state),
+    state: normalizeSkillState(state, file),
   }, '*');
 }
 
 function handleSkillFrameMessage(event) {
+  if (fullBuildApplying) return;
   const frame = $('skill-frame');
   if (!frame?.contentWindow || event.source !== frame.contentWindow) return;
   const msg = event.data;
   if (!msg || msg.channel !== SKILL_BRIDGE_CHANNEL || !SKILL_VALID_FILES.has(msg.file)) return;
+  const job = JOB_SKILL_SIMULATOR_MAP[readSelectedJobId()];
+  if (msg.file !== job?.file) return;
   if (msg.file !== skillFrameLoaded && msg.file !== skillFrameExpected) return;
+  if (msg.file === 'necro' && msg.state?.layout !== skillStates[msg.file]?.layout) return;
   if (msg.type === 'ready') {
     if (skillStates[msg.file]) postSkillRestore(frame, msg.file, skillStates[msg.file]);
     else {
-      skillStates[msg.file] = normalizeSkillState(msg.state);
+      skillStates[msg.file] = normalizeSkillState(msg.state, msg.file);
       scheduleAutosave();
     }
     return;
   }
   if (msg.type === 'state') {
-    skillStates[msg.file] = normalizeSkillState(msg.state);
+    skillStates[msg.file] = normalizeSkillState(msg.state, msg.file);
     scheduleAutosave();
   }
 }
 window.addEventListener('message', handleSkillFrameMessage);
 
 async function refreshSkillFrame() {
+  while (skillFramePending) await skillFramePending;
+  if (!isSkillTabActive()) return;
   const frame = $('skill-frame');
   if (!frame) return;
   const jobId = Number($('ch-job').value) || 0;
   const m = JOB_SKILL_SIMULATOR_MAP[jobId];
   if (!m) return;
-  
-  if (m.file === skillFrameLoaded) return;
-  if (skillFramePending) return;
 
   const fullUrl = `${SKILL_SIM_BASE}skill_${m.file}2023.html${m.isBack ? '?' : ''}`;
-  skillFrameExpected = m.file;
+  const stateKey = m.file;
+  const layout = skillStates[stateKey]?.layout;
+  const frameKey = layout ? fullUrl + '#' + layout : fullUrl;
+  if (stateKey === skillFrameLoaded && frameKey === skillFrameLoadedUrl) return;
+
+  skillFrameExpected = stateKey;
   skillFramePending = (async () => {
     try {
-      const srcdoc = await buildSkillSrcdoc(m);
-      
+      const srcdoc = await buildSkillSrcdoc(m, layout);
+
       await new Promise((resolve) => {
         frame.addEventListener('load', resolve, { once: true });
         frame.removeAttribute('src');
         frame.srcdoc = srcdoc;
       });
-      skillFrameLoaded = m.file;
-      const saved = skillStates[m.file];
-      if (saved) postSkillRestore(frame, m.file, saved);
+      skillFrameLoaded = stateKey;
+      skillFrameLoadedUrl = frameKey;
+      const saved = skillStates[stateKey];
+      if (saved) postSkillRestore(frame, stateKey, saved);
     } catch (err) {
+      if (layout) {
+        console.warn('skill simulator fetch failed:', err);
+        frame.removeAttribute('src');
+        frame.srcdoc = '<p lang="ja">スキルを読み込めませんでした。</p>';
+        skillFrameLoaded = '';
+        skillFrameLoadedUrl = '';
+        return;
+      }
       console.warn('skill simulator fetch failed, fallback to raw iframe src:', err);
       frame.removeAttribute('srcdoc');
       frame.src = fullUrl;
-      skillFrameLoaded = m.file;  
+      skillFrameLoaded = stateKey;
+      skillFrameLoadedUrl = fullUrl;
     } finally {
       skillFramePending = null;
     }
@@ -12636,7 +12715,37 @@ async function refreshSkillFrame() {
 }
 
 const SOKOMIN_BASE = 'https://sokomin.github.io/';
-async function buildSkillSrcdoc(m) {
+const NECRO_AWAKENING_ROWS = `
+<script>
+  Object.assign(SS, {
+    2: ["恐怖の幻影", 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    3: ["死霊術", 3, 2, 6, 0, 0, 0, 0, 0, 0, 0, 0],
+    4: ["不淨な力", 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    5: ["死の香り", 5, 37, 12, 12, 12, 0, 0, 0, 0, 0, 0],
+    9: ["奇妙な裁縫", 4, 8, 6, 14, 3, 0, 0, 0, 0, 0, 0],
+    10: ["吸血の呪い", 5, 4, 6, 7, 18, 0, 0, 0, 0, 0, 0],
+    11: ["嫌み", 2, 1, 3, 2, 3, 0, 0, 0, 0, 0, 0],
+    14: ["悪言", 4, 12, 6, 48, 6, 0, 0, 0, 0, 0, 0],
+    15: ["無気力化", 5, 24, 12, 19, 6, 0, 0, 0, 0, 0, 0],
+    16: ["苦痛の呪い", 2, 1, 6, 0, 0, 0, 0, 0, 0, 0, 0],
+    17: ["呪われた球体", 3, 16, 6, 11, 3, 0, 0, 0, 0, 0, 0],
+    20: ["荒廃化", 5, 37, 12, 12, 12, 0, 0, 0, 0, 0, 0],
+    21: ["ライフスティール", 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    22: ["怨霊捕食", 1, 2, 3, 6, 3, 0, 0, 0, 0, 0, 0],
+    24: ["烈火の怒り", 4, 8, 6, 23, 12, 17, 6, 0, 0, 0, 0],
+    51: ["古代死霊術", 6, 3, 50, 0, 50, 0, 1, 0, 1, 0, 1],
+    52: ["不淨な冒涜", 6, 4, 50, 0, 50, 0, 1, 0, 1, 0, 1],
+    53: ["パフュームオブデス", 6, 5, 50, 0, 50, 0, 1, 0, 1, 0, 1],
+    54: ["苦痛の円陣", 6, 16, 50, 0, 50, 0, 1, 0, 1, 0, 1],
+    55: ["呪われた宝珠", 6, 17, 50, 0, 50, 0, 1, 0, 1, 0, 1],
+    56: ["不淨な荒廃化", 6, 20, 50, 0, 50, 0, 1, 0, 1, 0, 1],
+    57: ["デビルミラージュ", 6, 6, 50, 0, 50, 0, 1, 0, 1, 0, 1],
+    58: ["ダメージリンク", 6, 7, 50, 0, 50, 0, 1, 0, 1, 0, 1],
+    59: ["闇よりの使徒", 6, 8, 50, 0, 50, 0, 1, 0, 1, 0, 1]
+  });
+<\/script>`;
+async function buildSkillSrcdoc(m, layout) {
+  const necro = layout === NECRO_SKILL_LAYOUT;
 
   const baseUrl = `${SKILL_SIM_BASE}skill_${m.file}2023.html`;
   const fullUrl = baseUrl + (m.isBack ? '?' : '');
@@ -12665,6 +12774,7 @@ async function buildSkillSrcdoc(m) {
   (function () {
     var CHANNEL = ${JSON.stringify(SKILL_BRIDGE_CHANNEL)};
     var FILE = ${JSON.stringify(m.file)};
+    var LAYOUT = ${JSON.stringify(layout)};
     var TRANS_TYPES = ${JSON.stringify(SKILL_TRANS_TYPE_IDS)};
     var TRANS_LEVELS = ${JSON.stringify(SKILL_TRANS_LEVEL_IDS)};
     var sendTimer = null;
@@ -12680,6 +12790,7 @@ async function buildSkillSrcdoc(m) {
         mq2: selectedIndex('MQ2Skill'),
         questBonus: '', ids: {}, trans: {}
       };
+      if (LAYOUT) state.layout = LAYOUT;
       var a21 = document.querySelector('input[name="a21"]');
       if (a21) state.questBonus = String(a21.value || '').slice(0, 64);
       for (var n = 1; n <= 68; n++) {
@@ -12700,12 +12811,17 @@ async function buildSkillSrcdoc(m) {
     }
     function restore(state) {
       state = state && typeof state === 'object' ? state : {};
+      if (LAYOUT && typeof SkillReset === 'function') SkillReset();
       setIndex('Rebirth', state.rebirth);
       setIndex('MQ1Skill', state.mq1);
       setIndex('MQ2Skill', state.mq2);
       var a21 = document.querySelector('input[name="a21"]');
       if (a21) a21.value = String(state.questBonus || '').slice(0, 64);
       for (var n = 1; n <= 68; n++) setIndex('id' + n, state.ids && state.ids[n]);
+      if (LAYOUT && typeof Awake === 'function') {
+        var exclusiveSkills = [51, 54, 57, 60, 63, 66].filter(function (id) { return selectedIndex('id' + id) === 1; });
+        if (exclusiveSkills.length === 1) Awake(exclusiveSkills[0]);
+      }
       TRANS_TYPES.forEach(function (id) {
         setIndex('id' + id, state.trans && state.trans[id]);
         try { if (typeof CalcTransType === 'function') CalcTransType(id); } catch (e) {}
@@ -12727,6 +12843,7 @@ async function buildSkillSrcdoc(m) {
       if (event.source !== parent) return;
       var msg = event.data;
       if (!msg || msg.channel !== CHANNEL || msg.type !== 'restore' || msg.file !== FILE) return;
+      if (msg.state?.layout !== LAYOUT) return;
       restore(msg.state);
       sendStateSoon();
     });
@@ -12750,7 +12867,7 @@ async function buildSkillSrcdoc(m) {
 <link rel="stylesheet" href="${SOKOMIN_BASE}styles.css">
 <script src="${SOKOMIN_BASE}design/jquery-3.4.1.min.js"><\/script>
 <script>var rswitch = true;<\/script>
-<script src="js2023/skill_${m.file}.js"><\/script>
+<script src="js2023/skill_${m.file}.js"><\/script>${necro ? NECRO_AWAKENING_ROWS : ''}
 <style>
   html, body { margin: 0; padding: 0; background: #f7f3ea; }
   .main-background {
@@ -15048,6 +15165,7 @@ function bindSessionEvents() {
       skillFrameExpected = '';
       if (skillFrameLoaded) {
         skillFrameLoaded = '';
+        skillFrameLoadedUrl = '';
         if (isSkillTabActive()) await refreshSkillFrame();
         else {
         
@@ -15183,6 +15301,163 @@ let jobPresetData = null;
 let jobPresetLoad = null;
 let presetBusy = false;
 
+let fullBuildApplying = false;
+
+function validateFullBuild(data, job) {
+  const character = data?.character;
+  const inRange = (value, max) => Number.isInteger(value) && value >= 0 && value <= max;
+  const skillConfig = JOB_SKILL_SIMULATOR_MAP[job];
+  const skills = data?.skills?.[skillConfig?.stateKey ?? skillConfig?.file];
+  if (data?.v !== 'rs-character-sim-v1' || character?.job !== job
+      || !inRange(character.realLv, MAX_INTERNAL_LV) || character.realLv < 1
+      || !inRange(character.rebirth, 5) || !Number.isInteger(character.grace)
+      || STAT_KEYS.some((key) => !Number.isSafeInteger(character.base?.[key]) || character.base[key] < 0)
+      || !Array.isArray(data.inventory) || !data.inventory.length || data.inventory.length > INVENTORY_MAX
+      || !skills?.ids || Object.keys(data.skills).length !== 1
+      || Object.entries(skills.ids).some(([key, value]) => !/^(?:[1-9]|[1-5]\d|6[0-8])$/.test(key) || !inRange(value, 200))
+      || !/^[na]_\d+$/.test(data.damageCalc?.skill || '') || !inRange(data.damageCalc.baseLv, 50)
+      || data.damageCalc.baseLv < 1 || data.damageCalc.auto !== true) {
+    throw Error('ビルドの形式が正しくありません');
+  }
+  const usedSlots = new Set();
+  for (const entry of data.inventory) {
+    if (!inRange(entry?.slotIndex, INVENTORY_MAX - 1) || !Number.isSafeInteger(entry.itemId) || entry.itemId < 1
+        || (entry.equippedSlot != null && (!SLOT_DEFINITIONS.some(({ id }) => id === entry.equippedSlot)
+          || usedSlots.has(entry.equippedSlot)))) {
+      throw Error('ビルドの装備枠が正しくありません');
+    }
+    if (entry.equippedSlot) usedSlots.add(entry.equippedSlot);
+  }
+}
+
+async function applyFullBuild(option) {
+  const response = await fetch(`./data/full-builds/${option.value}.json`);
+  if (!response.ok) throw Error('ビルドを取得できません');
+  const data = await response.json();
+  validateFullBuild(data, Number(option.dataset.job));
+  const prepared = await prepareSnapshot(data);
+  if (prepared.calculationDataFailures.length) throw Error('装備外のデータを取得できません');
+  for (const entry of data.inventory) {
+    const item = prepared.restoredInventory.get(entry.slotIndex);
+    const record = await Item.get(entry.itemId);
+    const slot = entry.equippedSlot;
+    const matchesSlot = !slot || (slot.startsWith('ring_') ? resolveItemPart(record) === 9
+      : resolveEquipSlot(record, prepared.parsed.character) === slot);
+    if (!matchesSlot || entry.ops?.some((op) => op && !OpPrefix.getFamily(op.familyId))
+        || entry.customBaseOps?.some((op, index) => op && !item.customBaseOps[index])) {
+      throw Error(`アイテム ${entry.itemId} の装備枠またはOPが見つかりません`);
+    }
+  }
+  for (const [id, value] of Object.entries(data.badges || {})) {
+    const badge = BADGE_DEFS.find((definition) => definition.id === id);
+    if (!badge || (badge.type === 'single' ? typeof value !== 'boolean'
+      : !Number.isInteger(value) || value < 0 || value > badge.tiers)) throw Error('バッジが見つかりません');
+    if (value && !await Item.get(badge.itemId || badge.itemIds[value - 1])) throw Error('バッジを取得できません');
+  }
+  for (const slot of data.minipet?.slots || []) {
+    if (!slot?.petId) continue;
+    const pet = getMinipetById(slot.petId);
+    if (!pet || Object.entries(slot.skillLevels || {}).some(([name, level]) =>
+      !pet.skills.some((skill) => skill.name === name && Number.isInteger(level) && level >= 0 && level <= skill.maxLv))) {
+      throw Error('ミニペットまたはスキルが見つかりません');
+    }
+  }
+  const damageDb = await DamageCalc.prepareState(prepared.parsed.character.job, data.damageCalc);
+  
+  await recalcAll({ settleOnly: true });
+  const previous = buildSnapshot();
+  const previousItems = [...inventory.items()];
+  const previousSelected = selectedInv;
+  const previousDamageDb = DamageCalc.getSkillDb();
+
+  try {
+    await applySnapshot(data, prepared, { damageDb, strict: true, deferSkillFrame: true });
+    for (const entry of data.inventory) {
+      const item = inventory.get(entry.slotIndex);
+      if (entry.equippedSlot && (item?.equippedSlot !== entry.equippedSlot || !item.canEquip)) {
+        throw Error(`アイテム ${entry.itemId} を装着できません (${item?.mismatchReason || entry.equippedSlot})`);
+      }
+    }
+    if (!DamageCalc.getLastResult()) throw Error('ダメージを計算できません');
+    if (!saveToLocalStorage(SESSION_KEY, buildSnapshot())) throw Error('ブラウザーに保存できません');
+  } catch (error) {
+    try {
+      await applySnapshot(previous, {
+        parsed: { character: previous.character },
+        restoredInventory: { items: () => previousItems },
+      }, { damageDb: previousDamageDb, deferSkillFrame: true, selectedItem: previousSelected });
+      await DamageCalc.setState(previous.damageCalc, previousDamageDb);
+    } catch (rollbackError) {
+      console.error('[FullBuild] rollback calculation failed:', rollbackError);
+      throw Error('元の設定の再計算に失敗しました', { cause: error });
+    }
+    throw error;
+  }
+  if (skillFrameLoaded && skillStates[skillFrameLoaded]) {
+    postSkillRestore($('skill-frame'), skillFrameLoaded, skillStates[skillFrameLoaded]);
+  }
+}
+
+function bindFullBuildEvents() {
+  const dialog = $('full-build-dialog');
+  const open = $('full-build-open');
+  const apply = $('full-build-apply');
+  const cancel = $('full-build-cancel');
+  const backup = $('full-build-backup');
+  const status = $('full-build-dialog-status');
+  let option;
+  open.disabled = false;
+  open.addEventListener('click', () => {
+    if (presetBusy || fullBuildApplying || dialog.open) return;
+    option = $('full-build-select').selectedOptions[0];
+    $('full-build-title').textContent = option.textContent;
+    status.textContent = '';
+    $('full-build-status').textContent = '';
+    dialog.showModal();
+  });
+  cancel.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('cancel', (event) => {
+    if (fullBuildApplying) event.preventDefault();
+  });
+  backup.addEventListener('click', () => {
+    try {
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+      downloadJsonFile(`character_session_${timestamp}.json`, buildSnapshot());
+      status.textContent = 'ダウンロードを開始しました。保存状況はブラウザーで確認してください。';
+    } catch (error) {
+      status.textContent = 'JSONのダウンロードに失敗しました。';
+      console.warn('[FullBuild] backup failed:', error);
+    }
+  });
+  apply.addEventListener('click', async () => {
+    if (fullBuildApplying || !dialog.open) return;
+    fullBuildApplying = true;
+    for (const button of [apply, cancel, backup]) button.disabled = true;
+    const hadPendingSave = autosaveTimer != null;
+    clearTimeout(autosaveTimer);
+    autosaveTimer = null;
+    const wasSuppressed = suppressAutosave;
+    suppressAutosave = true;
+    status.textContent = '適用中…';
+    let committed = false;
+    try {
+      await applyFullBuild(option);
+      committed = true;
+      dialog.close();
+      $('full-build-status').textContent = 'ビルドを適用しました。';
+    } catch (error) {
+      status.textContent = 'ビルドを適用できませんでした。';
+      console.warn('[FullBuild] apply failed:', error);
+    } finally {
+      suppressAutosave = wasSuppressed;
+      fullBuildApplying = false;
+      for (const button of [apply, cancel, backup]) button.disabled = false;
+      if (!committed && hadPendingSave) scheduleAutosave();
+      if (dialog.open) apply.focus();
+    }
+  });
+}
+
 async function ensureJobPresetData() {
   if (jobPresetData) return jobPresetData;
   if (!jobPresetLoad) {
@@ -15295,7 +15570,7 @@ async function loadInventoryPreset(entries, { equip = false } = {}) {
 }
 
 async function runSelectedPreset(equip = false) {
-  if (presetBusy) return;
+  if (presetBusy || fullBuildApplying) return;
   presetBusy = true;
   const jobSelect = $('ch-job');
   const jobDisabled = jobSelect.disabled;
@@ -21999,6 +22274,8 @@ async function main() {
   }
 
   marketShopUI = mountMarketShop({ root: $('market-shop'), shop: marketShop, getRecord: id => Item.get(id), loader, inventory });
+  bindFullBuildEvents();
+
   loadCreatureDataOnce().then(async () => {
     
     const hasAny = creatureState.slots.some((s) => s && s.id);
