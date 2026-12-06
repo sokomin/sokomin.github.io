@@ -786,11 +786,12 @@
       gap: 6px;
     }
 
-    #creature-goal-panel { margin-top: 6px; overflow-wrap: anywhere; }
-    #creature-goal-panel summary { cursor: pointer; padding-block: 8px; color: #f4e7a2; }
-    #creature-goal-panel [hidden], #creature-goal-status:empty { display: none; }
+    :is(#creature-goal-panel, #creature-theory-panel) { margin-top: 6px; overflow-wrap: anywhere; }
+    :is(#creature-goal-panel, #creature-theory-panel) summary { cursor: pointer; padding-block: 8px; color: #f4e7a2; }
+    :is(#creature-goal-panel, #creature-theory-panel) [hidden],
+    :is(#creature-goal-status, #creature-theory-status):empty { display: none; }
     #creature-goal-panel fieldset { min-width: 0; margin-block: 6px; }
-    #creature-goal-panel :is(button, select, input[type=number]) {
+    :is(#creature-goal-panel, #creature-theory-panel) :is(button, select, input[type=number]) {
       max-width: 100%;
       min-height: 34px;
       font: inherit;
@@ -802,12 +803,14 @@
       box-sizing: border-box;
     }
     #creature-goal-panel button:disabled { opacity: .45; }
-    #creature-goal-panel :focus-visible { outline: 2px solid #f4e7a2; outline-offset: 2px; }
-    #creature-goal-panel label:not(:has(input[type=checkbox])) { display: grid; }
+    :is(#creature-goal-panel, #creature-theory-panel) :focus-visible { outline: 2px solid #f4e7a2; outline-offset: 2px; }
+    :is(#creature-goal-panel, #creature-theory-panel) label:not(:has(input[type=checkbox])) { display: grid; }
     .creature-goal-row { display: flex; flex-wrap: wrap; align-items: end; gap: 5px; margin-block: 5px; }
     .creature-goal-row label { min-width: 0; }
     .creature-goal-row input[type=number] { width: 100%; }
     #creature-goal-rows label:first-child { flex: 0 1 24rem; }
+    #creature-theory-rows label:first-child { flex: 0 1 20rem; }
+    #creature-theory-rows input { max-width: 7rem; }
     .creature-goal-results {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
@@ -821,7 +824,7 @@
       }
       .sim-main-content:has(> [data-tab="creature"].is-active) { margin-left: 0; }
       [data-tab="creature"] .creature-tab-layout { grid-template-columns: minmax(0, 1fr); }
-      #creature-goal-panel :is(button, select, input[type=number]) { min-height: 44px; }
+      :is(#creature-goal-panel, #creature-theory-panel) :is(button, select, input[type=number]) { min-height: 44px; }
     }
     .creature-inventory-panel { margin-top: 6px; }
     .creature-inventory-scroll {
@@ -4265,6 +4268,24 @@
               <div class="creature-goal-results">
                 <div id="creature-goal-current" tabindex="-1" hidden></div>
                 <div id="creature-goal-pinned" hidden></div>
+              </div>
+            </details>
+            <details id="creature-theory-panel" class="item-panel">
+              <summary>理論編成</summary>
+              <form id="creature-theory-form" hidden>
+                <div class="creature-goal-row">
+                  <label>編成枠 <select id="creature-theory-slot"></select></label>
+                </div>
+                <div id="creature-theory-rows"></div>
+                <div class="creature-goal-row">
+                  <button type="submit">任意パッシブを反映</button>
+                  <button type="button" data-theory-action="equipped">装着中の個体を使う</button>
+                  <button type="button" data-theory-action="clear">枠を空にする</button>
+                </div>
+              </form>
+              <div id="creature-theory-status" role="status"></div>
+              <div class="creature-goal-results">
+                <div id="creature-theory-result" aria-live="polite" hidden></div>
               </div>
             </details>
           </div>
@@ -13046,7 +13067,9 @@ function buildCreatureStateFromSnapshot(raw) {
     }
     const equipped = Array.isArray(raw.equipped) ? raw.equipped : [];
     for (let i = 0; i < 4; i++) {
-      const invIdx = Number(equipped[i]);
+      const savedIndex = equipped[i];
+      const invIdx = typeof savedIndex === 'string' && /^[0-9]+$/.test(savedIndex)
+        ? Number(savedIndex) : savedIndex;
       if (Number.isInteger(invIdx) && invIdx >= 0 && invIdx < CREATURE_INVENTORY_MAX && state.inventory[invIdx]) {
         state.slots[i] = state.inventory[invIdx];
       }
@@ -14628,50 +14651,81 @@ async function initCreatureBookTab() {
 let creatureTargetView;
 
 function bindCreatureTargets() {
-  const panel = $('creature-goal-panel');
-  const status = $('creature-goal-status');
-  let loading = false;
+  let loading;
   let attempts = 0;
-  panel.addEventListener('toggle', async () => {
-    if (!panel.open || loading || creatureTargetView) return;
-    loading = true;
-    status.textContent = '読み込み中…';
-    try {
-      const url = new URL('./lib/creature_targets.js', import.meta.url);
-      if (attempts) url.searchParams.set('retry', String(attempts));
-      const [module, db] = await Promise.all([import(url.href), loadCreatureDataOnce()]);
-      const kind = id => {
-        const passive = db.passives[id];
-        return passive ? (Number(passive.rank) === 1 ? 'rare' : 'normal') : null;
-      };
-      creatureTargetView = module.mountCreatureTargets(panel, db, {
-        inventory: () => creatureState.inventory,
-        blankSlot: id => ({ ...newCreatureSlot(), id }),
-        passivesFor: slot => computeMergedPassives({ slots: [slot] }, db),
-        effectLines: (info, level) => buildPassiveOpLines(info, level, db.optionText, db.baseOptionText),
-        slotLabels: CREATURE_SLOT_LABELS,
-        rules: {
-          ranks: CREATURE_RANK_ORDER,
-          kind,
-          verifiedBase(rank, role, type) {
-            const tableRole = role === 'main' ? 'main' : 'sub';
-            if (rank === 'GR') return type === 'rare' ? (role === 'main' ? 30 : 15) : null;
-            if (rank === 'LR' && tableRole === 'main' && type === 'normal') return null;
-            return CREATURE_BASE_RANK_LEVELS[type]?.[rank]?.[tableRole];
-          },
-          effectiveRank: getEffectiveCreatureBaseRank,
-          rankOptions: getCreatureBaseRankOptions,
-          awakenCap: getCreatureAwakenCap,
-          sub3Unlocked: isCreatureSub3Unlocked,
-        },
-      });
-      status.textContent = '';
-    } catch (error) {
+  function load() {
+    if (loading) return loading;
+    const url = new URL('./lib/creature_targets.js?v=20261206-build-modes', import.meta.url);
+    if (attempts) url.searchParams.set('retry', String(attempts));
+    loading = Promise.all([import(url.href), loadCreatureDataOnce()]).catch(error => {
       attempts++;
-      status.textContent = '読み込めませんでした。閉じて開き直してください。';
-    } finally {
-      loading = false;
-    }
+      loading = null;
+      throw error;
+    });
+    return loading;
+  }
+  function bind(name, mount) {
+    const panel = $('creature-' + name + '-panel');
+    const status = $('creature-' + name + '-status');
+    let started = false;
+    panel.addEventListener('toggle', async () => {
+      if (!panel.open || started) return;
+      started = true;
+      status.textContent = '読み込み中…';
+      try {
+        const [module, db] = await load();
+        mount(panel, module, db);
+        status.textContent = '';
+      } catch {
+        started = false;
+        status.textContent = '読み込めませんでした。閉じて開き直してください。';
+      }
+    });
+  }
+  const effectLines = (db, info, level) => buildPassiveOpLines(info, level, db.optionText, db.baseOptionText);
+  bind('goal', (panel, module, db) => {
+    const kind = id => {
+      const passive = db.passives[id];
+      return passive ? (Number(passive.rank) === 1 ? 'rare' : 'normal') : null;
+    };
+    creatureTargetView = module.mountCreatureTargets(panel, db, {
+      inventory: () => creatureState.inventory,
+      blankSlot: id => ({ ...newCreatureSlot(), id }),
+      passivesFor: slot => computeMergedPassives({ slots: [slot] }, db),
+      effectLines: (info, level) => effectLines(db, info, level),
+      slotLabels: CREATURE_SLOT_LABELS,
+      rules: {
+        ranks: CREATURE_RANK_ORDER,
+        kind,
+        verifiedBase(rank, role, type) {
+          const tableRole = role === 'main' ? 'main' : 'sub';
+          if (rank === 'GR') return type === 'rare' ? (role === 'main' ? 30 : 15) : null;
+          if (rank === 'LR' && tableRole === 'main' && type === 'normal') return null;
+          return CREATURE_BASE_RANK_LEVELS[type]?.[rank]?.[tableRole];
+        },
+        effectiveRank: getEffectiveCreatureBaseRank,
+        rankOptions: getCreatureBaseRankOptions,
+        awakenCap: getCreatureAwakenCap,
+        sub3Unlocked: isCreatureSub3Unlocked,
+      },
+    });
+  });
+  bind('theory', (panel, module, db) => {
+    module.mountCreatureTheory(panel, db, {
+      slotLabels: CREATURE_SLOT_LABELS,
+      effectLines: (info, level) => effectLines(db, info, level),
+      equipped(index) {
+        const slot = creatureState.slots[index];
+        const creature = db.creatures[slot?.id];
+        if (!creature) return null;
+        const roles = index === 0 ? ['main', 'sub1', 'sub2', 'sub3'] : ['sub1', 'sub2', 'sub3'];
+        const passives = roles.flatMap(role => {
+          const passive = resolveSlotPassive(slot, role, creature, db);
+          return passive ? [{ role, id: passive.passiveId, level: passive.totalLv }] : [];
+        });
+        return { name: creature.name, passives };
+      },
+    });
   });
 }
 

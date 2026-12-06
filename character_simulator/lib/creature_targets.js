@@ -238,7 +238,8 @@ export function mountCreatureTargets(panel, db, simulator) {
   function describeSlot(member) {
     const { slot, original, creature, key, allowSame } = member;
     const rank = simulator.rules.effectiveRank(slot, creature);
-    const result = [creature.name + '（' + (allowSame ? 'ID ' + key : '保管 ' + (key + 1)) + '）', rank];
+    const grade = rank === creature.rank ? rank : creature.rank + ' → ' + rank;
+    const result = [creature.name + '（' + (allowSame ? 'ID ' + key : '保管 ' + (key + 1)) + '）', grade];
     if (rank !== simulator.rules.effectiveRank(original, creature)) result.push('昇格');
     if (slot.transcend) result.push('超越Lv' + slot.transcend);
     for (const [role, name] of [['main', 'メイン'], ['sub1', 'サブ1'], ['sub2', 'サブ2'], ['sub3', 'サブ3']]) {
@@ -257,7 +258,8 @@ export function mountCreatureTargets(panel, db, simulator) {
       node.textContent = text;
       return node;
     };
-    body.append(make('div', (scoped.checked ? 'インベントリ' : '全個体') + (condition
+    const category = condition ? '育成・変換後' : '実在個体';
+    body.append(make('div', category + ' ／ ' + (scoped.checked ? 'インベントリ' : '全個体') + (condition
       ? ' ／ 昇格 ' + (condition.rank || 'なし') + ' ／ 追加覚醒 ' + condition.main + '・' +
         condition.sub + (condition.convert ? ' ／ 対人変換あり' : '') :
       scoped.checked ? ' ／ 現在のパッシブ' : ' ／ 基礎パッシブ')));
@@ -336,4 +338,114 @@ export function mountCreatureTargets(panel, db, simulator) {
       if (signature !== null && signature !== rosterSignature()) clearResult();
     },
   };
+}
+
+export function summarizeCreatureTheory(team) {
+  const totals = new Map();
+  team.forEach((member, index) => {
+    for (const { id, level, role } of member?.passives ?? []) {
+      if (level <= 0 || (index !== 0 && role === 'main')) continue;
+      totals.set(id, (totals.get(id) ?? 0) + level);
+    }
+  });
+  return Array.from(totals, ([id, total]) => ({ id, total, applied: Math.min(total, CAP) }));
+}
+
+export function mountCreatureTheory(panel, db, simulator) {
+  const find = name => panel.querySelector('#creature-theory-' + name);
+  const form = find('form');
+  const selector = find('slot');
+  const status = find('status');
+  const result = find('result');
+  const team = simulator.slotLabels.map(() => null);
+  const choices = Object.entries(db.passives).filter(([, passive]) => passive.name);
+  const index = () => selector.selectedIndex;
+
+  function make(tag, text) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  selector.append(...simulator.slotLabels.map((label, i) => new Option(label, i)));
+  const rows = ROLES.map((role, i) => {
+    const label = simulator.slotLabels[i];
+    const row = make('div');
+    row.className = 'creature-goal-row';
+    const effect = make('select');
+    effect.append(new Option('なし', ''), ...choices.map(([id, passive]) => new Option(passive.name, id)));
+    const level = make('input');
+    Object.assign(level, { type: 'number', min: 0, max: CAP, step: 1 });
+    const effectLabel = make('label', label + 'パッシブ');
+    const levelLabel = make('label', label + ' SLv');
+    effectLabel.append(effect);
+    levelLabel.append(level);
+    row.append(effectLabel, levelLabel);
+    find('rows').append(row);
+    return { role, row, effect, level };
+  });
+
+  function syncEditor() {
+    const member = team[index()];
+    for (const { role, row, effect, level } of rows) {
+      const value = member?.name ? null : member?.passives.find(passive => passive.role === role);
+      row.hidden = effect.disabled = level.disabled = index() !== 0 && role === 'main';
+      effect.value = value?.id ?? '';
+      level.value = value?.level ?? '';
+    }
+    status.textContent = '';
+  }
+
+  function setMember(member) {
+    team[index()] = member;
+    syncEditor();
+    const totals = summarizeCreatureTheory(team);
+    result.hidden = !team.some(Boolean);
+    if (result.hidden) {
+      result.replaceChildren();
+      return;
+    }
+    const members = make('ul');
+    team.forEach((entry, i) => {
+      if (entry) members.append(make('li', simulator.slotLabels[i] + '　' + (entry.name || '任意')));
+    });
+    const levels = make('ul');
+    for (const { id, total, applied } of totals) {
+      const info = db.passives[id];
+      const item = make('li', info.name + ' ／ 適用SLv ' + applied + (total > applied ? '（合計 ' + total + '）' : ''));
+      for (const html of simulator.effectLines(info, applied)) {
+        const line = make('div');
+        line.className = 'passive-op-line';
+        line.innerHTML = html;
+        item.append(line);
+      }
+      levels.append(item);
+    }
+    result.replaceChildren(make('strong', '理論編成の結果'), members, levels);
+  }
+
+  selector.addEventListener('change', syncEditor);
+  form.addEventListener('input', () => { status.textContent = ''; });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const passives = [];
+    for (const { role, effect, level } of rows) {
+      if (effect.disabled) continue;
+      const amount = level.value === '' ? 0 : level.valueAsNumber;
+      if (!level.validity.valid || (amount > 0 && !Object.hasOwn(db.passives, effect.value))) {
+        status.textContent = 'パッシブとSLvを確認してください。';
+        return;
+      }
+      if (effect.value) passives.push({ role, id: effect.value, level: amount });
+    }
+    setMember(passives.length ? { name: '', passives } : null);
+  });
+  form.querySelector('[data-theory-action="equipped"]').addEventListener('click', () => {
+    const member = simulator.equipped(index());
+    if (member) setMember(member);
+    else status.textContent = 'この枠に個体が装着されていません。';
+  });
+  form.querySelector('[data-theory-action="clear"]').addEventListener('click', () => setMember(null));
+  syncEditor();
+  form.hidden = false;
 }
