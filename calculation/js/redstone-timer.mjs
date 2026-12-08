@@ -1,4 +1,4 @@
-import { alternatePhase, alternateSessionDay, clockLabel, DAY, labels, nextAlert, nextMinute, timerAllows, validWeekly, weekdays } from "./redstone-timer-schedule.mjs";
+import { alternatePhase, alternateSessionDay, clockLabel, DAY, jstClockLabel, labels, nextAlert, nextMinute, timerAllows, validWeekly, weekdays } from "./redstone-timer-schedule.mjs";
 import { claimAlerts, openTimerStorage, readSetting, updateAlternate, updateTimerSetting, writeSetting } from "./redstone-timer-storage.mjs";
 
 const byId = (id) => document.getElementById(id);
@@ -17,10 +17,10 @@ const timeInput = byId("timer-time");
 const clearWeekly = byId("timer-weekly-clear");
 const status = byId("timer-status");
 const error = byId("timer-error");
+const audioError = byId("timer-audio-error");
 const nextLabel = byId("timer-next");
 const last = byId("timer-last");
 const operationError = byId("timer-settings-error");
-const alternateControls = byId("timer-alternate");
 const alternateActions = byId("timer-alternate-actions");
 const alternateSettings = byId("timer-alternate-settings");
 const alternateForm = byId("timer-alternate-date-form");
@@ -82,6 +82,11 @@ function showTimerSettings(settings) {
   showNext();
 }
 
+function closeAlternateSettings() {
+  if (alternateForm.contains(document.activeElement)) alternateSettings.querySelector("summary").focus();
+  alternateSettings.open = false;
+}
+
 function showAlternate(state) {
   const hasSchedule = Number.isInteger(state?.dueDay);
   const firstSchedule = hasSchedule && !Number.isInteger(alternate?.dueDay);
@@ -89,7 +94,7 @@ function showAlternate(state) {
   alternateActions.hidden = !hasSchedule;
   if (firstSchedule) {
     alternateDate.valueAsNumber = state.dueDay * DAY;
-    alternateSettings.open = false;
+    closeAlternateSettings();
   }
 
   const now = Date.now();
@@ -109,8 +114,10 @@ function showAlternate(state) {
   const ending = notice?.phase === "final";
   const message = showingNotice ? (ending ? "隔日デイリーの終了確認" : "隔日デイリーの作業時間です") : "";
   if (alternateNotice.textContent !== message) alternateNotice.textContent = message;
+  if (!showingNotice && document.activeElement === alternateSilence) toggle.focus();
   alternateSilence.hidden = !showingNotice;
-  alternateSilence.disabled = savingAlternate;
+  if (savingAlternate) alternateSilence.setAttribute("aria-disabled", "true");
+  else alternateSilence.removeAttribute("aria-disabled");
   const silenceLabel = session && !session.audio
     ? (ending ? "確認" : "確認して作業開始")
     : (ending ? "確認して音を止める" : "音を止めて作業開始");
@@ -292,7 +299,7 @@ function stopAlternateSound() {
 
 function setEnabled(value) {
   enabled = value;
-  toggle.textContent = value ? "停止" : "有効にする";
+  toggle.textContent = value ? "ページ内通知を停止" : "ページ内通知を有効にする";
   status.textContent = value ? "通知オン" : "通知オフ";
   if (!value) {
     session = undefined;
@@ -386,13 +393,13 @@ toggle.addEventListener("click", async () => {
 });
 
 preview.addEventListener("click", async () => {
-  error.textContent = "";
+  audioError.textContent = "";
   setBusy(true);
   try {
     await resumeFromClick();
     playSound();
   } catch {
-    error.textContent = "通知音を再生できません。音声ファイルを選び直してください。";
+    audioError.textContent = "通知音を再生できません。音声ファイルを選び直してください。";
   } finally {
     setBusy(false);
   }
@@ -402,7 +409,7 @@ fileInput.addEventListener("change", async () => {
   const file = fileInput.files[0];
   if (!file) return;
   fileInput.value = "";
-  error.textContent = "";
+  audioError.textContent = "";
   setBusy(true);
   try {
     decoder ??= new OfflineAudioContext(1, 1, 44_100);
@@ -410,14 +417,14 @@ fileInput.addEventListener("change", async () => {
     try {
       await writeSetting(db, "audio", file);
     } catch {
-      error.textContent = "音声を保存できませんでした。ブラウザーの保存設定を確認してください。";
+      audioError.textContent = "音声を保存できませんでした。ブラウザーの保存設定を確認してください。";
       return;
     }
     audioFile = file;
     decoded = buffer;
     showAudioChoice();
   } catch {
-    error.textContent = "この音声ファイルは再生できません。別のファイルを選んでください。";
+    audioError.textContent = "この音声ファイルは再生できません。別のファイルを選んでください。";
   } finally {
     setBusy(false);
   }
@@ -425,7 +432,7 @@ fileInput.addEventListener("change", async () => {
 
 resetAudio?.addEventListener("click", async () => {
   if (pending || !audioFile) return;
-  error.textContent = "";
+  audioError.textContent = "";
   setBusy(true);
   try {
     const replacement = session?.audio ? await loadDefaultAudio(context) : defaultBuffer;
@@ -434,7 +441,7 @@ resetAudio?.addEventListener("click", async () => {
     decoded = replacement;
     showAudioChoice();
   } catch {
-    error.textContent = "既定音に戻せませんでした。もう一度お試しください。";
+    audioError.textContent = "既定音に戻せませんでした。もう一度お試しください。";
   } finally {
     setBusy(false);
   }
@@ -477,7 +484,7 @@ async function changeAlternate(action, day) {
       alternateError.textContent = "別のタブで予定が変わりました。確認してから操作してください。";
       return;
     }
-    if (action === "schedule") alternateSettings.open = false;
+    if (action === "schedule") closeAlternateSettings();
     alternateChannel?.postMessage("alternate");
     if (enabled) void tick();
   } catch {
@@ -543,6 +550,23 @@ document.addEventListener("visibilitychange", () => {
 
 window.addEventListener("pagehide", () => setEnabled(false));
 
+const jstClock = byId("timer-jst-clock");
+if (jstClock) {
+  let clockWake;
+
+  function refreshClock() {
+    clearTimeout(clockWake);
+    const now = Date.now();
+    const label = jstClockLabel(now);
+    if (jstClock.textContent !== label) jstClock.textContent = label;
+    if (!document.hidden) clockWake = setTimeout(refreshClock, 1000 - now % 1000);
+  }
+
+  document.addEventListener("visibilitychange", refreshClock);
+  window.addEventListener("pageshow", refreshClock);
+  refreshClock();
+}
+
 try {
   db = await openTimerStorage();
   const [savedAudio, savedWeekly, savedAlternate, savedTimers, savedBrowserNotices] = await Promise.all([
@@ -556,7 +580,6 @@ try {
   showAlternate(savedAlternate);
   showTimerSettings(savedTimers);
   byId("timer-controls").disabled = false;
-  alternateControls.disabled = false;
   setBusy(false);
   browserToggle.disabled = !supportsBrowserNotices;
   if (supportsBrowserNotices && savedBrowserNotices) {

@@ -28,6 +28,11 @@ function japanDate(time) {
   return new Date(time + JST_OFFSET);
 }
 
+export function jstClockLabel(time) {
+  const iso = japanDate(time).toISOString();
+  return iso.slice(0, 10).replaceAll("-", "/") + " " + iso.slice(11, 19);
+}
+
 function triggersAt(time, weekly) {
   const date = japanDate(time);
   const hour = date.getUTCHours();

@@ -197,6 +197,11 @@ a:visited {
   display: none;
 }
 
+#timer-jst-clock {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .rs-timer-row label {
   font-weight: bold;
 }
@@ -228,7 +233,8 @@ a:visited {
   cursor: pointer;
 }
 
-.rs-timer button:disabled {
+.rs-timer button:disabled,
+.rs-timer button[aria-disabled="true"] {
   opacity: .55;
 }
 
@@ -243,26 +249,30 @@ a:visited {
 }
 
 .rs-timer #table10 {
-  width: min(100%, 600px);
-  border: 1px solid #555;
+  width: 100%;
+  border: 1px solid #9d896c;
   border-collapse: collapse;
   table-layout: fixed;
 }
 
 .rs-timer #table10 th,
 .rs-timer #table10 td {
-  padding: 5px 9px;
-  border: 1px solid #555;
+  padding: 6px 10px;
+  border-top: 1px solid #c9bca6;
   text-align: left;
   overflow-wrap: anywhere;
 }
 
-.rs-timer #table10 th {
-  background-color: #9d896c;
-  color: #030303;
+.rs-timer #table10 thead th {
+  background: #e3d7c3;
 }
 
-.rs-timer #table10 td {
+.rs-timer #table10 tbody th {
+  word-break: keep-all;
+}
+
+.rs-timer #table10 tbody th,
+.rs-timer #table10 tbody td {
   background: #fff;
   font-variant-numeric: tabular-nums;
 }
@@ -270,6 +280,28 @@ a:visited {
 .rs-timer #table10 .rs-timer-switch-cell {
   width: 5em;
   text-align: center;
+}
+
+.rs-timer #table10 .rs-timer-options td {
+  padding: 0 10px 8px;
+  border-top: 0;
+}
+
+.rs-timer details summary {
+  width: fit-content;
+  max-width: 100%;
+  padding-block: 7px;
+  color: #51391b;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.rs-timer details[open] form {
+  margin-block: 4px;
+}
+
+.rs-timer #timer-alternate-actions:not([hidden]) {
+  margin-bottom: 4px;
 }
 
 .rs-timer .rs-timer-switch {
@@ -300,20 +332,28 @@ a:visited {
   color: #fff;
 }
 
-.rs-timer #timer-weekly {
+#timer-alternate-notice:empty {
+  margin: 0;
+}
+
+#timer-alternate-notice:not(:empty) {
+  color: #812613;
+  font-weight: bold;
+}
+
+.rs-timer #timer-alternate-silence {
+  border-color: #812613;
+  background: #a23620;
+  color: #fff;
+  font-weight: bold;
+}
+
+.rs-timer-session {
   margin-top: 12px;
 }
 
-#timer-alternate-settings[open] form {
-  margin-top: 8px;
-}
-
-#timer-alternate-actions + details {
-  margin-top: 8px;
-}
-
-#timer-alternate-notice:empty {
-  margin: 0;
+.rs-timer input[type="file"]::file-selector-button {
+  font: inherit;
 }
 
 .rs-timer-filename {
@@ -364,18 +404,30 @@ a:visited {
   }
 }
 
-@media (pointer: coarse) and (min-width: 600px) {
-  .rs-timer,
-  .rs-timer-breadcrumb {
-    font-size: 32px;
+@media (max-width: 520px) {
+  .rs-timer-card {
+    padding-inline: 10px;
   }
 
-  .rs-timer #table10 {
-    width: 100%;
+  .rs-timer #table10 th,
+  .rs-timer #table10 td {
+    padding-inline: 5px;
   }
 
-  .android-footer {
-    font-size: 22px;
-    line-height: 1.45;
+  .rs-timer #table10 .rs-timer-options td {
+    padding-inline: 8px;
+  }
+
+  .rs-timer .rs-timer-session {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .android-header .mdl-layout__header-row {
+    padding-right: 10px;
+  }
+
+  .android-search-box {
+    margin-inline: 8px;
   }
 }

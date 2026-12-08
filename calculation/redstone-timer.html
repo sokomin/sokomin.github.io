@@ -19,7 +19,7 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=960">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>REDSTONE用タイマー 赤石の民衆</title>
   <meta name="description" content="REDSTONEのデイリー、隔日デイリー、レイド予約、かけら交換予約を音で知らせるタイマーです。">
   <link rel="stylesheet" href="../material.indigo-pink.min.css">
@@ -90,82 +90,118 @@
         <section class="rs-timer">
           <h1>REDSTONE用タイマー</h1>
           <fieldset class="rs-timer-card">
-            <legend>通知</legend>
+            <legend>通知の全体設定</legend>
             <div class="rs-timer-row">
-              <label for="timer-audio">音声ファイル</label>
+              <label for="timer-audio">通知音</label>
               <input id="timer-audio" type="file" accept="audio/*" aria-describedby="timer-audio-name" disabled>
               <button id="timer-preview" type="button" disabled>試聴</button>
               <button id="timer-reset-audio" type="button" hidden disabled>既定音に戻す</button>
             </div>
             <p class="rs-timer-filename" id="timer-audio-name" role="status">既定の通知音</p>
+            <p id="timer-audio-error" class="rs-timer-error" role="alert"></p>
             <div class="rs-timer-row">
               <span id="timer-browser-label">ブラウザー通知</span>
               <button class="rs-timer-switch" id="timer-browser" type="button" role="switch" aria-checked="false" aria-labelledby="timer-browser-label" disabled>OFF</button>
             </div>
             <p id="timer-browser-error" class="rs-timer-error" role="alert"></p>
+            <small>音声と設定はこのブラウザーに保存します。</small>
+          </fieldset>
+          <fieldset class="rs-timer-card">
+            <legend>通知状況と操作</legend>
             <div class="rs-timer-row">
-              <button class="rs-timer-primary" id="timer-toggle" type="button" disabled>有効にする</button>
               <strong id="timer-status" role="status">通知オフ</strong>
+              <span id="timer-jst-clock" title="日本時間"></span>
             </div>
-            <p>通知を有効にしたら、このページを開いておいてください。</p>
             <dl class="rs-timer-next">
               <dt>次の通知</dt><dd id="timer-next">—</dd>
               <dt>最後の通知</dt><dd id="timer-last" role="status">—</dd>
             </dl>
             <p id="timer-alternate-notice" role="status"></p>
             <button id="timer-alternate-silence" type="button" hidden>音を止めて作業開始</button>
+            <div class="rs-timer-session rs-timer-row">
+              <button class="rs-timer-primary" id="timer-toggle" type="button" aria-describedby="timer-session-help" disabled>ページ内通知を有効にする</button>
+              <small id="timer-session-help">通知中はこのページを開いておいてください。</small>
+            </div>
             <p id="timer-error" class="rs-timer-error" role="alert"></p>
+            <noscript><p>通知を使うにはJavaScriptを有効にしてください。</p></noscript>
           </fieldset>
           <fieldset class="rs-timer-card" id="timer-controls" disabled>
-            <legend>通知時刻</legend>
+            <legend>個別タイマー設定</legend>
             <table id="table10">
               <thead>
-                <tr><th scope="col">通知</th><th scope="col">時刻（日本時間）</th><th scope="col" class="rs-timer-switch-cell">ON/OFF</th></tr>
+                <tr><th scope="col">タイマー</th><th scope="col">時刻（JST）</th><th scope="col" class="rs-timer-switch-cell">通知</th></tr>
               </thead>
               <tbody>
-                <tr><th scope="row" id="timer-name-daily">デイリーアラート</th><td>毎日23:50</td><td class="rs-timer-switch-cell"><button type="button" class="rs-timer-switch" data-timer-kind="daily" role="switch" aria-checked="true" aria-labelledby="timer-name-daily">ON</button></td></tr>
-                <tr><th scope="row" id="timer-name-alternate">隔日デイリーアラート</th><td id="timer-alternate-state">予定日を設定</td><td class="rs-timer-switch-cell"><button type="button" class="rs-timer-switch" data-timer-kind="alternate" role="switch" aria-checked="true" aria-labelledby="timer-name-alternate">ON</button></td></tr>
-                <tr><th scope="row" id="timer-name-raid">レイド予約</th><td>毎時00分</td><td class="rs-timer-switch-cell"><button type="button" class="rs-timer-switch" data-timer-kind="raid" role="switch" aria-checked="true" aria-labelledby="timer-name-raid">ON</button></td></tr>
-                <tr><th scope="row" id="timer-name-exchange">かけら交換予約</th><td id="timer-weekly-state">曜日・時刻を設定</td><td class="rs-timer-switch-cell"><button type="button" class="rs-timer-switch" data-timer-kind="exchange" role="switch" aria-checked="true" aria-labelledby="timer-name-exchange">ON</button></td></tr>
+                <tr>
+                  <th scope="row" id="timer-name-daily">デイリー<wbr>アラート</th>
+                  <td>毎日23:50</td>
+                  <td class="rs-timer-switch-cell"><button type="button" class="rs-timer-switch" data-timer-kind="daily" role="switch" aria-checked="true" aria-labelledby="timer-name-daily">ON</button></td>
+                </tr>
+                <tr>
+                  <th scope="row" id="timer-name-raid">レイド予約</th>
+                  <td>毎時00分</td>
+                  <td class="rs-timer-switch-cell"><button type="button" class="rs-timer-switch" data-timer-kind="raid" role="switch" aria-checked="true" aria-labelledby="timer-name-raid">ON</button></td>
+                </tr>
+              </tbody>
+              <tbody>
+                <tr>
+                  <th scope="rowgroup" id="timer-name-alternate">隔日<wbr>デイリー<wbr>アラート</th>
+                  <td id="timer-alternate-state">予定日を設定</td>
+                  <td class="rs-timer-switch-cell"><button type="button" class="rs-timer-switch" data-timer-kind="alternate" role="switch" aria-checked="true" aria-labelledby="timer-name-alternate">ON</button></td>
+                </tr>
+                <tr class="rs-timer-options">
+                  <td colspan="3" headers="timer-name-alternate">
+                    <div class="rs-timer-row" id="timer-alternate-actions" hidden>
+                      <button type="button" id="timer-alternate-complete" class="rs-timer-primary">完了</button>
+                      <button type="button" id="timer-alternate-postpone">1日延期</button>
+                    </div>
+                    <details id="timer-alternate-settings" open>
+                      <summary>予定日の設定</summary>
+                      <form id="timer-alternate-date-form" class="rs-timer-row" aria-labelledby="timer-name-alternate">
+                        <label>予定日 <input id="timer-alternate-date" type="date" required></label>
+                        <button type="submit" class="rs-timer-primary">保存</button>
+                      </form>
+                    </details>
+                    <p id="timer-alternate-error" class="rs-timer-error" role="alert"></p>
+                  </td>
+                </tr>
+              </tbody>
+              <tbody>
+                <tr>
+                  <th scope="rowgroup" id="timer-name-exchange">かけら交換<wbr>予約</th>
+                  <td id="timer-weekly-state">曜日・時刻を設定</td>
+                  <td class="rs-timer-switch-cell"><button type="button" class="rs-timer-switch" data-timer-kind="exchange" role="switch" aria-checked="true" aria-labelledby="timer-name-exchange">ON</button></td>
+                </tr>
+                <tr class="rs-timer-options">
+                  <td colspan="3" headers="timer-name-exchange">
+                    <details id="timer-weekly-settings">
+                      <summary>曜日・時刻の設定</summary>
+                      <form class="rs-timer-row" id="timer-weekly" aria-labelledby="timer-name-exchange">
+                        <label>曜日
+                          <select id="timer-day" required>
+                            <option value="">選択</option>
+                            <option value="0">日曜</option>
+                            <option value="1">月曜</option>
+                            <option value="2">火曜</option>
+                            <option value="3">水曜</option>
+                            <option value="4">木曜</option>
+                            <option value="5">金曜</option>
+                            <option value="6">土曜</option>
+                          </select>
+                        </label>
+                        <label>時刻 <input id="timer-time" type="time" step="60" required></label>
+                        <button class="rs-timer-primary" type="submit">保存</button>
+                        <button type="button" id="timer-weekly-clear" disabled>解除</button>
+                      </form>
+                    </details>
+                    <p id="timer-settings-error" class="rs-timer-error" role="alert"></p>
+                    <a id="timer-kakera-editor" href="rs-kakera-weekly-editor.html" target="_blank" rel="noopener">かけら飛ばし更新管理（別タブ）</a>
+                  </td>
+                </tr>
               </tbody>
             </table>
             <p id="timer-switch-error" class="rs-timer-error" role="alert"></p>
-            <form class="rs-timer-row" id="timer-weekly" aria-label="かけら交換予約">
-              <label>曜日
-                <select id="timer-day" required>
-                  <option value="">選択</option>
-                  <option value="0">日曜</option>
-                  <option value="1">月曜</option>
-                  <option value="2">火曜</option>
-                  <option value="3">水曜</option>
-                  <option value="4">木曜</option>
-                  <option value="5">金曜</option>
-                  <option value="6">土曜</option>
-                </select>
-              </label>
-              <label>時刻 <input id="timer-time" type="time" step="60" required></label>
-              <button class="rs-timer-primary" type="submit">保存</button>
-              <button type="button" id="timer-weekly-clear" disabled>解除</button>
-            </form>
-            <p id="timer-settings-error" class="rs-timer-error" role="alert"></p>
           </fieldset>
-          <fieldset class="rs-timer-card" id="timer-alternate" disabled>
-            <legend>隔日デイリー</legend>
-            <div class="rs-timer-row" id="timer-alternate-actions" hidden>
-              <button type="button" id="timer-alternate-complete" class="rs-timer-primary">完了</button>
-              <button type="button" id="timer-alternate-postpone">1日延期</button>
-            </div>
-            <details id="timer-alternate-settings" open>
-              <summary>予定日の設定</summary>
-              <form id="timer-alternate-date-form" class="rs-timer-row">
-                <label>予定日 <input id="timer-alternate-date" type="date" required></label>
-                <button type="submit" class="rs-timer-primary">保存</button>
-              </form>
-            </details>
-            <p id="timer-alternate-error" class="rs-timer-error" role="alert"></p>
-          </fieldset>
-          <small>音声と設定はこのブラウザーに保存します。</small>
-          <noscript>通知を使うにはJavaScriptを有効にしてください。</noscript>
         </section>
       </div>
       <br>
