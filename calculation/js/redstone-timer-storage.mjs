@@ -56,6 +56,7 @@ export function claimAlerts(db, now, firstMinute, isActive) {
     const weekly = store.get("weekly");
     const alternate = store.get("alternate");
     const settings = store.get("enabledTimers");
+    const daily = store.get("dailyTime");
     const ledger = store.get("delivered");
     const claimed = { alerts: [], alternate: undefined, alternateStarted: false };
     ledger.onsuccess = () => {
@@ -71,7 +72,7 @@ export function claimAlerts(db, now, firstMinute, isActive) {
 
       // Keep the recent occurrence IDs across reloads and serialize claims across tabs.
       const previous = ledger.result ?? {};
-      const fresh = dueAlerts(now, firstMinute, weekly.result, settings.result).filter(({ kind, time }) =>
+      const fresh = dueAlerts(now, firstMinute, weekly.result, settings.result, daily.result).filter(({ kind, time }) =>
         !Object.hasOwn(previous, `${kind}:${time}`));
       if (!fresh.length) return;
       const delivered = Object.fromEntries(Object.entries(previous).filter(([, time]) =>
@@ -85,7 +86,7 @@ export function claimAlerts(db, now, firstMinute, isActive) {
   });
 }
 
-export function updateAlternate(db, action, now, chosenDay, expected) {
+export function updateAlternate(db, action, now, chosenDay, expected, startMinute) {
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(storeName, "readwrite");
     const store = transaction.objectStore(storeName);
@@ -94,12 +95,13 @@ export function updateAlternate(db, action, now, chosenDay, expected) {
     request.onsuccess = () => {
       const state = request.result;
       if (state?.dueDay !== expected?.dueDay || state?.paused !== expected?.paused
+        || state?.startMinute !== expected?.startMinute
         || (action === "silence" && (state?.notice?.session !== expected?.notice?.session
           || state?.notice?.phase !== expected?.notice?.phase))) {
         result = { state, stale: true };
         return;
       }
-      const next = advanceAlternate(state, action, now, chosenDay);
+      const next = advanceAlternate(state, action, now, chosenDay, startMinute);
       result = { state: next, stale: false };
       if (next === undefined) store.delete("alternate");
       else if (next !== state) store.put(next, "alternate");

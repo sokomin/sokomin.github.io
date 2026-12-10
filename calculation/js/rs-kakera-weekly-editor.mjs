@@ -14,6 +14,8 @@ const alignment = byId("kakera-alignment");
 const slider = byId("kakera-slider");
 const mirror = byId("kakera-mirror");
 const master = byId("kakera-master");
+const dateInput = byId("kakera-date");
+const timeInput = byId("kakera-time");
 const remove = byId("kakera-remove");
 const csvFile = byId("kakera-csv");
 const download = byId("kakera-download");
@@ -23,13 +25,18 @@ const formError = byId("kakera-form-error");
 const rowTemplate = byId("kakera-row-template");
 const formatter = new Intl.DateTimeFormat("ja-JP", {
   timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit",
-  hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+const JST_OFFSET = 9 * HOUR_MS;
 
 let rows = [];
 let saved = null;
 let storageReadable = false;
 let editing = null;
+let editorTime;
 let editorSource = null;
 let importRequest = null;
 let busy = false;
@@ -42,8 +49,27 @@ function displayMessage(text = "", error = false) {
   message.hidden = !text;
 }
 
+function setEditorTime(timestamp) {
+  const localTime = timestamp + JST_OFFSET;
+  const dayStart = Math.floor(localTime / DAY_MS) * DAY_MS;
+  dateInput.valueAsNumber = dayStart;
+  timeInput.valueAsNumber = Math.floor((localTime - dayStart) / MINUTE_MS) * MINUTE_MS;
+  editorTime = { date: dateInput.value, time: timeInput.valueAsNumber, timestamp };
+}
+
+function editedTimestamp() {
+  if (!timeInput.validity.valid) return NaN;
+  const time = timeInput.valueAsNumber;
+  // Preserve the exact saved or stamped time when the visible date and time match.
+  if (dateInput.value === editorTime.date && time === editorTime.time) return editorTime.timestamp;
+  return dateInput.valueAsNumber + time - JST_OFFSET;
+}
+
 function currentFields() {
-  return { name: name.value, alignment: alignment.valueAsNumber, hasMirror: mirror.checked, hasMaster: master.checked };
+  return {
+    name: name.value, alignment: alignment.valueAsNumber, hasMirror: mirror.checked,
+    hasMaster: master.checked, updatedAt: editedTimestamp(),
+  };
 }
 
 function hasDraft() {
@@ -63,7 +89,7 @@ function setEditor(row, source) {
     mirror.checked = row.hasMirror;
     master.checked = row.hasMaster;
     remove.hidden = !row.id;
-    byId("kakera-editor-time").textContent = row.id ? formatter.format(row.updatedAt) : "—";
+    setEditorTime(row.updatedAt);
   }
 }
 
@@ -143,7 +169,7 @@ function renderRows() {
     const time = node.querySelector("time");
     const values = {
       ".kakera-row-name": row.name,
-      "time": formatter.format(row.updatedAt),
+      "time": formatter.format(row.updatedAt).replace(":", "時") + "分",
       ".kakera-row-alignment": row.alignment > 0 ? "+" + row.alignment : String(row.alignment),
       ".kakera-row-mirror": row.hasMirror ? "あり" : "なし",
       ".kakera-row-master": row.hasMaster ? "あり" : "なし",
@@ -210,8 +236,11 @@ body.addEventListener("click", (event) => {
   if (button) openEditor(rows.find((row) => row.id === button.closest("tr").dataset.id), button);
 });
 add.addEventListener("click", () => openEditor({
-  id: null, name: "", alignment: 0, hasMirror: false, hasMaster: false,
+  id: null, name: "", alignment: 0, hasMirror: false, hasMaster: false, updatedAt: Date.now(),
 }, add));
+byId("kakera-stamp").addEventListener("click", () => {
+  if (!busy) setEditorTime(Date.now());
+});
 byId("kakera-cancel").addEventListener("click", () => {
   if (!busy && (!hasDraft() || confirm("入力中の変更を破棄しますか？"))) closeEditor();
 });
@@ -228,13 +257,17 @@ form.addEventListener("submit", async (event) => {
     formError.textContent = "キャラ名と、−100〜100の整数の性向を入力してください。";
     return;
   }
+  if (!Number.isFinite(fields.updatedAt)) {
+    formError.textContent = "更新日と時刻を分単位で入力してください。";
+    return;
+  }
   setBusy(true);
   formError.textContent = "";
   const existingId = editing.id;
   try {
     const id = existingId ?? crypto.randomUUID();
     await commit(saved, () => {
-      const updated = { id, ...fields, updatedAt: Date.now() };
+      const updated = { id, ...fields };
       return existingId ? rows.map((row) => row.id === id ? updated : row) : [...rows, updated];
     });
     setEditor(rows.find((row) => row.id === id), null);

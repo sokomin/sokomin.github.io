@@ -1,4 +1,4 @@
-import { alternatePhase, alternateSessionDay, clockLabel, DAY, jstClockLabel, labels, nextAlert, nextMinute, timerAllows, validWeekly, weekdays } from "./redstone-timer-schedule.mjs";
+import { alertMinute, ALTERNATE_END_OFFSET, alternatePhase, alternateSessionDay, clockLabel, DAY, jstClockLabel, labels, nextAlert, nextMinute, timerAllows, validWeekly, weekdays } from "./redstone-timer-schedule.mjs";
 import { claimAlerts, openTimerStorage, readSetting, updateAlternate, updateTimerSetting, writeSetting } from "./redstone-timer-storage.mjs";
 
 const byId = (id) => document.getElementById(id);
@@ -21,10 +21,15 @@ const audioError = byId("timer-audio-error");
 const nextLabel = byId("timer-next");
 const last = byId("timer-last");
 const operationError = byId("timer-settings-error");
+const dailyForm = byId("timer-daily-form");
+const dailyInput = byId("timer-daily-time");
+const dailyStatus = byId("timer-daily-state");
+const dailyError = byId("timer-daily-error");
 const alternateActions = byId("timer-alternate-actions");
 const alternateSettings = byId("timer-alternate-settings");
 const alternateForm = byId("timer-alternate-date-form");
 const alternateDate = byId("timer-alternate-date");
+const alternateTime = byId("timer-alternate-time");
 const alternateStatus = byId("timer-alternate-state");
 const alternateNotice = byId("timer-alternate-notice");
 const alternateError = byId("timer-alternate-error");
@@ -41,6 +46,7 @@ let audioFile;
 let decoded;
 let defaultBuffer;
 let weekly;
+let dailyTime;
 let alternate;
 let timerSettings;
 let context;
@@ -62,9 +68,26 @@ let savingBrowserNotices = false;
 const savingTimers = new Map();
 
 function showNext() {
-  const next = enabled && nextAlert(Date.now(), weekly, alternate, timerSettings);
+  const next = enabled && nextAlert(Date.now(), weekly, alternate, timerSettings, dailyTime);
   const value = next ? `${clockLabel(next.time)}　${next.kinds.map((kind) => labels[kind]).join("・")}` : "—";
   if (nextLabel.textContent !== value) nextLabel.textContent = value;
+}
+
+function timeText(minute) {
+  const hour = Math.floor(minute / 60) % 24;
+  return `${String(hour).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+}
+
+function inputMinute(input) {
+  const [hour, minute] = input.value.split(":").map(Number);
+  return hour * 60 + minute;
+}
+
+function showDaily(value) {
+  dailyTime = value;
+  dailyInput.value = timeText(alertMinute(value?.minute));
+  dailyStatus.textContent = `毎日${dailyInput.value}`;
+  showNext();
 }
 
 function showSwitch(kind, on) {
@@ -90,21 +113,23 @@ function closeAlternateSettings() {
 function showAlternate(state) {
   const hasSchedule = Number.isInteger(state?.dueDay);
   const firstSchedule = hasSchedule && !Number.isInteger(alternate?.dueDay);
+  const start = alertMinute(state?.startMinute);
+  if (start !== alertMinute(alternate?.startMinute)) alternateTime.value = timeText(start);
+  if (hasSchedule && state.dueDay !== alternate?.dueDay) alternateDate.valueAsNumber = state.dueDay * DAY;
   alternate = state;
   alternateActions.hidden = !hasSchedule;
-  if (firstSchedule) {
-    alternateDate.valueAsNumber = state.dueDay * DAY;
-    closeAlternateSettings();
-  }
+  if (firstSchedule) closeAlternateSettings();
 
   const now = Date.now();
-  const sessionDay = alternateSessionDay(now);
+  const sessionDay = alternateSessionDay(now, state);
   let summary = "予定日を設定";
   if (hasSchedule) {
     const date = new Date(state.dueDay * DAY);
     const day = `${date.getUTCFullYear()}/${date.getUTCMonth() + 1}/${date.getUTCDate()}`;
     const status = !state.paused && state.dueDay < sessionDay ? "（繰越）" : "";
-    summary = `${day} 23:50〜翌0:50${status}`;
+    const end = start + ALTERNATE_END_OFFSET;
+    const endLabel = end >= 24 * 60 ? `翌${timeText(end).replace(/^0/, "")}` : timeText(end);
+    summary = `${day} ${timeText(start)}〜${endLabel}${status}`;
   }
   if (alternateStatus.textContent !== summary) alternateStatus.textContent = summary;
 
@@ -472,19 +497,41 @@ weeklyForm.addEventListener("submit", (event) => {
 
 clearWeekly.addEventListener("click", () => void saveWeekly(undefined));
 
-async function changeAlternate(action, day) {
+dailyForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const minute = inputMinute(dailyInput);
+  if (minute === alertMinute(dailyTime?.minute)) return;
+  const value = { minute, from: nextMinute(Date.now()) };
+  const controls = [...dailyForm.elements];
+  for (const control of controls) control.disabled = true;
+  dailyError.textContent = "";
+  try {
+    await writeSetting(db, "dailyTime", value);
+    showDaily(value);
+    alternateChannel?.postMessage("dailyTime");
+  } catch {
+    dailyError.textContent = "時刻を保存できませんでした。もう一度お試しください。";
+  } finally {
+    for (const control of controls) control.disabled = false;
+  }
+});
+
+async function changeAlternate(action, day, startMinute) {
   if (savingAlternate) return;
   savingAlternate = true;
   alternateError.textContent = "";
   showAlternate(alternate);
   try {
-    const result = await updateAlternate(db, action, Date.now(), day, alternate);
+    const result = await updateAlternate(db, action, Date.now(), day, alternate, startMinute);
     showAlternate(result.state);
     if (result.stale) {
       alternateError.textContent = "別のタブで予定が変わりました。確認してから操作してください。";
       return;
     }
-    if (action === "schedule") closeAlternateSettings();
+    if (action === "schedule" && Number.isInteger(result.state?.dueDay)) {
+      alternateDate.valueAsNumber = result.state.dueDay * DAY;
+      closeAlternateSettings();
+    }
     alternateChannel?.postMessage("alternate");
     if (enabled) void tick();
   } catch {
@@ -497,8 +544,7 @@ async function changeAlternate(action, day) {
 
 alternateForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  const day = alternateDate.valueAsNumber / DAY;
-  if (Number.isInteger(day)) void changeAlternate("schedule", day);
+  void changeAlternate("schedule", alternateDate.valueAsNumber / DAY, inputMinute(alternateTime));
 });
 alternateComplete.addEventListener("click", () => void changeAlternate("completed"));
 alternatePostpone.addEventListener("click", () => void changeAlternate("postponed"));
@@ -529,6 +575,8 @@ alternateChannel?.addEventListener("message", async ({ data }) => {
   try {
     if (data === "enabledTimers") {
       showTimerSettings(await readSetting(db, "enabledTimers"));
+    } else if (data === "dailyTime") {
+      showDaily(await readSetting(db, "dailyTime"));
     } else if (data === "browserNotices") {
       browserError.textContent = "";
       await applyBrowserNotices(await readSetting(db, "browserNotices") === true);
@@ -569,13 +617,14 @@ if (jstClock) {
 
 try {
   db = await openTimerStorage();
-  const [savedAudio, savedWeekly, savedAlternate, savedTimers, savedBrowserNotices] = await Promise.all([
+  const [savedAudio, savedWeekly, savedAlternate, savedTimers, savedBrowserNotices, savedDailyTime] = await Promise.all([
     readSetting(db, "audio"), readSetting(db, "weekly"), readSetting(db, "alternate"),
-    readSetting(db, "enabledTimers"), readSetting(db, "browserNotices"),
+    readSetting(db, "enabledTimers"), readSetting(db, "browserNotices"), readSetting(db, "dailyTime"),
   ]);
   audioFile = savedAudio;
   weekly = savedWeekly;
   showAudioChoice();
+  showDaily(savedDailyTime);
   showWeekly();
   showAlternate(savedAlternate);
   showTimerSettings(savedTimers);
