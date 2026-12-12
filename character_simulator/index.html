@@ -2884,6 +2884,11 @@
               <div>
               <div class="item-panel">
                 <h4>アイテム検索</h4>
+                <button type="button" id="equip-image-pick">装備画像を取り込む</button>
+                <input type="file" id="equip-image-file" accept=".bmp,.png,image/bmp,image/png" hidden>
+                <div id="equip-image-result" aria-live="polite" style="white-space:pre-line;overflow-wrap:anywhere"></div>
+                <button type="button" id="equip-image-add" hidden>インベントリに追加</button>
+                <button type="button" id="equip-image-cancel" hidden>キャンセル</button>
                 <table class="form-table"><tbody>
                   <tr>
                     <td colspan="5">
@@ -7835,8 +7840,9 @@ function buildItemDetailHtml(inv, rec, character) {
       const line = formatNonstandardOpenSlotLine(slot, rec.nonstandard.fixedLines[i]);
       const conv = slot?.ocConverter ? String(slot.ocConverter).replace(/^nonstandard-/, '') : '';
       const convLabel = conv ? (NONSTANDARD_OPEN_CONVERTER_LABELS[conv] || conv) : '';
-      const tag = convLabel ? `[Nx変換 ${esc(convLabel)}]` : '[Nx]';
-      html += `<span class="idp-op is-nx">- ${esc(line)} <span class="idp-nx-label">${tag}</span></span>`;
+      const sealed = i >= (inv?.nxUnlockedCount ?? 4);
+      const tag = sealed ? '[封印中]' : convLabel ? `[Nx変換 ${esc(convLabel)}]` : '[Nx]';
+      html += `<span class="idp-op is-nx${sealed ? ' is-sealed' : ''}">- ${esc(line)} <span class="idp-nx-label">${tag}</span></span>`;
     }
   }
   if (inv && inv.nonstandard && Array.isArray(inv.customBaseOps)) {
@@ -9126,6 +9132,59 @@ function bindStatPopups() {
 }
 
 function bindEvents() {
+  const picker = $('equip-image-file'), result = $('equip-image-result');
+  const add = $('equip-image-add'), cancel = $('equip-image-cancel');
+  let imageRequest = 0, candidate = null;
+  function clearImagePreview() {
+    imageRequest++;
+    candidate = null;
+    add.hidden = cancel.hidden = true;
+    result.textContent = '';
+  }
+  $('equip-image-pick').addEventListener('click', () => picker.click());
+  cancel.addEventListener('click', clearImagePreview);
+  picker.addEventListener('change', async () => {
+    const file = picker.files[0];
+    if (!file) return;
+    picker.value = '';
+    clearImagePreview();
+    const request = imageRequest;
+    result.textContent = '装備画像を読み取り中…';
+    cancel.hidden = false;
+    try {
+      const { previewEquipment } = await import('./lib/equipment_image_import.js');
+      const next = await previewEquipment(file, loader, id => Item.get(id), async rec =>
+        isScrollableForItem(rec) ? (await loadScrollDb()).scrolls.filter(s => scrollAllowedForItem(s, rec)) : []);
+      if (request !== imageRequest) return;
+      candidate = next;
+      const lines = [next.record.name, ...next.applied];
+      if (next.missing.length) lines.push('取り込めない項目', ...next.missing);
+      result.textContent = lines.join('\n');
+      add.textContent = next.missing.length ? '読み取れた項目だけ追加' : 'インベントリに追加';
+      add.hidden = false;
+    } catch (error) {
+      if (request === imageRequest) result.textContent = error.message || '画像を読み取れません。';
+    }
+  });
+  add.addEventListener('click', async () => {
+    if (!candidate || add.disabled) return;
+    const request = imageRequest, { record, entry } = candidate;
+    add.disabled = true;
+    try {
+      const inv = await restoreInventoryEntry(entry);
+      if (request !== imageRequest) return;
+      if (!inv || !inventory.add(inv)) throw Error('インベントリに追加できません。');
+      selectedInv = { inv, item: record };
+      clearImagePreview();
+      result.textContent = record.name + 'を追加しました。';
+      await recalcAll();
+    } catch (error) {
+      if (request === imageRequest || !candidate && imageRequest === request + 1)
+        result.textContent = error.message || '装備の反映に失敗しました。';
+    } finally {
+      add.disabled = false;
+    }
+  });
 
   document.querySelectorAll('.equip-slot[data-slot]').forEach((slotEl) => {
     slotEl.addEventListener('click', async (e) => {
@@ -23156,6 +23215,7 @@ async function applyEditToInv() {
 
   if (isNonstandardItem(rec) && inv.nonstandard) {
     built.nxActive = true;
+    built.nxUnlockedCount = inv.nxUnlockedCount;
     const nsOpenConverter = editState.nonstandard.openConverter || '';
     built.nonstandard = {
       grade: inv.nonstandard.grade || 'ult',

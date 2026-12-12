@@ -34,7 +34,7 @@ export function honText(gold) {
   return whole.toLocaleString('ja-JP') + (rest ? '.' + String(rest).padStart(8,'0').replace(/0+$/, '') : '') + '本';
 }
 
-function prefixOption(line, loader) {
+export function prefixOption(line, loader) {
   if (Object.hasOwn(line, 'amplified_npcop')) {
     const label = typeof line.label === 'string' ? clean(line.label) : '';
     const option = buildMarketNpcopSlot(line.amplified_npcop?.id, line.amplified_npcop?.stat, line.slot, label);
