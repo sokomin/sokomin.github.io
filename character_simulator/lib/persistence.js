@@ -134,6 +134,10 @@ export function validateSessionData(data) {
     const valid = list => Array.isArray(list) && list.length <= slots.size
       && new Set(list).size === list.length && list.every(i => Number.isInteger(i) && i >= 0
         && i < SESSION_CAPACITY_MODEL.inventoryEntries && slots.has(i));
+    const byJob = data.inventoryGroups.favoritesByJob;
+    if (byJob !== undefined && (!isPlainObject(byJob) || Object.entries(byJob).some(
+      ([job, list]) => !/^(?:[0-9]|1[0-9]|2[0-5])$/.test(job) || !valid(list)
+    ))) throw Error('職業別お気に入りの形式が不正です');
     if (!isPlainObject(data.inventoryGroups) || !Array.isArray(sets) || sets.length > 100
         || !Number.isInteger(active) || active < -1 || active >= sets.length
         || !valid(favorites) || !valid(recent) || recent.length > 12

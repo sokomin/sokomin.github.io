@@ -30,7 +30,59 @@ function revealSelectedTab(tabs) {
   else if (box.left < area.left) tabs.scrollLeft += box.left - area.left;
 }
 
-export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, save, target, status }) {
+function comparisonDialog(sets, active, compare) {
+  const modal = document.createElement('dialog');
+  modal.className = 'inv-compare';
+  modal.setAttribute('aria-label', '装備セット比較');
+  modal.innerHTML = `<header>装備セット比較<button autofocus>閉じる</button></header>
+    <div><label><span></span><select aria-label="比較元"></select></label> → <label><span></span><select aria-label="比較先"></select></label></div>
+    <p role="status"></p><table><thead><tr><th>項目</th><th>比較元</th><th>比較先</th><th>差</th></tr></thead><tbody></tbody></table>`;
+  const [left, right] = modal.querySelectorAll('select');
+  const status = modal.querySelector('p'), body = modal.querySelector('tbody');
+  let revision = 0;
+  async function update() {
+    const run = ++revision;
+    for (const select of [left, right]) select.previousElementSibling.textContent = select.selectedOptions[0].textContent;
+    body.replaceChildren();
+    status.textContent = '計算中…';
+    try {
+      const [a, b] = await Promise.all([left, right].map(async select => {
+        const set = sets[Number(select.value)];
+        try { return await compare(set); }
+        catch (error) { throw Error((set?.name || '現在の装備') + '：' + error.message); }
+      }));
+      if (run !== revision || !modal.open) return;
+      status.textContent = a.skill || 'ダメージ計算でスキルを選択してください';
+      for (const [label, value] of Object.entries(a.values)) {
+        const row = body.insertRow();
+        row.insertCell().textContent = label;
+        const x = Number.isFinite(value) ? Math.round(value) : null;
+        const y = Number.isFinite(b.values[label]) ? Math.round(b.values[label]) : null;
+        const delta = x == null || y == null ? null : y - x;
+        for (const n of [x, y, delta]) row.insertCell().textContent = n == null ? '—' : n.toLocaleString('ja-JP');
+        if (delta) row.lastChild.className = delta > 0 ? 'gain' : 'loss';
+        if (delta > 0) row.lastChild.prepend('+');
+      }
+    } catch (error) {
+      if (run === revision) status.textContent = error.message;
+    }
+  }
+  for (const select of [left, right]) {
+    select.add(new Option('現在の装備', -1));
+    sets.forEach((set, i) => select.add(new Option(set.name, i)));
+    select.onchange = update;
+  }
+  right.value = active;
+  modal.querySelector('button').onclick = () => modal.close();
+  modal.onclose = () => modal.remove();
+  document.body.append(modal);
+  modal.showModal();
+  update();
+}
+
+export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, save, target, status,
+  getJob, equip, compare }) {
+  let busy = false;
   let page = 0, all = false, query = '', part = '', starred = false, revision = 0;
   const cache = new WeakMap();
   const painted_sokomin = new WeakMap();
@@ -51,15 +103,17 @@ export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, sa
     bar.className = 'inv-tools';
     bar.innerHTML = `
       <div><button data-mode="usual">よく使う装備</button><button data-mode="all">すべて</button>
+        <button data-set="equip">一括装着</button><button data-set="compare">比較</button>
         <span class="inv-total"></span><span class="inv-pages"><button aria-label="前のページ">‹</button>
         <select aria-label="ページ"></select><button aria-label="次のページ">›</button></span></div>
       <div class="inv-tabs" role="group" aria-label="装備セット切替"></div>
       <div><select class="inv-sets" aria-label="装備セット"></select>
-        <button data-action="new">＋作成</button><button data-action="rename">改名</button>
+        <button data-action="new">＋作成</button><button data-set="copy">複製</button><button data-action="rename">改名</button>
         <button data-action="delete">削除</button>
         <input type="search" placeholder="装備名" aria-label="装備名">
         <select class="inv-part" aria-label="部位"><option value="">全部位</option></select>
-        <button class="inv-star" aria-label="お気に入りのみ">★</button></div>`;
+        <button class="inv-star" aria-label="職業別お気に入りのみ">★</button></div>
+      <output role="status"></output>`;
     grid.before(bar);
     const find = sel => bar.querySelector(sel);
     const search = find('input'), filter = find('.inv-part'), sets = find('.inv-sets');
@@ -80,6 +134,27 @@ export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, sa
     jump.onchange = () => { page = Number(jump.value); render().catch(fail); };
     pages.firstElementChild.onclick = () => { page--; render().catch(fail); };
     pages.lastElementChild.onclick = () => { page++; render().catch(fail); };
+    const message = find('output');
+    find('[data-set=copy]').onclick = () => {
+      if (!inventory.duplicateSet()) return alert('装備セットは100件までです');
+      save();
+      mode(false);
+    };
+    find('[data-set=compare]').onclick = () => {
+      const { sets, active } = inventory.groups;
+      comparisonDialog(sets, active, compare);
+    };
+    find('[data-set=equip]').onclick = async () => {
+      if (busy) return;
+      busy = true;
+      message.textContent = '装着中…';
+      try {
+        const set = inventory.groups.sets[inventory.groups.active];
+        await equip(set);
+        message.textContent = set.name + ' を装着しました';
+      } catch (error) { message.textContent = error.message; }
+      finally { busy = false; }
+    };
     const choose = index => { inventory.groups.active = index; save(); mode(false); };
     sets.onchange = () => choose(Number(sets.value));
     const tabs = find('.inv-tabs');
@@ -118,7 +193,7 @@ export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, sa
       event.stopImmediatePropagation();
       const idx = Number(button.parentElement.dataset.slotIndex);
       const groups = inventory.groups;
-      const list = button.dataset.mark === 'star' ? groups.favorites : groups.sets[groups.active]?.slots;
+      const list = button.dataset.mark === 'star' ? inventory.favoritesFor(getJob(), true) : groups.sets[groups.active]?.slots;
       if (!inventory.get(idx) || !list) return;
       const at = list.indexOf(idx);
       if (at < 0) list.push(idx);
@@ -138,9 +213,11 @@ export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, sa
   async function render() {
     const run = ++revision;
     const items = [...inventory.items()], groups = inventory.groups;
-    const current = groups.sets[groups.active], favorites = new Set(groups.favorites);
+    const job = getJob();
+    const starredSlots = inventory.favoritesFor(job);
+    const current = groups.sets[groups.active], favorites = new Set(starredSlots);
     const members_min = new Set(current?.slots);
-    let list = visibleItems(items, groups, all);
+    let list = visibleItems(items, { ...groups, favorites: starredSlots }, all);
     if (starred) list = list.filter(i => favorites.has(i.slotIndex));
     const term = normalize(query);
     if (term || part) {
@@ -156,6 +233,11 @@ export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, sa
     for (const { grid, find, search, filter, sets, pages, jump } of panels) {
       find('[data-mode=usual]').setAttribute('aria-pressed', !all);
       find('[data-mode=all]').setAttribute('aria-pressed', all);
+      find('output').textContent = '';
+      find('[data-set=copy]').disabled = !current;
+      find('[data-set=equip]').disabled = !current?.slots.length;
+      find('[data-set=compare]').disabled = !current;
+      find('.inv-star').title = 'この職業のお気に入りのみ';
       find('.inv-star').setAttribute('aria-pressed', starred);
       find('.inv-total').textContent = (list.length !== items.length ? list.length + '件 · ' : '') + items.length + '/' + capacity;
       if (search.value !== query) search.value = query;
@@ -222,7 +304,7 @@ export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, sa
         img.alt = rec?.name || '';
         star.textContent = favorites.has(idx) ? '★' : '☆';
         star.setAttribute('aria-pressed', favorites.has(idx));
-        star.title = favorites.has(idx) ? 'お気に入りから外す' : 'お気に入りに追加';
+        star.title = favorites.has(idx) ? 'この職業のお気に入りから外す' : 'この職業のお気に入りに追加';
         set.hidden = !current;
         set.textContent = members_min.has(idx) ? '✓' : '＋';
         set.title = current ? current.name + (members_min.has(idx) ? 'から外す' : 'に追加') : '';

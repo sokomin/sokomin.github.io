@@ -65,8 +65,32 @@ export class Inventory {
     return structuredClone(this.groups);
   }
 
+  favoritesFor(job, edit = false) {
+    const groups = this.groups;
+    if (edit) {
+      groups.favoritesByJob ??= {};
+      groups.favoritesByJob[job] ??= groups.favorites.slice();
+    }
+    return groups.favoritesByJob?.[job] ?? groups.favorites;
+  }
+
+  duplicateSet() {
+    const groups = this.groups;
+    const source = groups.sets[groups.active];
+    if (!source || groups.sets.length >= 100) return false;
+    const names = new Set(groups.sets.map(set => set.name));
+    for (let n = 1; ; n++) {
+      const suffix = ' コピー' + (n === 1 ? '' : n);
+      const name = source.name.slice(0, 32 - suffix.length).replace(/[\uD800-\uDBFF]$/, '') + suffix;
+      if (names.has(name)) continue;
+      groups.active = groups.sets.push({ name, slots: source.slots.slice() }) - 1;
+      return true;
+    }
+  }
+
   forgetSlot(idx) {
-    for (const list of [this.groups.favorites, this.groups.recent, ...this.groups.sets.map(s => s.slots)]) {
+    for (const list of [this.groups.favorites, this.groups.recent,
+      ...Object.values(this.groups.favoritesByJob || {}), ...this.groups.sets.map(s => s.slots)]) {
       const at = list.indexOf(idx);
       if (at >= 0) list.splice(at, 1);
     }

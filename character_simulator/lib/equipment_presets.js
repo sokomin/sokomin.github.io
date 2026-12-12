@@ -1,6 +1,34 @@
 import { SLOT_DEFINITIONS } from './preset_codec.js';
+import { resolveEquipSlot, resolveItemPart } from './slot_resolver.js';
 
 const SLOTS = new Set(SLOT_DEFINITIONS.map(({ id }) => id));
+
+export async function planEquipmentSet(inventory, set, character, getItem, areaRing) {
+  const slots = set ? set.slots : [...inventory.items()].filter(i => i.equippedSlot).map(i => i.slotIndex);
+  if (set && !slots.length) throw Error('セットに装備がありません');
+  if (slots.length > SLOTS.size) throw Error('一度に装着できるのは19個までです');
+  const used = new Set();
+  const entries = [];
+  let ring = 0;
+  for (const index of slots) {
+    const original = inventory.get(index);
+    const item = original && await getItem(original.itemId);
+    if (!item) throw Error('装備が見つかりません');
+    const inv = structuredClone(original);
+    if (set) {
+      if (resolveItemPart(item) === 9) {
+        if (!areaRing(inv.itemId) && ring >= 10) throw Error('指輪は10個までです');
+        inv.equippedSlot = areaRing(inv.itemId) ? 'ring_9' : 'ring_' + ring++;
+      } else inv.equippedSlot = resolveEquipSlot(item, character);
+    }
+    const slot = inv.equippedSlot;
+    if (!SLOTS.has(slot)) throw Error('この職業で装着できない装備があります');
+    if (used.has(slot)) throw Error('装備部位が重複しています');
+    used.add(slot);
+    entries.push({ inv, item });
+  }
+  return entries.sort((a, b) => a.inv.slotIndex - b.inv.slotIndex);
+}
 
 export function presetsForJob(data, job) {
   return (data?.presets || []).filter((preset) => preset.job === Number(job));
