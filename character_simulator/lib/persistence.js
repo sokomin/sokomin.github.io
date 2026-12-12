@@ -40,7 +40,7 @@ const SCHEMA_VERSION = 'rs-character-sim-v1';
 
 const MIB = 1024 * 1024;
 export const SESSION_CAPACITY_MODEL = Object.freeze({
-  inventoryEntries: 84,
+  inventoryEntries: 1000,
   inventoryBytesPerEntry: 8 * 1024,
   creatureEntries: 54,
   creatureBytesPerEntry: 2 * 1024,
@@ -54,10 +54,10 @@ const SESSION_CALCULATED_MAX_BYTES =
   + SESSION_CAPACITY_MODEL.skillJobs * SESSION_CAPACITY_MODEL.skillBytesPerJob
   + SESSION_CAPACITY_MODEL.otherFeatureReserveBytes;
 export const SESSION_EXPECTED_MAX_BYTES = Math.ceil(SESSION_CALCULATED_MAX_BYTES / MIB) * MIB;
-export const SESSION_UPLOAD_MAX_BYTES = SESSION_EXPECTED_MAX_BYTES * 10;
+export const SESSION_UPLOAD_MAX_BYTES = 20 * MIB;
 
 const SESSION_TOP_LEVEL_KEYS = new Set([
-  'v', 'saved', 'character', 'inventory', 'settings', 'skills', 'creature',
+  'v', 'saved', 'character', 'inventory', 'inventoryGroups', 'settings', 'skills', 'creature',
   'titles', 'dragon', 'missionBook', 'potential', 'costume', 'transSkill',
   'bloodRecord', 'omniSkill', 'badges', 'mapMonster', 'pet', 'minipet', 'guild',
   'pvpProfile', 'damageCalc', 'incomingDamageCalc',
@@ -128,6 +128,18 @@ export function validateSessionData(data) {
   if ((data.inventory?.length || 0) > SESSION_CAPACITY_MODEL.inventoryEntries) {
     throw new Error(`persistence: inventory exceeds ${SESSION_CAPACITY_MODEL.inventoryEntries} entries`);
   }
+  if (data.inventoryGroups != null) {
+    const { sets, favorites, recent, active } = data.inventoryGroups;
+    const slots = new Set((data.inventory || []).map(entry => entry?.slotIndex));
+    const valid = list => Array.isArray(list) && list.length <= slots.size
+      && new Set(list).size === list.length && list.every(i => Number.isInteger(i) && i >= 0
+        && i < SESSION_CAPACITY_MODEL.inventoryEntries && slots.has(i));
+    if (!isPlainObject(data.inventoryGroups) || !Array.isArray(sets) || sets.length > 100
+        || !Number.isInteger(active) || active < -1 || active >= sets.length
+        || !valid(favorites) || !valid(recent) || recent.length > 12
+        || sets.some(s => !isPlainObject(s) || typeof s.name !== 'string' || !s.name.trim()
+          || s.name.length > 32 || !valid(s.slots))) throw Error('装備セットの形式が不正です');
+  }
   for (const key of ['settings', 'skills', 'creature', 'titles', 'dragon', 'missionBook', 'potential',
     'costume', 'transSkill', 'bloodRecord', 'omniSkill', 'badges', 'mapMonster', 'pet', 'minipet', 'guild', 'pvpProfile', 'damageCalc', 'incomingDamageCalc']) {
     assertOptionalObject(data, key);
@@ -143,8 +155,8 @@ export function validateSessionData(data) {
   if ((data.minipet?.slots?.length || 0) > 2) throw new Error('persistence: minipet slots exceed 2 entries');
 
   validateJsonTree(data, '$', 0, { nodes: 0 }, new WeakSet());
-  const encoded = JSON.stringify(data);
-  if (utf8Length(encoded) > SESSION_UPLOAD_MAX_BYTES) {
+  const encoded_sokomin = JSON.stringify(data);
+  if (utf8Length(encoded_sokomin) > SESSION_UPLOAD_MAX_BYTES) {
     throw new Error(`persistence: session exceeds ${SESSION_UPLOAD_MAX_BYTES} bytes`);
   }
   return data;
@@ -166,7 +178,7 @@ function cloneStones(stones) {
 
 
 export function serializeSession(character, inventory, opts = {}) {
-  const invArr = [];
+  const invArr_min = [];
   for (const inv of inventory.items()) {
     const entry = {
       slotIndex:          inv.slotIndex,
@@ -339,7 +351,7 @@ export function serializeSession(character, inventory, opts = {}) {
     if (inv.disassemblyManual) {
       entry.disassemblyManual = JSON.parse(JSON.stringify(inv.disassemblyManual));
     }
-    invArr.push(entry);
+    invArr_min.push(entry);
   }
   return {
     v:     SCHEMA_VERSION,
@@ -356,7 +368,7 @@ export function serializeSession(character, inventory, opts = {}) {
       base:              { ...(character.stats?.base || {}) },
       stones:            cloneStones(character.stones),
     },
-    inventory: invArr,
+    inventory: invArr_min,
   };
 }
 
@@ -402,6 +414,91 @@ export function loadFromLocalStorage(key) {
   }
 }
 
+
+
+let pending = Promise.resolve();
+function ordered(action) {
+  const result = pending.then(action);
+  pending = result.catch(() => {});
+  return result;
+}
+
+function largeRecord(mode, run) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('rs-character-inventory', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('saves');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      try {
+        const tx = db.transaction('saves', mode);
+        tx.onabort = () => reject(tx.error);
+        const request = run(tx.objectStore('saves'));
+        tx.oncomplete = () => resolve(request.result);
+      } catch (error) { reject(error); }
+      finally { db.close(); }
+    };
+  });
+}
+
+const pointer = 'inventory-db:';
+export function browserSummary(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw?.startsWith(pointer)) return { count: Number(raw.slice(pointer.length)) };
+    return loadFromLocalStorage(key);
+  } catch { return null; }
+}
+
+function discardLarge(key) {
+  return largeRecord('readwrite', store => store.delete(key)).catch(error => console.warn(error));
+}
+
+export function saveBrowser(key, data) {
+  return ordered(async () => {
+    try {
+      validateSessionData(data);
+      const previous = localStorage.getItem(key);
+      const large = previous?.startsWith(pointer);
+      const count = data.inventory?.length || 0;
+      if (count <= 84 && saveToLocalStorage(key, data)) {
+        if (large) await discardLarge(key);
+        return true;
+      }
+      try {
+        await largeRecord('readwrite', store => store.put(data, key));
+        localStorage.setItem(key, pointer + count);
+        return true;
+      } catch (error) {
+        if (saveToLocalStorage(key, data)) return true;
+        throw error;
+      }
+    } catch (error) { console.warn(error); return false; }
+  });
+}
+
+export function loadBrowser(key) {
+  return ordered(async () => {
+    const raw = localStorage.getItem(key);
+    if (raw == null) return null;
+    if (!raw.startsWith(pointer)) {
+      const data = loadFromLocalStorage(key);
+      if (!data) throw Error('保存データの形式が不正です');
+      return data;
+    }
+    const data = await largeRecord('readonly', store => store.get(key));
+    return validateSessionData(data);
+  });
+}
+
+export function clearBrowser(key) {
+  return ordered(async () => {
+    const large = browserSummary(key)?.count != null;
+    if (!removeFromLocalStorage(key)) throw Error('保存データを削除できません');
+    if (large) await discardLarge(key);
+  });
+}
+
 export function removeFromLocalStorage(key) {
   try { localStorage.removeItem(key); return true; }
   catch (err) { return false; }
@@ -420,7 +517,8 @@ export function downloadJsonFile(filename, data) {
 
 export function sessionJsonText(data) {
   validateSessionData(data);
-  return JSON.stringify(data, null, 2);
+  const text = JSON.stringify(data, null, 2);
+  return utf8Length(text) > SESSION_UPLOAD_MAX_BYTES ? JSON.stringify(data) : text;
 }
 
 

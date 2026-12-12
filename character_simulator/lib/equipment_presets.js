@@ -44,9 +44,27 @@ function signature(inv, serialize) {
   return JSON.stringify(canonical(equipment));
 }
 
-export async function distributeEquipmentPreset({ entries, inventory, restore, serialize, maxSlots }) {
+function presetTab(groups, title, prepared) {
+  const label = title.trim().slice(0, 32);
+  for (let n = 1; ; n++) {
+    const suffix = n === 1 ? '' : '（' + n + '）';
+    const name = label.slice(0, 32 - suffix.length) + suffix;
+    const existing = groups.sets.findIndex(set => set.name === name);
+    if (existing < 0) {
+      if (groups.sets.length >= 100) throw Error('装備セットは100件までです');
+      return { name };
+    }
+    const slots = groups.sets[existing].slots;
+    if (slots.length === prepared.length &&
+        prepared.every(({ inv, reused }, i) => reused && inv.slotIndex === slots[i])) return { existing };
+  }
+}
+
+export async function distributeEquipmentPreset({ entries, inventory, restore, serialize, maxSlots, tabName }) {
   const available = new Map();
+  const requested_min = new Set(entries.map(entry => entry.itemId));
   for (const inv of inventory.items()) {
+    if (!requested_min.has(inv.itemId)) continue;
     const key = signature(inv, serialize);
     if (!available.has(key)) available.set(key, []);
     available.get(key).push(inv);
@@ -58,19 +76,28 @@ export async function distributeEquipmentPreset({ entries, inventory, restore, s
     const match = available.get(signature(restored, serialize))?.shift();
     prepared.push({ inv: match || restored, slot: entry.equippedSlot || null, reused: !!match });
   }
-  const additions = prepared.filter(({ reused }) => !reused);
-  if (inventory.size() + additions.length > maxSlots) {
-    throw Error(`空き枠不足: ${additions.length}枠必要です（空き${maxSlots - inventory.size()}枠）`);
+  const additions_sokomin = prepared.filter(({ reused }) => !reused);
+  if (inventory.size() + additions_sokomin.length > maxSlots) {
+    throw Error(`空き枠不足: ${additions_sokomin.length}枠必要です（空き${maxSlots - inventory.size()}枠）`);
   }
+  const tab = tabName && presetTab(inventory.groups, tabName, prepared);
+  const recent = inventory.groups?.recent.slice();
   const added = [];
   try {
-    for (const { inv } of additions) {
+    for (const { inv } of additions_sokomin) {
       if (!inventory.add(inv)) throw Error('インベントリへ追加できません');
       added.push(inv);
     }
   } catch (error) {
     for (const inv of added) inventory.remove(inv.slotIndex);
+    if (recent) inventory.groups.recent = recent;
     throw error;
+  }
+  if (tab) {
+    const groups = inventory.groups;
+    groups.active = tab.existing ?? (groups.sets.push({
+      name: tab.name, slots: prepared.map(({ inv }) => inv.slotIndex),
+    }) - 1);
   }
   return { prepared, added: added.length, reused: prepared.length - added.length };
 }

@@ -1,0 +1,234 @@
+import { resolveEquipSlot, resolveItemPart } from './slot_resolver.js';
+
+const PAGE = 84;
+const parts = { weapon:'武器', sub_weapon:'補助武器', neck:'首', head:'頭', back_ear:'背・耳',
+  waist:'腰', hand:'手', body:'鎧', foot:'足', ring:'指', other:'その他' };
+const normalize = text => text.normalize('NFKC').toLowerCase().trim();
+
+export function visibleItems(items, groups, all) {
+  const set = groups.sets[groups.active];
+  if (all || (!set && !groups.favorites.length && items.length <= PAGE)) return items;
+  const bySlot = new Map(items.map(item => [item.slotIndex, item]));
+  const slots = new Set([
+    ...items.filter(item => item.equippedSlot).map(item => item.slotIndex),
+    ...(set?.slots || []), ...groups.favorites, ...groups.recent,
+  ]);
+  if (!set && !groups.favorites.length) {
+    for (const item of items) {
+      if (slots.size >= PAGE) break;
+      slots.add(item.slotIndex);
+    }
+  }
+  return [...slots].map(i => bySlot.get(i)).filter(Boolean);
+}
+
+function revealSelectedTab(tabs) {
+  const active = tabs.querySelector('[aria-pressed=true]');
+  if (!active || !tabs.clientWidth) return;
+  const box = active.getBoundingClientRect(), area = tabs.getBoundingClientRect();
+  if (box.right > area.right) tabs.scrollLeft += box.right - area.right;
+  else if (box.left < area.left) tabs.scrollLeft += box.left - area.left;
+}
+
+export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, save, target, status }) {
+  let page = 0, all = false, query = '', part = '', starred = false, revision = 0;
+  const cache = new WeakMap();
+  const painted_sokomin = new WeakMap();
+  async function record(inv) {
+    if (!cache.has(inv)) {
+      const item = await getItem(inv.itemId);
+      if (!item) return null;
+      const name = clean(item.name || '');
+      cache.set(inv, { name, search: normalize(name), icon: iconUrl(item.imgId),
+        part: resolveItemPart(item) === 9 ? 'ring' : resolveEquipSlot(item) || 'other' });
+    }
+    return cache.get(inv);
+  }
+
+  const panels = ['inv-grid', 'inv-grid-edit'].map(id => {
+    const grid = document.getElementById(id);
+    const bar = document.createElement('div');
+    bar.className = 'inv-tools';
+    bar.innerHTML = `
+      <div><button data-mode="usual">よく使う装備</button><button data-mode="all">すべて</button>
+        <span class="inv-total"></span><span class="inv-pages"><button aria-label="前のページ">‹</button>
+        <select aria-label="ページ"></select><button aria-label="次のページ">›</button></span></div>
+      <div class="inv-tabs" role="group" aria-label="装備セット切替"></div>
+      <div><select class="inv-sets" aria-label="装備セット"></select>
+        <button data-action="new">＋作成</button><button data-action="rename">改名</button>
+        <button data-action="delete">削除</button>
+        <input type="search" placeholder="装備名" aria-label="装備名">
+        <select class="inv-part" aria-label="部位"><option value="">全部位</option></select>
+        <button class="inv-star" aria-label="お気に入りのみ">★</button></div>`;
+    grid.before(bar);
+    const find = sel => bar.querySelector(sel);
+    const search = find('input'), filter = find('.inv-part'), sets = find('.inv-sets');
+    const pages = find('.inv-pages'), jump = pages.querySelector('select');
+    for (const [value, label] of Object.entries(parts)) filter.add(new Option(label, value));
+    const refresh = () => { page = 0; render().catch(fail); };
+    function mode(showAll) {
+      all = showAll;
+      query = part = '';
+      starred = false;
+      refresh();
+    }
+    find('[data-mode=usual]').onclick = () => mode(false);
+    find('[data-mode=all]').onclick = () => mode(true);
+    search.oninput = () => { query = search.value; all = true; refresh(); };
+    filter.onchange = () => { part = filter.value; all = true; refresh(); };
+    find('.inv-star').onclick = () => { starred = !starred; all = true; refresh(); };
+    jump.onchange = () => { page = Number(jump.value); render().catch(fail); };
+    pages.firstElementChild.onclick = () => { page--; render().catch(fail); };
+    pages.lastElementChild.onclick = () => { page++; render().catch(fail); };
+    const choose = index => { inventory.groups.active = index; save(); mode(false); };
+    sets.onchange = () => choose(Number(sets.value));
+    const tabs = find('.inv-tabs');
+    new ResizeObserver(() => revealSelectedTab(tabs)).observe(tabs);
+    tabs.onclick = event => {
+      const button = event.target.closest('button');
+      if (button) choose(Number(button.dataset.index));
+    };
+    for (const button of bar.querySelectorAll('[data-action]')) button.onclick = () => {
+      const groups = inventory.groups;
+      const current = groups.sets[groups.active];
+      const action = button.dataset.action;
+      if (action === 'delete') {
+        if (!current || !confirm('「' + current.name + '」のセットだけを削除しますか？')) return;
+        groups.sets.splice(groups.active, 1);
+        groups.active = -1;
+      } else {
+        const create = action === 'new';
+        if (create && groups.sets.length >= 100) return alert('装備セットは100件までです');
+        const name = prompt('セット名（32文字まで）', create ? '' : current.name)?.trim();
+        if (!name) return;
+        if (name.length > 32 || groups.sets.some(s => (create || s !== current) && s.name === name))
+          return alert('重複しない32文字以内の名前を入力してください');
+        if (create) {
+          const slots = [...inventory.items()].filter(i => i.equippedSlot).map(i => i.slotIndex);
+          groups.active = groups.sets.push({ name, slots }) - 1;
+        } else current.name = name;
+      }
+      save();
+      if (action === 'new') mode(true);
+      else refresh();
+    };
+    grid.addEventListener('click', event => {
+      const button = event.target.closest('button[data-mark]');
+      if (!button) return;
+      event.stopImmediatePropagation();
+      const idx = Number(button.parentElement.dataset.slotIndex);
+      const groups = inventory.groups;
+      const list = button.dataset.mark === 'star' ? groups.favorites : groups.sets[groups.active]?.slots;
+      if (!inventory.get(idx) || !list) return;
+      const at = list.indexOf(idx);
+      if (at < 0) list.push(idx);
+      else list.splice(at, 1);
+      save();
+      render().catch(fail);
+    }, true);
+    for (let i = 0; i < PAGE; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'inv-cell is-empty';
+      grid.append(cell);
+    }
+    return { grid, find, search, filter, sets, pages, jump };
+  });
+
+  function fail(error) { console.warn(error); status('装備を表示できません'); }
+  async function render() {
+    const run = ++revision;
+    const items = [...inventory.items()], groups = inventory.groups;
+    const current = groups.sets[groups.active], favorites = new Set(groups.favorites);
+    const members_min = new Set(current?.slots);
+    let list = visibleItems(items, groups, all);
+    if (starred) list = list.filter(i => favorites.has(i.slotIndex));
+    const term = normalize(query);
+    if (term || part) {
+      const records = await Promise.all(list.map(record));
+      if (run !== revision) return;
+      list = list.filter((_, i) => (!term || records[i]?.search.includes(term)) && (!part || records[i]?.part === part));
+    }
+    const count = Math.max(1, Math.ceil(list.length / PAGE));
+    page = Math.max(0, Math.min(count - 1, page));
+    const slice = list.slice(page * PAGE, (page + 1) * PAGE);
+    const records = await Promise.all(slice.map(record));
+    if (run !== revision || slice.some(inv => inventory.get(inv.slotIndex) !== inv)) return;
+    for (const { grid, find, search, filter, sets, pages, jump } of panels) {
+      find('[data-mode=usual]').setAttribute('aria-pressed', !all);
+      find('[data-mode=all]').setAttribute('aria-pressed', all);
+      find('.inv-star').setAttribute('aria-pressed', starred);
+      find('.inv-total').textContent = (list.length !== items.length ? list.length + '件 · ' : '') + items.length + '/' + capacity;
+      if (search.value !== query) search.value = query;
+      filter.value = part;
+      const labels = ['セットなし', ...groups.sets.map(s => s.name)];
+      const tabs = find('.inv-tabs');
+      const changed = sets.length !== labels.length || labels.some((s,i) => sets.options[i].textContent !== s);
+      if (changed) {
+        sets.replaceChildren(...labels.map((s,i) => new Option(s, i - 1)));
+        tabs.replaceChildren(...groups.sets.map(({ name }, index) => {
+          const tab = document.createElement('button');
+          tab.type = 'button';
+          tab.dataset.index = index;
+          tab.textContent = name;
+          return tab;
+        }));
+      }
+      if (changed || sets.value !== String(groups.active)) {
+        sets.value = groups.active;
+        for (const tab of tabs.children) {
+          tab.setAttribute('aria-pressed', Number(tab.dataset.index) === groups.active);
+        }
+        revealSelectedTab(tabs);
+      }
+      find('[data-action=rename]').disabled = find('[data-action=delete]').disabled = !current;
+      pages.hidden = count === 1;
+      if (jump.length !== count) jump.replaceChildren(...Array.from({length:count}, (_,i) => new Option((i+1)+'/'+count,i)));
+      jump.value = page;
+      pages.firstElementChild.disabled = !page;
+      pages.lastElementChild.disabled = page === count - 1;
+      Array.from(grid.children).forEach((cell,i) => {
+        const inv = slice[i], rec = records[i];
+        if (!inv) {
+          painted_sokomin.delete(cell);
+          if (cell.hasAttribute('data-inv-id')) {
+            cell.replaceChildren();
+            cell.className = 'inv-cell is-empty';
+            delete cell.dataset.invId;
+            delete cell.dataset.slotIndex;
+          }
+          return;
+        }
+        const idx = inv.slotIndex;
+        const editing = grid.id === 'inv-grid-edit' && target() === idx;
+        const state = [idx, !!inv.equippedSlot, !!inv.canEquip, editing, members_min.has(idx),
+          favorites.has(idx), current?.name].join('|');
+        const last = painted_sokomin.get(cell);
+        if (rec && last?.record === rec && last.state === state) return;
+        painted_sokomin.set(cell, { record: rec, state });
+        cell.className = 'inv-cell';
+        cell.classList.toggle('is-equipped', !!inv.equippedSlot);
+        cell.classList.toggle('is-ng', grid.id === 'inv-grid' && !inv.canEquip && !inv.equippedSlot);
+        cell.classList.toggle('is-edit-target', editing);
+        cell.classList.toggle('inv-member', members_min.has(idx));
+        cell.dataset.slotIndex = cell.dataset.invId = idx;
+        if (!cell.firstChild) cell.innerHTML = '<img class="inv-icon" alt=""><button data-mark="star"></button><button data-mark="set"></button>';
+        const [img, star, set] = cell.children;
+        if (rec?.icon && img.getAttribute('src') !== rec.icon) {
+          img.onerror = () => { img.style.visibility = 'hidden'; };
+          img.style.visibility = '';
+          img.src = rec.icon;
+        }
+        img.style.display = rec?.icon ? '' : 'none';
+        img.alt = rec?.name || '';
+        star.textContent = favorites.has(idx) ? '★' : '☆';
+        star.setAttribute('aria-pressed', favorites.has(idx));
+        star.title = favorites.has(idx) ? 'お気に入りから外す' : 'お気に入りに追加';
+        set.hidden = !current;
+        set.textContent = members_min.has(idx) ? '✓' : '＋';
+        set.title = current ? current.name + (members_min.has(idx) ? 'から外す' : 'に追加') : '';
+      });
+    }
+  }
+  return { render, reset() { page = 0; all = starred = false; query = part = ''; revision++; } };
+}
+

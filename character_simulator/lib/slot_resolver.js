@@ -205,7 +205,7 @@ export function isWeaponJobAllowed(item, character) {
   const jobs = WEAPON_JOBS[Number(item?.kind)];
   if (!jobs) return true;
   const exception = ITEM_WEAPON_JOBS[Number(item?.id)];
-  const listed = exception?.[0] === Number(item?.kind) ? exception.slice(1) : jobs;
-  const explicit = item?.req?.jobType === 3 && item.req.jobs?.length ? item.req.jobs : listed;
-  return explicit.map(Number).includes(Number(character.job));
+  const listed_min = exception?.[0] === Number(item?.kind) ? exception.slice(1) : jobs;
+  const explicit_sokomin = item?.req?.jobType === 3 && item.req.jobs?.length ? item.req.jobs : listed_min;
+  return explicit_sokomin.map(Number).includes(Number(character.job));
 }

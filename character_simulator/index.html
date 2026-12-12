@@ -598,6 +598,32 @@
       cursor: pointer; box-sizing: border-box;
       transition: filter 0.1s;
     }
+    .inv-tools { margin: 0 0 5px; font-size: 12px; }
+    .inv-tools > div { display:flex; gap:4px; align-items:center; flex-wrap:wrap; margin-top:4px; }
+    .inv-tools :is(button,select,input) { font:inherit; padding:2px 5px; min-height:25px; border:1px solid #846331; border-radius:3px; background:#231a10; color:#ffe4b6; }
+    .inv-tools button { cursor:pointer; }
+    .inv-tools button[aria-pressed=true], .inv-tools button:hover:enabled { background:#71451a; color:#fff4cb; border-color:#f4c76d; }
+    .inv-tools button:disabled { opacity:.5; cursor:default; }
+    .inv-tools .inv-tabs { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; width:0; min-width:100%; }
+    .inv-tools .inv-tabs:empty { display:none; }
+    .inv-tabs button { flex:none; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .inv-tools .inv-sets { width:105px; flex:1 1 90px; min-width:0; }
+    .inv-tools input { width:96px; flex:1 1 80px; min-width:65px; }
+    .inv-tools .inv-pages { margin-left:auto; }
+    .inv-tools .inv-total { font-variant-numeric:tabular-nums; }
+    .inv-cell button[data-mark] { position:absolute; z-index:1; left:0; top:0; padding:0; width:16px; height:16px; font:bold 13px/16px sans-serif; border:0; background:#140d04ce; color:#ffdf83; cursor:pointer; border-radius:2px; }
+    .inv-cell button[data-mark=set] { inset:auto 0 0 auto; color:#b0f7ce; }
+    .inv-cell.inv-member { box-shadow:inset 0 0 0 2px #7bb890; }
+    @media (hover:hover) {
+      .inv-cell:not(:hover):not(:focus-within) button[aria-pressed=false],
+      .inv-cell:not(:hover):not(:focus-within):not(.inv-member) button[data-mark=set] { opacity:0; }
+    }
+    .inv-jump { display:none; }
+    @media (max-width:700px) {
+      .inv-jump { display:inline-block; }
+      [data-tab="enhance"] .item-tab-layout { grid-template-columns:minmax(0,1fr); }
+      .inventory-grid:is(#inv-grid,#inv-grid-edit) { grid-template-columns:repeat(auto-fit,38px); grid-auto-rows:38px; justify-content:center; }
+    }
     .inv-cell:hover { filter: brightness(1.5); }
     .inv-cell .inv-icon {
       position: absolute; top: 2px; left: 2px;
@@ -2522,6 +2548,12 @@
   .full-build-controls, .full-build-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .full-build-controls { margin-top: 8px; }
   .full-build-controls select { max-width: 100%; }
+  @media (max-width: 700px) {
+    .sim-character-proxy { position: static; width: 100%; min-height: 0; }
+    .sim-main-content { margin-left: 0; }
+    [data-tab="item"] .item-tab-layout { grid-template-columns: minmax(0, 1fr); }
+    [data-tab="item"] .inventory-grid { overflow-x: auto; justify-content: start; }
+  }
   #full-build-dialog {
     box-sizing: border-box;
     width: min(28rem, calc(100% - 24px));
@@ -2884,6 +2916,7 @@
               <div>
               <div class="item-panel">
                 <h4>アイテム検索</h4>
+                <button type="button" class="inv-jump" data-grid="inv-grid">インベントリ ↓</button>
                 <button type="button" id="equip-image-pick">装備画像を取り込む</button>
                 <input type="file" id="equip-image-file" accept=".bmp,.png,image/bmp,image/png" hidden>
                 <div id="equip-image-result" aria-live="polite" style="white-space:pre-line;overflow-wrap:anywhere"></div>
@@ -3546,8 +3579,8 @@
                     <button id="btn-export-excel" title="現在の装備構成・ステータス・装備外補正を .xlsx レポートとして保存">📊 Excelレポート出力</button>
                     <button id="btn-load-file" title=".json を読み込んで現状に置き換え">📤 ファイル読込</button>
                     <span style="border-left:1px solid #8b6a28; height:14px; margin:0 2px;"></span>
-                    <button id="btn-save-local" title="ブラウザ localStorage に保存 (このサイト内のみ)">💾 ブラウザに保存</button>
-                    <button id="btn-load-local" title="ブラウザ localStorage から読込">💿 ブラウザから読込</button>
+                    <button id="btn-save-local" title="ブラウザに保存 (このサイト内のみ)">💾 ブラウザに保存</button>
+                    <button id="btn-load-local" title="ブラウザから読込">💿 ブラウザから読込</button>
                     <button id="btn-clear-session" style="background:linear-gradient(#a02020,#5e0808)" title="現状の全データを破棄">🗑 全消去</button>
                     <span id="session-status" style="margin-left:auto; font-size:11px; color:#a08858"></span>
                   </div>
@@ -3586,6 +3619,7 @@
               <div>
                 <div class="item-panel">
                   <h4>編集対象</h4>
+                  <button type="button" class="inv-jump" data-grid="inv-grid-edit">インベントリ ↓</button>
                   <table class="form-table"><tbody>
                     <tr><td colspan="7" id="edit-target-info" class="tdtext"
                             style="padding:6px; color:#cbe79b; min-height:18px">
@@ -5171,7 +5205,13 @@
 
 <dialog id="full-build-dialog" aria-labelledby="full-build-title" aria-describedby="full-build-warning">
   <h3 id="full-build-title"></h3>
-  <p id="full-build-warning">職業・装備・スキルなど、現在の設定とブラウザーの保存を上書きします。</p>
+  <p id="full-build-warning">職業・能力値・装着中の装備・スキル・装備外設定・計算設定・ブラウザーの保存を上書きします。適用前に現在の設定のダウンロードをおすすめします。</p>
+  <label>インベントリ
+    <select id="full-build-inventory">
+      <option value="add">装備セットを追加</option>
+      <option value="replace">入れ替え（所持装備・セットを全削除）</option>
+    </select>
+  </label>
   <div class="full-build-actions">
     <button type="button" id="full-build-backup">現在の設定をダウンロード</button>
     <button type="button" id="full-build-apply">適用</button>
@@ -5187,6 +5227,7 @@ import { mountMarketShop } from './lib/market_shop_search_ui.js';
 const __SK_BUILD = "sokomin/character_simulator@2026-05-25​‌‌‌​​‌‌​‌‌​‌‌‌‌​‌‌​‌​‌‌​‌‌​‌‌‌‌​‌‌​‌‌​‌​‌‌​‌​​‌​‌‌​‌‌‌​";
 import { DataLoader } from './lib/data_loader.js';
 import { setLoader, Item, Op, OpPrefix, iterateAllOps } from './lib/item_api.js';
+import { inventoryView } from './lib/inventory_view.js';
 import { Inventory, newInventoryItem } from './lib/inventory.js';
 import { presetsForJob, defaultPresetForJob, validateEquipmentPresets, distributeEquipmentPreset, equipEquipmentPreset } from './lib/equipment_presets.js';
 import { SLOT_DEFINITIONS } from './lib/preset_codec.js';
@@ -5217,7 +5258,7 @@ import { compatibleSeirenSelection, skillDamageIssue, effectiveSkillAttackCount,
 import { clampBaseStatsToFloor, computeBaseStatFloor, getAutoStatId, preserveAllocatedStatsForFloorChange, statTotal } from './lib/job_stats.js';
 import {
   serializeSession, deserializeSession,
-  saveToLocalStorage, loadFromLocalStorage, removeFromLocalStorage,
+  saveBrowser, loadBrowser, clearBrowser, browserSummary, SESSION_CAPACITY_MODEL,
   downloadJsonFile, uploadJsonFile, sessionJsonText,
 } from './lib/persistence.js';
 import {
@@ -5486,9 +5527,6 @@ async function applyOptionNameModeChange(mode) {
   await refreshOptionNameDependentControls();
   hideItemDetailPopup();
   await renderInventoryGrid();
-  if (typeof renderEditInventoryGrid === 'function') {
-    try { await renderEditInventoryGrid(); } catch (e) {  }
-  }
   scheduleAutosave();
 }
 
@@ -5613,7 +5651,7 @@ const formState = {
   nxConverter:    '',
   nxUnlockedOps:  [null, null, null, null],
 };
-const INVENTORY_MAX = 84;  
+const INVENTORY_MAX = SESSION_CAPACITY_MODEL.inventoryEntries;  
 const inventory = new Inventory(INVENTORY_MAX);
 let marketShopUI = null;
 const marketShop = createShop({ inventory, restore: restoreInventoryEntry, recalculate: () => recalcAll(), changed: () => { scheduleAutosave(); marketShopUI?.refresh(); } });
@@ -7293,7 +7331,7 @@ async function onMake() {
       inv.scroll = { type: def.type, id: def.id, stage };
     }
   }
-  inventory.add(inv);
+  if (!inventory.add(inv)) return setSessionStatus('インベントリが満杯です');
   selectedInv = { inv, item: rec };
   await recalcAll();
 }
@@ -7453,7 +7491,7 @@ async function renderEquipSlots() {
 
   const ch = readCharacter();
 
-  const entries = [...inventory.items()];
+  const entries = [...inventory.items()].filter(inv => inv.equippedSlot);
   const records = new Map(await Promise.all(entries.map(async (inv) => [inv, await Item.get(inv.itemId)])));
   const backEarEl = document.querySelector('.equip-slot[data-slot="back_ear"]');
   if (backEarEl) {
@@ -8112,49 +8150,19 @@ function bindItemDetailHovers() {
 }
 
 
+const bag = inventoryView({
+  inventory, capacity: INVENTORY_MAX, getItem: id => Item.get(id), iconUrl: getItemIconUrl,
+  clean: stripGameTags, save: scheduleAutosave, target: () => editTargetSlotIdx, status: setSessionStatus,
+});
+
+function resetInventoryView() {
+  editTargetSlotIdx = -1;
+  bag.reset();
+  refreshEditUI();
+}
+
 async function renderInventoryGrid() {
-  const grid = $('inv-grid');
-  if (!grid) return;
-  
-  if (grid.children.length === 0) {
-    for (let i = 0; i < INVENTORY_MAX; i++) {
-      const cell = document.createElement('div');
-      cell.className = 'inv-cell is-empty';
-      cell.setAttribute('data-slot-index', String(i));
-      cell.innerHTML = `<img class="inv-icon" alt="">`;
-      grid.appendChild(cell);
-    }
-  }
-  
-  for (const cell of grid.children) {
-    cell.classList.add('is-empty');
-    cell.classList.remove('is-ng');
-    cell.classList.remove('is-equipped');
-    cell.removeAttribute('data-inv-id');
-    const icon = cell.querySelector('.inv-icon');
-    if (icon) { icon.src = ''; icon.style.display = 'none'; icon.onerror = null; }
-  }
-  
-  for (const inv of inventory.items()) {
-    const cell = grid.children[inv.slotIndex];
-    if (!cell) continue;
-    cell.classList.remove('is-empty');
-    if (inv.equippedSlot) cell.classList.add('is-equipped');
-    if (!inv.canEquip && !inv.equippedSlot) cell.classList.add('is-ng');
-    cell.setAttribute('data-inv-id', String(inv.slotIndex));
-    const rec = await Item.get(inv.itemId);
-    const icon = cell.querySelector('.inv-icon');
-    const iconUrl = rec ? getItemIconUrl(rec.imgId) : null;
-    if (icon && iconUrl) {
-      icon.src = iconUrl;
-      icon.style.display = '';
-      icon.onerror = () => { icon.style.display = 'none'; };
-    }
-  }
-  
-  if (typeof renderEditInventoryGrid === 'function') {
-    try { await renderEditInventoryGrid(); } catch (e) {  }
-  }
+  await bag.render();
   if (PotentialDisassembly.isInitialized()) {
     try { await PotentialDisassembly.refresh(); } catch (e) {  }
   }
@@ -8173,6 +8181,10 @@ function bindInventoryGridEvents() {
     if (e.shiftKey) {
       inventory.remove(idx);
       if (selectedInv && selectedInv.inv.slotIndex === idx) selectedInv = null;
+      if (editTargetSlotIdx === idx) {
+        editTargetSlotIdx = -1;
+        await refreshEditUI();
+      }
       await recalcAll();
       return;
     }
@@ -9558,6 +9570,7 @@ function readGraceRebirth() {
 function buildSnapshot() {
   const character = readCharacter();
   const snap = serializeSession(character, inventory, readGraceRebirth());
+  snap.inventoryGroups = inventory.snapshotGroups();
   snap.settings = getSettingsState();
   snap.settings.marketShop = marketShop.snapshot();
   serializeShopAvailability(snap, inventory);
@@ -10007,6 +10020,8 @@ async function restoreInventoryEntry(entry) {
   const inv = makeItem({
     itemId:     entry.itemId,
     revisions:  Array.isArray(entry.revisions) ? entry.revisions : [0, 0, 0],
+    exRevision: entry.exRevision,
+    durability: entry.durabilityRevision,
     nxActive:   entry.nxActive,
     ops: (Array.isArray(entry.ops) ? entry.ops : []).map((o) => {
       if (!o) return null;
@@ -10238,7 +10253,7 @@ async function loadSnapshot(data, sourceLabel) {
   if (!data) { setSessionStatus(`${sourceLabel || ''} 保存データ無し`); return; }
   let prepared;
   try { prepared = await prepareSnapshot(data); }
-  catch (err) { setSessionStatus('読込失敗: ' + err.message); return; }
+  catch (err) { setSessionStatus('読込失敗: ' + err.message); return false; }
   await applySnapshot(data, prepared);
   const { parsed, calculationDataFailures } = prepared;
   setSessionStatus(calculationDataFailures.length ? `${sourceLabel || ''} 読込: ${calculationDataFailures.join('・')}の効果を取得できません。再読込してください。` : `${sourceLabel || ''} 読込完了: inv=${parsed.inventory?.length || 0} 件`);
@@ -10384,6 +10399,8 @@ async function applySnapshot(data, { parsed, restoredInventory }, { damageDb, st
   for (const inv of [...inventory.items()]) inventory.remove(inv.slotIndex);
   selectedInv = selectedItem;
   for (const inv of restoredInventory.items()) inventory.addAt(inv, inv.slotIndex);
+  inventory.restoreGroups(data.inventoryGroups);
+  resetInventoryView();
   marketShop.reset(data.settings?.marketShop || []);
   marketShopUI?.reset();
   invalidateFeasibleCache();
@@ -10408,18 +10425,17 @@ function setSessionStatus(msg) {
 }
 
 let autosaveTimer = null;
-let suppressAutosave = false;
+let suppressAutosave = true;
 function scheduleAutosave() {
   if (suppressAutosave) return;
   clearTimeout(autosaveTimer);
-  autosaveTimer = setTimeout(() => {
+  autosaveTimer = setTimeout(async () => {
     autosaveTimer = null;
     const data = buildSnapshot();
-    if (saveToLocalStorage(SESSION_KEY, data)) {
-      
+    if (await saveBrowser(SESSION_KEY, data)) {
       const el = $('session-status');
       if (el) el.textContent = `自動保存 ${new Date().toLocaleTimeString()}`;
-    }
+    } else setSessionStatus('自動保存失敗。ファイルに保存してください');
   }, 500);
 }
 
@@ -15208,31 +15224,32 @@ function bindSessionEvents() {
   $('btn-load-file').addEventListener('click', () => {
     uploadJsonFile(async (data) => { await loadSnapshot(data, 'ファイル'); });
   });
-  $('btn-save-local').addEventListener('click', () => {
-    const data = buildSnapshot();
-    if (saveToLocalStorage(SESSION_KEY, data)) {
-      setSessionStatus('localStorage 保存完了');
-    } else {
-      setSessionStatus('localStorage 保存失敗');
-    }
+  $('btn-save-local').addEventListener('click', async () => {
+    const ok = await saveBrowser(SESSION_KEY, buildSnapshot());
+    if (ok) suppressAutosave = false;
+    setSessionStatus(ok ? 'ブラウザに保存しました' : '保存失敗。ファイルに保存してください');
   });
   $('btn-load-local').addEventListener('click', async () => {
-    const data = loadFromLocalStorage(SESSION_KEY);
-    if (data) await loadSnapshot(data, 'localStorage');
-    else setSessionStatus('localStorage に保存データ無し');
+    try {
+      const data = await loadBrowser(SESSION_KEY);
+      if (data) await loadSnapshot(data, 'ブラウザ');
+      else setSessionStatus('保存データがありません');
+    } catch { setSessionStatus('保存データを読み込めません'); }
   });
   $('btn-clear-session').addEventListener('click', async () => {
-    if (!confirm('職業を保持したまま Lv・基礎ステータスを初期化し、インベントリ等の全設定と localStorage を削除します。本当によろしいですか?')) return;
+    if (!confirm('職業を保持したまま Lv・基礎ステータスを初期化し、インベントリ等の全設定とブラウザの保存データ を削除します。本当によろしいですか?')) return;
     clearTimeout(autosaveTimer);
     autosaveTimer = null;
     suppressAutosave = true;
     try {
-      removeFromLocalStorage(SESSION_KEY);
+      await clearBrowser(SESSION_KEY);
       $('ch-lv').value = '1250';
       const resetFloor = computeBaseStatFloor(readSelectedJobId(), 1250, loader);
       writeBaseStatInputs(resetFloor);
       currentStatFloor = resetFloor;
       for (const inv of [...inventory.items()]) inventory.remove(inv.slotIndex);
+      inventory.restoreGroups();
+      resetInventoryView();
       selectedInv = null;
       invalidateFeasibleCache();
       stoneState = newStones();
@@ -15309,7 +15326,6 @@ function bindSessionEvents() {
     } finally {
       clearTimeout(autosaveTimer);
       autosaveTimer = null;
-      removeFromLocalStorage(SESSION_KEY);
       suppressAutosave = false;
     }
   });
@@ -15407,7 +15423,7 @@ function validateFullBuild(data, job) {
   }
 }
 
-async function applyFullBuild(option) {
+async function applyFullBuild(option, keepInventory) {
   const response = await fetch(`./data/full-builds/${option.value}.json`);
   if (!response.ok) throw Error('ビルドを取得できません');
   const data = await response.json();
@@ -15447,16 +15463,32 @@ async function applyFullBuild(option) {
   const previousSelected = selectedInv;
   const previousDamageDb = DamageCalc.getSkillDb();
 
+
+  const merged = new Inventory(INVENTORY_MAX);
+  if (keepInventory) {
+    for (const old of previousItems) {
+      merged.addAt({ ...structuredClone(old), equippedSlot: null }, old.slotIndex);
+    }
+    merged.restoreGroups(previous.inventoryGroups);
+  }
+  const result = await distributeEquipmentPreset({
+    inventory: merged, entries: data.inventory, maxSlots: INVENTORY_MAX,
+    restore: entry => prepared.restoredInventory.get(entry.slotIndex),
+    serialize: serializePresetItem, tabName: option.textContent,
+  });
+  for (const { inv, slot } of result.prepared) inv.equippedSlot = slot;
+
   try {
-    await applySnapshot(data, prepared, { damageDb, strict: true, deferSkillFrame: true });
-    for (const entry of data.inventory) {
-      const item = inventory.get(entry.slotIndex);
-      if (entry.equippedSlot && (item?.equippedSlot !== entry.equippedSlot || !item.canEquip)) {
-        throw Error(`アイテム ${entry.itemId} を装着できません (${item?.mismatchReason || entry.equippedSlot})`);
+    await applySnapshot({ ...data, inventoryGroups: merged.groups },
+      { ...prepared, restoredInventory: merged }, { damageDb, strict: true, deferSkillFrame: true });
+    for (const { inv, slot } of result.prepared) {
+      const item = inventory.get(inv.slotIndex);
+      if (slot && (item?.equippedSlot !== slot || !item.canEquip)) {
+        throw Error(`アイテム ${inv.itemId} を装着できません (${item?.mismatchReason || slot})`);
       }
     }
     if (!DamageCalc.getLastResult()) throw Error('ダメージを計算できません');
-    if (!saveToLocalStorage(SESSION_KEY, buildSnapshot())) throw Error('ブラウザーに保存できません');
+    if (!await saveBrowser(SESSION_KEY, buildSnapshot())) throw Error('ブラウザーに保存できません');
   } catch (error) {
     try {
       await applySnapshot(previous, {
@@ -15488,6 +15520,7 @@ function bindFullBuildEvents() {
     if (presetBusy || fullBuildApplying || dialog.open) return;
     option = $('full-build-select').selectedOptions[0];
     $('full-build-title').textContent = option.textContent;
+    $('full-build-inventory').value = 'add';
     status.textContent = '';
     $('full-build-status').textContent = '';
     dialog.showModal();
@@ -15518,12 +15551,12 @@ function bindFullBuildEvents() {
     status.textContent = '適用中…';
     let committed = false;
     try {
-      await applyFullBuild(option);
+      await applyFullBuild(option, $('full-build-inventory').value !== 'replace');
       committed = true;
       dialog.close();
       $('full-build-status').textContent = 'ビルドを適用しました。';
     } catch (error) {
-      status.textContent = 'ビルドを適用できませんでした。';
+      status.textContent = /^(空き枠不足|装備セットは)/.test(error.message) ? error.message : 'ビルドを適用できませんでした。';
       console.warn('[FullBuild] apply failed:', error);
     } finally {
       suppressAutosave = wasSuppressed;
@@ -15550,7 +15583,7 @@ async function ensureJobPresetData() {
 
 function loadPresetData(id) {
   return jobPresetData?.presets.find((preset) => preset.id === id)
-    || BUILTIN_PRESETS[id] || loadFromLocalStorage(PRESET_KEY_PREFIX + id) || null;
+    || BUILTIN_PRESETS[id] || browserSummary(PRESET_KEY_PREFIX + id) || null;
 }
 
 function isBuiltinPreset(id) {
@@ -15593,7 +15626,7 @@ function refreshPresetLabels() {
   if (!sel) return;
   for (const opt of sel.options) {
     const data = loadPresetData(opt.value);
-    const count = (data && Array.isArray(data.inventory)) ? data.inventory.length : 0;
+    const count = data?.count ?? data?.inventory?.length ?? 0;
     const base = opt.textContent.replace(/\s*\[\d+件\]\s*$|\s*\[空\]\s*$/, '');
     opt.textContent = count > 0 ? `${base} [${count}件]` : `${base} [空]`;
   }
@@ -15620,11 +15653,25 @@ function refreshPresetControls() {
     : '松・竹と旧梅の保存済みセットも利用できます。';
 }
 
-async function loadInventoryPreset(entries, { equip = false } = {}) {
+function serializePresetItem(inv) {
+  const one = { items: () => [inv], get: () => inv };
+  const snap = serializeSession({}, one);
+  serializeShopAvailability(snap, one);
+  serializeShopBf(snap, one);
+  serializeShopNx(snap, one);
+  serializeShopNative(snap, one);
+  serializeShopNonstandard(snap, one);
+  serializeShopSeiren(snap, one);
+  serializeShopGameCorrections(snap, one);
+  return snap.inventory[0];
+}
+
+async function loadInventoryPreset(entries, { equip = false, tabName } = {}) {
   const result = await distributeEquipmentPreset({
     entries, inventory, restore: restoreInventoryEntry, maxSlots: INVENTORY_MAX,
-    serialize: (inv) => serializeSession({}, { items: () => [inv] }).inventory[0],
+    serialize: serializePresetItem, tabName,
   });
+  bag.reset();
   let equipped = null;
   if (equip) {
     equipped = await equipEquipmentPreset({
@@ -15647,7 +15694,7 @@ async function loadInventoryPreset(entries, { equip = false } = {}) {
 }
 
 async function runSelectedPreset(equip = false) {
-  if (presetBusy || fullBuildApplying) return;
+  if (presetBusy) return;
   presetBusy = true;
   const jobSelect = $('ch-job');
   const jobDisabled = jobSelect.disabled;
@@ -15655,10 +15702,12 @@ async function runSelectedPreset(equip = false) {
   refreshPresetControls();
   try {
     const id = $('preset-select').value;
-    const data = loadPresetData(id);
+    const summary = loadPresetData(id);
+    const data = summary?.count == null ? summary : await loadBrowser(PRESET_KEY_PREFIX + id);
     if (!data?.inventory?.length) { setPresetStatus('プリセット未保存'); return; }
     if (data.job != null && data.job !== readSelectedJobId()) throw Error('現在の職業に合うセットを選択してください');
-    await loadInventoryPreset(data.inventory, { equip });
+    const tabName = $('preset-select').selectedOptions[0].textContent.replace(/\s*\[\d+件\]$/, '');
+    await loadInventoryPreset(data.inventory, { equip, tabName });
   } catch (error) {
     setPresetStatus('配布失敗: ' + error.message);
     console.error('[Preset]', error);
@@ -15673,24 +15722,24 @@ async function bindPresetEvents() {
   $('preset-select').addEventListener('change', refreshPresetControls);
   $('btn-preset-load').addEventListener('click', () => runSelectedPreset());
   $('btn-preset-equip').addEventListener('click', () => runSelectedPreset(true));
-  $('btn-preset-save').addEventListener('click', () => {
+  $('btn-preset-save').addEventListener('click', async () => {
     const id = $('preset-select').value;
     if (isBuiltinPreset(id)) { setPresetStatus('固定プリセットは上書き不可'); return; }
     const label = $('preset-select').selectedOptions[0]?.textContent || id;
-    const snap = serializeSession(readCharacter(), inventory, readGraceRebirth());
+    const snap = buildSnapshot();
     const data = { saved: snap.saved, inventory: snap.inventory };
     if (data.inventory.length === 0 && !confirm('インベントリが空です。空のプリセットで上書きしますか?')) return;
-    if (saveToLocalStorage(PRESET_KEY_PREFIX + id, data)) {
+    if (await saveBrowser(PRESET_KEY_PREFIX + id, data)) {
       setPresetStatus(`「${label.replace(/\s*\[.*$/, '')}」 保存 (${data.inventory.length}件)`);
       refreshPresetLabels();
-    } else setPresetStatus('保存失敗 (localStorage)');
+    } else setPresetStatus('保存失敗');
   });
-  $('btn-preset-delete').addEventListener('click', () => {
+  $('btn-preset-delete').addEventListener('click', async () => {
     const id = $('preset-select').value;
     if (isBuiltinPreset(id)) { setPresetStatus('固定プリセットは削除不可'); return; }
     const label = $('preset-select').selectedOptions[0]?.textContent || id;
     if (!confirm(`プリセット「${label}」を削除します。よろしいですか?`)) return;
-    removeFromLocalStorage(PRESET_KEY_PREFIX + id);
+    await clearBrowser(PRESET_KEY_PREFIX + id);
     setPresetStatus('削除完了');
     refreshPresetLabels();
   });
@@ -22281,6 +22330,9 @@ async function main() {
   bindSettingsEvents();
   await bindPresetEvents();
   bindInventoryGridEvents();
+  for (const jump of document.querySelectorAll('.inv-jump')) {
+    jump.onclick = () => $(jump.dataset.grid).parentElement.scrollIntoView({ block: 'start' });
+  }
   bindItemDetailHovers();
   bindTabBar();
   bindPvpCalculator();
@@ -22341,11 +22393,16 @@ async function main() {
     EquipmentOptimizer.init();
   };
   
-  const auto = loadFromLocalStorage(SESSION_KEY);
-  if (auto) {
-    try { await loadSnapshot(auto, '自動復元'); }
-    catch (err) { console.warn('autoload failed:', err); }
-  } else {
+  let auto;
+  try {
+    auto = await loadBrowser(SESSION_KEY);
+    if (auto && await loadSnapshot(auto, '自動復元') === false) throw Error('自動復元失敗');
+    suppressAutosave = false;
+  } catch (error) {
+    console.warn('autoload failed:', error);
+    setSessionStatus('自動復元失敗。自動保存を停止しました');
+  }
+  if (!auto) {
     await recalcAll();
     await refreshItemList();
   }
@@ -22399,44 +22456,7 @@ let editTargetSlotIdx = -1;
 
 
 async function renderEditInventoryGrid() {
-  const grid = document.getElementById('inv-grid-edit');
-  if (!grid) return;
-  
-  if (grid.children.length === 0) {
-    for (let i = 0; i < INVENTORY_MAX; i++) {
-      const cell = document.createElement('div');
-      cell.className = 'inv-cell is-empty';
-      cell.setAttribute('data-slot-index', String(i));
-      cell.innerHTML = `<img class="inv-icon" alt="">`;
-      grid.appendChild(cell);
-    }
-  }
-  
-  for (const cell of grid.children) {
-    cell.classList.add('is-empty');
-    cell.classList.remove('is-ng');
-    cell.classList.remove('is-equipped');
-    cell.classList.remove('is-edit-target');
-    cell.removeAttribute('data-inv-id');
-    const icon = cell.querySelector('.inv-icon');
-    if (icon) { icon.src = ''; icon.style.display = 'none'; icon.onerror = null; }
-  }
-  for (const inv of inventory.items()) {
-    const cell = grid.children[inv.slotIndex];
-    if (!cell) continue;
-    cell.classList.remove('is-empty');
-    if (inv.equippedSlot) cell.classList.add('is-equipped');
-    if (inv.slotIndex === editTargetSlotIdx) cell.classList.add('is-edit-target');
-    cell.setAttribute('data-inv-id', String(inv.slotIndex));
-    const rec = await Item.get(inv.itemId);
-    const icon = cell.querySelector('.inv-icon');
-    const iconUrl = rec ? getItemIconUrl(rec.imgId) : null;
-    if (icon && iconUrl) {
-      icon.src = iconUrl;
-      icon.style.display = '';
-      icon.onerror = () => { icon.style.display = 'none'; };
-    }
-  }
+  await bag.render();
 }
 
 function bindEditInventoryEvents() {
@@ -22450,6 +22470,7 @@ function bindEditInventoryEvents() {
     if (!inv) return;
     if (e.shiftKey) {
       inventory.remove(idx);
+      if (selectedInv?.inv === inv) selectedInv = null;
       if (editTargetSlotIdx === idx) {
         editTargetSlotIdx = -1;
         await refreshEditUI();
@@ -22461,6 +22482,7 @@ function bindEditInventoryEvents() {
     await loadEditStateFromInv(inv);
     await refreshEditUI();
     await renderEditInventoryGrid();
+    if (matchMedia('(max-width:700px)').matches) $('edit-target-info').scrollIntoView({block:'start'});
   });
 }
 

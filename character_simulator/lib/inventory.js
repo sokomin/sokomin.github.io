@@ -53,6 +53,23 @@ export class Inventory {
     
     this._slots = [];
     this._maxSlots = maxSlots;
+    this.restoreGroups();
+  }
+
+  
+  restoreGroups(data) {
+    this.groups = data ? structuredClone(data) : { favorites: [], recent: [], sets: [], active: -1 };
+  }
+
+  snapshotGroups() {
+    return structuredClone(this.groups);
+  }
+
+  forgetSlot(idx) {
+    for (const list of [this.groups.favorites, this.groups.recent, ...this.groups.sets.map(s => s.slots)]) {
+      const at = list.indexOf(idx);
+      if (at >= 0) list.splice(at, 1);
+    }
   }
 
   
@@ -61,6 +78,8 @@ export class Inventory {
     if (idx == null) return null;
     inv.slotIndex = idx;
     this._slots[idx] = inv;
+    this.groups.recent.unshift(idx);
+    if (this.groups.recent.length > 12) this.groups.recent.pop();
     return inv;
   }
 
@@ -89,7 +108,10 @@ export class Inventory {
 
   
   remove(idx) {
-    if (idx >= 0 && idx < this._slots.length) this._slots[idx] = null;
+    if (this.get(idx)) {
+      this.forgetSlot(Number(idx));
+      this._slots[idx] = null;
+    }
   }
 
   

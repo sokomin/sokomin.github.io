@@ -66,15 +66,15 @@ function computeNxLvReduction(item, inv) {
     : 4;
 
   let red = 0;
-  let nxopIdx = 0;
+  let nxopIdx_sokomin = 0;
   for (const slot of item.opSlots) {
     if (!slot) continue;
     if (slot.slotKind !== 'nxop' && slot.slotKind !== 'long_nxop') continue;
-    const pos = (slot.pos != null) ? Number(slot.pos) : nxopIdx++;
+    const pos = (slot.pos != null) ? Number(slot.pos) : nxopIdx_sokomin++;
     if (pos >= unlockedCount) continue;
     
-    const overridden = inv && Array.isArray(inv.nxUnlockedOps) && inv.nxUnlockedOps[pos] != null;
-    if (overridden) {
+    const overridden_min = inv && Array.isArray(inv.nxUnlockedOps) && inv.nxUnlockedOps[pos] != null;
+    if (overridden_min) {
       const ovr = inv.nxUnlockedOps[pos];
       
       if (ovr.familyId === LV_REDUCTION_FAMILY) {
