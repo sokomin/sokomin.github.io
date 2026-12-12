@@ -119,7 +119,20 @@ export function readEquipmentTooltip({ data, width, height }, widths) {
   const endTitle = y;
   while (y >= 0 && hasInk(y)) y--;
   if (endTitle <= y || endTitle - y > 12) throw Error('装備名が見える画像を選んでください。');
-  const title = decodeBand(data, width, box, y + 1, endTitle, widths).text;
+  let title = decodeBand(data, width, box, y + 1, endTitle, widths).text;
+
+  let previousEnd = endTitle;
+  for (let row = 1; row < 4 && y >= 0; row++) {
+    while (y >= 0 && !hasInk(y)) y--;
+    const end = y;
+    if (Math.abs(previousEnd - end - 14) > 2) break;
+    while (y >= 0 && hasInk(y)) y--;
+    if (end - y < 7 || end - y > 12) break;
+    const part = decodeBand(data, width, box, y + 1, end, widths).text;
+    if (!part || part.includes('――')) break;
+    title = part + title;
+    previousEnd = end;
+  }
   const lines = [];
   for (y = box.y; y < height && lines.length < 140;) {
     const first = y;

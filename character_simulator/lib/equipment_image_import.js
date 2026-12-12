@@ -5,6 +5,8 @@ import { inverseShopNative } from './market_shop_native.js';
 import { shopNativeTemplate } from './market_shop_effects.js';
 import { shopEnhancements, loadShopSeirenData } from './market_shop_enhancements.js';
 import { buildMarketNpcopSlot, NPCOP_STATS } from './npcop_enhancement.js';
+import { parseShopNxEffect } from './market_shop_nx_options.js';
+import { isUltDeepGreen, getBaseOpDef, unlockedBaseOpCount } from './ult_deep_green.js';
 
 const compact = text => text.normalize('NFKC').replace(/\s/g, '');
 
@@ -27,16 +29,22 @@ function sections(lines) {
 }
 
 function identify(title, loader, nonstandard) {
-  const clean = compact(title).replace(/\(\+\d+\)$/, '');
+  const clean = compact(title).replace(/\(\+\d+\)$/, '').replace(/\[E\]$/, '');
   const grade = clean.match(/\[(ULT|DX)\]$/)?.[1]?.toLowerCase() || 'normal';
   const name = nonstandard ? clean.replace(/\[(ULT|DX)\]$/, '') : clean;
   const titleWords = title.normalize('NFKC').replace(/\(\+\d+\)$/, '').replace(/\[(?:ULT|DX)\]$/, '').trim().split(/\s+/);
   const nameSuffixes = new Set(titleWords.map((_, i) => titleWords.slice(i).join('')));
-  const plain = name.replace(/^(?:\[[^\]]+\])+/, '');
+  
+  const suffixes = new Set([name]);
+  let rest = name;
+  for (let i = 0; i < 3 && /^\[[^\]]+\]/.test(rest); i++) {
+    rest = rest.replace(/^\[[^\]]+\]/, '');
+    suffixes.add(rest);
+  }
   const rows = loader.itemsSearch.rows.filter(([id,, label, kind]) => {
     if (resolveItemPart(kind) == null && !resolveEquipSlot({ kind })) return false;
     if (!!loader.nonstandard?.items[id] !== nonstandard) return false;
-    return nonstandard ? nameSuffixes.has(compact(label)) : plain === compact(label) || name === compact(label);
+    return (nonstandard ? nameSuffixes : suffixes).has(compact(label));
   });
   const length = Math.max(...rows.map(row => compact(row[2]).length));
   const matches = rows.filter(row => compact(row[2]).length === length);
@@ -53,6 +61,11 @@ const nsAliases = new Map([
   ['ダブルクリティカルダメージ[n%]増加', '物理ダブルクリティカルダメージ増加[n]%'],
   ['限界突破称号の魔法効果[n]増加、[n]%増加', '限界突破称号の魔法ダメージ制限+[n]'],
   ['限界突破称号の物理効果[n]増加、[n]%増加', '限界突破称号の物理ダメージ制限+[n]'],
+  ['被ダメージ[n%]減少', '被ダメージ減少[n]%'],
+  ['すべての状態異常抵抗[n%]増加', '全状態異常抵抗(%)+[n]%'],
+  ['フィールドのステータス低下に対する抵抗[n%]増加', 'フィールドのステータス低下抵抗(%)+[n]%'],
+  ['物理回避率[n%]増加', '物理回避率(%)+[n]%'],
+  ['最大CP[n%]増加', '最大CP増加[n]%'],
 ]);
 
 function nonstandardRoll(text, record, data) {
@@ -80,8 +93,21 @@ function nonstandardRoll(text, record, data) {
   return { slot, option: { key: op.key, name: op.name, tier: op.tier, value } };
 }
 
-function titleOption(label, effect, slot, loader) {
+function titleOption(label, effect, slot, loader, grade, record) {
   const name = '[' + label + ']';
+  if (grade === '遺物') {
+    if (!record.name.startsWith('[遺物]')) throw Error();
+    
+    const ratio = compact(effect).match(/^(知識|運)\+1\/レベル([23])$/);
+    if (ratio && label === ratio[1] + '比率上昇Lv3') {
+      return { familyId: ratio[1] === '知識' ? 18 : 20, name, addValue: 1, divisor: Number(ratio[2]) };
+    }
+    if (label === '防御力効率Lv5') {
+      const defense = compact(effect).match(/^防御力増加(\d+)%$/);
+      if (!defense || +defense[1] < 41 || +defense[1] > 70) throw Error();
+      return { familyId: 24, name, value: Number(defense[1]) };
+    }
+  }
   const stat = Object.values(NPCOP_STATS).findIndex(value => compact(effect).startsWith(value + 'ステータスを'));
   if (stat >= 0) {
     for (let id = 961; id <= 971; id++) {
@@ -90,7 +116,35 @@ function titleOption(label, effect, slot, loader) {
     }
   }
   if (compact(effect).startsWith(name) && /^\[\d+セット\]/.test(compact(effect).slice(name.length))) effect = 'セットオプション';
-  return prefixOption({ label: name, text: effect, slot }, loader);
+  const op = prefixOption({ label: name, text: effect, slot }, loader);
+  const range = compact(effect).match(/ダメージ(\d+)~(\d+)$/);
+  if (range && op.value === Number(range[1]) && op.rowId != null) {
+    op.revisions = [op.value, Number(range[2]), 0];
+  }
+  return op;
+}
+
+const engravingEffects = new Map([
+  ['火属性攻撃力増加#%', 'fire_dmg'],
+  ['敵の大地の抵抗(%)-#%', 'earth_resist_weak'],
+  ['魔法強打確率(%)+#%', 'magic_strike_chance'],
+  ['限界突破称号の魔法ダメージ制限の超過量適用(%)増加#%', 'magic_limit_dmg'],
+  ['vs動物、神獣の魔法ダメージ増加#%', 'vs_animal_god_magic'],
+]);
+
+function engraving(rows, record) {
+  if (!isUltDeepGreen(record)) return null;
+  const level = Number(compact(rows[0] || '').match(/^レベル(\d+)$/)?.[1]);
+  if (!Number.isInteger(level) || level < 1 || level > 30 || rows.length !== unlockedBaseOpCount(level) + 1) return null;
+  const slots = [];
+  for (const text of rows.slice(1)) {
+    const line = compact(text);
+    const key = engravingEffects.get(line.replace(/\d+/, '#'));
+    const def = key && getBaseOpDef(key);
+    if (!def || def.values[level - 1] !== Number(line.match(/\d+/)[0])) return null;
+    slots.push({ ultKey: key });
+  }
+  return { ultLv: level, customBaseOps: slots };
 }
 
 export async function equipmentCandidate(tooltip, loader, getItem, getScrolls) {
@@ -129,12 +183,13 @@ export async function equipmentCandidate(tooltip, loader, getItem, getScrolls) {
   }
   let prefixIndex = 0;
   for (const [i, line] of (groups.get('称号オプション情報') || []).entries()) {
-    if (line === 'EMPTY') continue;
+    if (line === 'EMPTY' || /^再調整可能な回数\s*:\s*\d+$/.test(line)) continue;
     const label = prefixes[prefixIndex++];
-    const effect = line.replace(/^\[[1-3]次\]\s*/, '');
+    const header = line.match(/^\[([1-3])次(?:\s*(DX|ULT|遺物))?\]\s*/);
+    const effect = line.slice(header?.[0].length || 0);
     try {
-      if (!label || i >= 3 || (label + effect).includes('�')) throw Error();
-      const op = titleOption(label, effect, i + 1, loader);
+      if (!label || i >= 3 || !header || Number(header[1]) !== i + 1 || (label + effect).includes('�')) throw Error();
+      const op = titleOption(label, effect, i + 1, loader, header[2], record);
       if (op.familyId == null) throw Error();
       entry.ops[i] = op;
       applied.push(line);
@@ -143,13 +198,17 @@ export async function equipmentCandidate(tooltip, loader, getItem, getScrolls) {
   missing.push(...prefixes.slice(prefixIndex));
   const nx = groups.get('錬成オプション情報') || [];
   if (nx.length > 4) throw Error('錬成の枠数を特定できません。');
+  if (nx.length) entry.nxAvailableCount = nx.length;
   for (const [i, line] of nx.entries()) {
     if (line === '封印されたオプション') { applied.push('錬成' + (i + 1) + ' 封印'); continue; }
     const slot = record.opSlots?.find(s => s.slotKind === 'nxop' && s.pos === i);
     const template = slot && shopNativeTemplate(loader, slot);
     const fixed = record.nonstandard?.fixedLines?.[i];
-    if (i === entry.nxUnlockedCount && (fixed && compact(line) === compact(fixed) ||
-        template && slot.vals && inverseShopNative(template, slot.vals, line, slot.opId))) {
+    const original = fixed && compact(line) === compact(fixed) ||
+      template && slot.vals && inverseShopNative(template, slot.vals, line, slot.opId);
+    const converted = !original && slot && !line.includes('�') && parseShopNxEffect(line, loader);
+    if (i === entry.nxUnlockedCount && (original || converted)) {
+      if (converted) (entry.shopObservedNx ||= []).push({ slot: i, ...converted });
       entry.nxUnlockedCount++;
       entry.nxActive = true;
       applied.push(line);
@@ -167,8 +226,7 @@ export async function equipmentCandidate(tooltip, loader, getItem, getScrolls) {
       if (!entry.seirenStage || details.some(row => !row.text)) throw Error();
       const seiren = shopEnhancements({ smelting_level: stage }, record,
         new Map([['製錬 +' + stage, details]]), await loadShopSeirenData(), loader);
-      if (seiren.shopObservedSeiren) throw Error();
-      entry.seirenOps = seiren.seirenOps;
+      Object.assign(entry, seiren);
       applied.push(...lines);
     } catch { missing.push(...(lines.length ? lines : ['製錬 +' + stage])); }
   }
@@ -182,7 +240,21 @@ export async function equipmentCandidate(tooltip, loader, getItem, getScrolls) {
       applied.push(scroll[0]);
     } else missing.push(...scroll);
   }
-  const known = new Set(['基本情報', '非規格', '称号オプション情報', '錬成オプション情報', '製錬情報', '魔力注入']);
+  const bf = groups.get('強化情報');
+  if (bf) {
+    try {
+      const info = new Map([['異界強化', bf.map(text => ({ text }))]]);
+      Object.assign(entry, shopEnhancements({ smelting_level: 0 }, record, info, null, loader));
+      applied.push(...bf);
+    } catch { missing.push(...bf.map(line => '強化情報 ' + line)); }
+  }
+  const engraved = groups.get('刻印効果');
+  if (engraved) {
+    const result = engraving(engraved, record);
+    if (result) Object.assign(entry, result);
+    (result ? applied : missing).push(...engraved.map(line => '刻印効果 ' + line));
+  }
+  const known = new Set(['基本情報', '非規格', '称号オプション情報', '錬成オプション情報', '製錬情報', '魔力注入', '強化情報', '刻印効果']);
   for (const [group, rows] of groups) if (!known.has(group)) missing.push(...rows.map(line => group + ' ' + line));
   return { record, entry, applied, missing };
 }

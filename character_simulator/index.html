@@ -6876,6 +6876,20 @@ function extractRatioRanges(effect) {
 }
 
 
+function restoreDamageRange(inv, entry) {
+  for (const [i, op] of inv.ops.entries()) {
+    const saved = entry.ops?.[i];
+    if (!op || !Array.isArray(saved?.revisions) || saved.rowId !== op.rowId || saved.familyId !== op.familyId) continue;
+    const [lo, hi] = saved.revisions;
+    if (lo !== op.value || !Number.isSafeInteger(hi) || hi < lo) continue;
+    const tier = OpPrefix.getFamily(op.familyId)?.tiers?.find(t => t.id === op.rowId);
+    const bounds = tier?.effect?.match(/ダメージ\s*\[(\d+)~(\d+)\]~\[(\d+)~(\d+)\]$/);
+    if (bounds && lo >= +bounds[1] && lo <= +bounds[2] && hi >= +bounds[3] && hi <= +bounds[4]) {
+      op.revisions = [lo, hi, 0];
+    }
+  }
+}
+
 function formatPrefixEffect(effect, value) {
   if (!effect) return String(value);
   const v = String(value ?? 0);
@@ -7789,7 +7803,9 @@ function buildItemDetailHtml(inv, rec, character) {
       } else {
         tier = resolveOpTier(op.familyId, family, op);
         const effect = optionDisplayEffect((tier && tier.effect) || family.firstTierEffect || '', tier || op);
-        text = formatPrefixEffect(effect, op.value);
+        text = op.revisions?.[1] && tier?.effect?.includes('ダメージ')
+          ? esc(tier.effect.replace(/\[\d+~\d+\]~\[\d+~\d+\]$/, op.value + '~' + op.revisions[1]))
+          : formatPrefixEffect(effect, op.value);
       }
 
       html += `<span class="idp-op is-ui${extraClass}">+ ${text} <span class="idp-ui-label">[OP${i + 1}]</span></span>`;
@@ -7837,7 +7853,8 @@ function buildItemDetailHtml(inv, rec, character) {
     html += `<div class="idp-section-title" style="color:#cbe79b">&lt;非規格 Nx&gt;</div>`;
     for (let i = 0; i < 4; i++) {
       const slot = inv?.nxUnlockedOps?.[i] || null;
-      const line = formatNonstandardOpenSlotLine(slot, rec.nonstandard.fixedLines[i]);
+      const line = inv?.shopObservedNx?.find(row => row.slot === i)?.text
+        ?? formatNonstandardOpenSlotLine(slot, rec.nonstandard.fixedLines[i]);
       const conv = slot?.ocConverter ? String(slot.ocConverter).replace(/^nonstandard-/, '') : '';
       const convLabel = conv ? (NONSTANDARD_OPEN_CONVERTER_LABELS[conv] || conv) : '';
       const sealed = i >= (inv?.nxUnlockedCount ?? 4);
@@ -10029,6 +10046,7 @@ async function restoreInventoryEntry(entry) {
     }),
   }, rec);
   if (!inv) return null;
+  restoreDamageRange(inv, entry);
   if (entry.nxActive === true) inv.nxActive = true;
   if (entry.ultLv != null) inv.ultLv = Number(entry.ultLv);
   if (entry.incusedRingLv != null) {
@@ -23176,6 +23194,7 @@ async function applyEditToInv() {
     ...nxStateForMake,
   }, rec);
   if (!built) { alert('適用に失敗しました'); return; }
+  restoreDamageRange(built, inv);
   
   if (isUltDeepGreen(rec)) {
     built.ultLv = editState.ultLv;
