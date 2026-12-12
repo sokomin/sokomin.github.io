@@ -44,20 +44,22 @@ function comparisonDialog(sets, active, compare) {
     const run = ++revision;
     for (const select of [left, right]) select.previousElementSibling.textContent = select.selectedOptions[0].textContent;
     body.replaceChildren();
+    body.closest('table').hidden = true;
     status.textContent = '計算中…';
     try {
-      const [a, b] = await Promise.all([left, right].map(async select => {
-        const set = sets[Number(select.value)];
-        try { return await compare(set); }
-        catch (error) { throw Error((set?.name || '現在の装備') + '：' + error.message); }
-      }));
+      const results = await Promise.allSettled([left, right].map(select => compare(sets[Number(select.value)])));
       if (run !== revision || !modal.open) return;
-      status.textContent = a.skill || 'ダメージ計算でスキルを選択してください';
-      for (const [label, value] of Object.entries(a.values)) {
+      const [a, b] = results.map(result => result.value);
+      const errors = results.flatMap((result, i) => result.status === 'rejected'
+        ? [(i ? '比較先' : '比較元') + '：' + result.reason.message] : []);
+      status.textContent = errors.join('　') || a.skill || 'ダメージ計算でスキルを選択してください';
+      if (!a && !b) return;
+      body.closest('table').hidden = false;
+      for (const label of Object.keys((a || b).values)) {
         const row = body.insertRow();
         row.insertCell().textContent = label;
-        const x = Number.isFinite(value) ? Math.round(value) : null;
-        const y = Number.isFinite(b.values[label]) ? Math.round(b.values[label]) : null;
+        const x = Number.isFinite(a?.values[label]) ? Math.round(a.values[label]) : null;
+        const y = Number.isFinite(b?.values[label]) ? Math.round(b.values[label]) : null;
         const delta = x == null || y == null ? null : y - x;
         for (const n of [x, y, delta]) row.insertCell().textContent = n == null ? '—' : n.toLocaleString('ja-JP');
         if (delta) row.lastChild.className = delta > 0 ? 'gain' : 'loss';

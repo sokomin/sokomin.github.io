@@ -127,7 +127,7 @@
       text-shadow: 0 0 2px #000, 1px 1px 0 #1a0e02;
     }
     .sim-character-value { color: #00ff66; font-weight: bold; word-break: keep-all; }
-    #ch-lv-message:not(:empty) { padding: 3px; color: #ffcc70; }
+    :is(#ch-lv-message, #ch-equipment-message):not(:empty) { padding: 3px; color: #ffcc70; }
     .sim-character-input, .sim-character-select, .sim-stat-input {
       box-sizing: border-box; width: 100%; min-width: 0; height: 18px;
       border: 1px solid #8b6a28; background: #080808;
@@ -1913,7 +1913,7 @@
     }
     .costume-base-effect .key { color: #b0944c; }
     .costume-base-effect .val { color: #00ff66; font-family: "Consolas", monospace; }
-    .costume-cap-line {
+    .costume-cap-line:not([hidden]) {
       display: flex; gap: 10px; flex-wrap: wrap; font-size: 11px;
       color: #b0944c; margin-top: 4px;
     }
@@ -2766,12 +2766,13 @@
               </div>
               <div class="sim-character-line">
                 <span class="sim-character-label">Lv</span>
-                <input class="sim-character-input" id="ch-lv" type="number" min="1" max="2000" value="1250" aria-label="レベル" aria-describedby="ch-lv-message">
+                <input class="sim-character-input" id="ch-lv" type="number" min="1" max="2000" value="1250" aria-label="レベル" aria-describedby="ch-lv-message ch-equipment-message">
               </div>
               <div id="ch-lv-message" role="status"></div>
+              <div id="ch-equipment-message" role="status"></div>
               <div class="sim-character-line">
-                <span class="sim-character-label">恩寵</span>
-                <select class="sim-character-select" id="ch-grace" aria-label="恩寵">
+                <span class="sim-character-label">恩寵メモ</span>
+                <select class="sim-character-select" id="ch-grace" aria-label="恩寵メモ">
                   <option value="-1">なし</option><option value="0">燃え上がる火の恩寵</option>
                   <option value="1">揺れる水の恩寵</option><option value="2">吹き抜ける風の恩寵</option>
                   <option value="3">鼓動する大地の恩寵</option><option value="4">輝かしい光の恩寵</option>
@@ -3636,7 +3637,7 @@
                       <option value="chiku_pet">竹・ペット (775UMU+T知識太極)</option>
                       <option value="kago_a_2147">775ULT防具セット</option>
                     </select>
-                    <button id="btn-preset-load" title="装備一式をインベントリへ配布。同じ装備は既存の個体を利用します">📤 装備を配布</button>
+                    <button id="btn-preset-load" title="装備一式をインベントリへ配布。補正値・OP・強化状態まで同じ装備は所持品を利用します">📤 装備を配布</button>
                     <button id="btn-preset-equip" title="梅セットを配布し、現在の装備を外して要求を満たす装備を装着。元の装備はインベントリに残ります">⚔ 配布＋装着</button>
                     <button id="btn-preset-save" title="現在のインベントリ全件を選択プリセットに上書き保存">💾 上書き保存</button>
                     <button id="btn-preset-delete" style="background:linear-gradient(#a02020,#5e0808)" title="選択プリセットを削除">🗑</button>
@@ -4289,14 +4290,14 @@
                     <span style="color:#a08858">/ +10</span>
                   </div>
                 </div>
-                <div class="costume-base-effect" id="costume-base-effect">
+                <div class="costume-base-effect" id="costume-base-effect" hidden>
                   <span class="key">全能力値:</span> <span class="val" id="costume-base-stat">+20</span>
                   &nbsp;/&nbsp;
                   <span class="key">経験値補正:</span> <span class="val" id="costume-base-exp">+10%</span>
                   &nbsp;/&nbsp;
                   <span class="key">クレスト枠:</span> <span class="val" id="costume-slot-count">6</span>
                 </div>
-                <div class="costume-cap-line" id="costume-cap-line">
+                <div class="costume-cap-line" id="costume-cap-line" hidden>
                   <span class="costume-cap-chip" data-color="red">
                     <span class="dot red"></span>赤 <span class="num"><span data-cap-count="red">0</span>/5</span>
                   </span>
@@ -4422,7 +4423,7 @@
                 </div>
                 <div id="creature-theory-rows"></div>
                 <div class="creature-goal-row">
-                  <button type="submit">任意パッシブを反映</button>
+                  <button type="submit">任意パッシブをプレビュー</button>
                   <button type="button" data-theory-action="equipped">装着中の個体を使う</button>
                   <button type="button" data-theory-action="clear">枠を空にする</button>
                 </div>
@@ -5306,7 +5307,7 @@
     "./lib/market_shop_search.js": "./lib/market_shop_search.js?v=b5196a3aac87",
     "./lib/market_shop_search_ui.js": "./lib/market_shop_search_ui.js?v=40c73e31005d",
     "./lib/inventory.js": "./lib/inventory.js?v=224cc3516bc2",
-    "./lib/inventory_view.js": "./lib/inventory_view.js?v=429e13126856",
+    "./lib/inventory_view.js": "./lib/inventory_view.js?v=9d514863e395",
     "./lib/persistence.js": "./lib/persistence.js?v=e1be5077f4f4"
   }
 }
@@ -7595,6 +7596,10 @@ async function renderEquipSlots() {
 
   const entries = [...inventory.items()].filter(inv => inv.equippedSlot);
   const records = new Map(await Promise.all(entries.map(async (inv) => [inv, await Item.get(inv.itemId)])));
+  const inactive = entries.filter(inv => !inv.canEquip);
+  const reason = inactive.every(inv => inv.mismatchReason?.startsWith('lv:')) ? 'Lv不足' : '条件不足';
+  $('ch-equipment-message').textContent = inactive.length
+    ? reason + 'で装備' + inactive.length + '件の効果が無効です。' : '';
   const backEarEl = document.querySelector('.equip-slot[data-slot="back_ear"]');
   if (backEarEl) {
     backEarEl.title = (ch.gender === 1) ? '背' : '耳';
@@ -8844,8 +8849,16 @@ async function recalcAllNow({ strict = false, preview, validateSet, statsOnly } 
   f.equipped.__magicLimitBreak = magicLimitBreak;
   
   if (preview) {
-    if (validateSet && equipped.some(({inv}) => !inv.equippedSlot || !inv.canEquip))
-      throw Error('装着条件または指輪の個数制限を満たしていません');
+    if (validateSet) {
+      const missing = equipped.filter(({inv}) => !inv.equippedSlot || !inv.canEquip);
+      if (missing.length) {
+        const reasons = missing.map(({inv, item}) => {
+          const reason = inv.canEquip ? '指輪の個数制限' : mismatchLabel(inv.mismatchReason);
+          return stripGameTags(item.name) + '（' + (reason || '装備条件不足') + '）';
+        });
+        throw Error([...new Set(reasons)].join('、'));
+      }
+    }
     if (statsOnly) return;
     const ab = computeAbilitiesWithOmni(ch, f, equipped, loader);
     const damage = DamageCalc.compare(ch, f, ab, barrelAttackPct, summarizeActiveScrolls(equipped));
@@ -10612,12 +10625,26 @@ function setSessionStatus(msg) {
 
 let autosaveTimer = null;
 let suppressAutosave = true;
+function refreshJsonText(data) {
+  const field = $('session-json-text');
+  try {
+    field.value = sessionJsonText(data || buildSnapshot());
+    return true;
+  } catch (error) {
+    field.value = '';
+    setSessionStatus(`JSON生成失敗: ${error?.message || error}`);
+    return false;
+  }
+}
+
 function scheduleAutosave() {
   if (suppressAutosave) return;
+  if (!$('json-text-panel').hidden) $('session-json-text').value = '';
   clearTimeout(autosaveTimer);
   autosaveTimer = setTimeout(async () => {
     autosaveTimer = null;
     const data = buildSnapshot();
+    if (!$('json-text-panel').hidden && !$('session-json-text').value) refreshJsonText(data);
     data.settings.separateManualSave = true;
     if (await saveBrowser(SESSION_KEY, data)) {
       const el = $('session-status');
@@ -15440,6 +15467,7 @@ function bindSessionEvents() {
     catch (error) { setSessionStatus(`JSON生成失敗: ${error?.message || error}`); }
   });
   $('btn-copy-json').addEventListener('click', async () => {
+    if (!refreshJsonText()) return;
     try {
       await navigator.clipboard.writeText($('session-json-text').value);
       setSessionStatus('JSON本文をコピーしました');
@@ -15563,6 +15591,7 @@ function bindSessionEvents() {
       await recalcAll();
       await refreshItemList();
       setSessionStatus('全消去完了');
+      if (!$('json-text-panel').hidden) refreshJsonText();
     } catch (error) {
       setSessionStatus('全消去に失敗しました。' + error.message);
     } finally {
@@ -15807,6 +15836,7 @@ function bindFullBuildEvents() {
       fullBuildApplying = false;
       for (const button of [apply, cancel, backup]) button.disabled = false;
       if (!committed && hadPendingSave) scheduleAutosave();
+      if (!$('json-text-panel').hidden) refreshJsonText();
       if (dialog.open) apply.focus();
     }
   });
@@ -17807,6 +17837,8 @@ const Costume = (() => {
 
   
   function renderBase() {
+    $('costume-base-effect').hidden = !state.enabled;
+    $('costume-cap-line').hidden = !state.enabled;
     const sb = $('costume-base-stat'); if (sb) sb.textContent = '+' + baseStatBonus(state.stage);
     const eb = $('costume-base-exp');  if (eb) eb.textContent = '+' + baseExpBonus(state.stage) + '%';
     const sc = $('costume-slot-count'); if (sc) sc.textContent = String(slotCount(state.stage));
