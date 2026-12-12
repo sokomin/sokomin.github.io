@@ -5,13 +5,27 @@ const PAGE = 20;
 export function mountMarketShop({ root, shop, getRecord, loader, win = window, search = createShopSearch() }) {
   const doc=root.ownerDocument, el=id=>root.querySelector('#shop-'+id);
   let revision=0, rows=[], page=0, importing=false;
+  let controller;
+  function stopSearch() {
+    controller?.abort();
+    controller = null;
+    el('search').textContent = '検索';
+  }
   const error=message=>{el('error').textContent=message;};
   function refresh() {
     el('history').replaceChildren();
     for(const row of shop.snapshot()){
       const li=doc.createElement('li'),a=doc.createElement('a');
       a.href=row.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=row.name;a.style.color='#b9d9ff';
-      li.append(a,doc.createTextNode(' — '+honText(row.gold)));el('history').append(li);
+      const remove = doc.createElement('button');
+      remove.type = 'button';
+      remove.textContent = '費用から削除';
+      remove.title = '所持品は残ります';
+      remove.addEventListener('click', () => {
+        try { shop.removeCost(row.url); }
+        catch (e) { error(e.message); }
+      });
+      li.append(a,doc.createTextNode(' — '+honText(row.gold)+' '),remove);el('history').append(li);
     }
     el('total').textContent=shop.totals().map(({key,gold})=>{const [server,year]=key.split('/');return SHOP_SERVERS[server]+(year?' '+year+'年':'')+': '+honText(gold);}).join(' / ')||'0本';
     render();
@@ -44,7 +58,7 @@ export function mountMarketShop({ root, shop, getRecord, loader, win = window, s
     el('count').textContent=rows.length?`${page*PAGE+1}–${Math.min(rows.length,(page+1)*PAGE)} / ${rows.length}件`:'';
     el('prev').disabled=page===0;el('next').disabled=(page+1)*PAGE>=rows.length;
   }
-  function invalidate(){revision++;rows=[];page=0;el('search').disabled=false;error('');render();}
+  function invalidate(){stopSearch();revision++;rows=[];page=0;el('search').disabled=false;error('');render();}
   function dateOptions(dates = []) {
     el('date').replaceChildren();
     for (const [value, text] of [[SHOP_RECENT_DATE, SHOP_RECENT_LABEL], ['latest', '最新'], ...dates.map(day => [day, day.replace(/(....)(..)(..)/,'$1/$2/$3')])]) {
@@ -57,22 +71,25 @@ export function mountMarketShop({ root, shop, getRecord, loader, win = window, s
     if(id!=='query')dateOptions();
   });
   async function run(){
-    const ticket=++revision;rows=[];page=0;render();error('検索中');el('search').disabled=true;
+    stopSearch();
+    controller = new AbortController();
+    const ticket=++revision;rows=[];page=0;render();error('検索中');el('search').textContent='キャンセル';
     try{
-      const result=await search.search({query:el('query').value,server:el('server').value,year:el('year').value,date:el('date').value});
+      const result=await search.search({query:el('query').value,server:el('server').value,year:el('year').value,date:el('date').value,signal:controller.signal});
       if(ticket!==revision)return;
       rows=result.items;dateOptions(result.dates);
       el('date').value=result.date;error(rows.length?'':'該当する商品がありません');render();
     }catch(e){if(ticket===revision)error(e.message);}
-    finally{if(ticket===revision)el('search').disabled=false;}
+    finally{if(ticket===revision)stopSearch();}
   }
-  el('search').addEventListener('click',run);
+  el('search').addEventListener('click',()=>controller ? invalidate() : run());
   el('query').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();run();}});
   el('date').addEventListener('change',run);
   el('prev').addEventListener('click',()=>{page=Math.max(0,page-1);render();});
   el('next').addEventListener('click',()=>{if((page+1)*PAGE<rows.length)page++;render();});
   const launch=async()=>{
     if(!win.location.hash.startsWith('#market-shop='))return;
+    stopSearch();
     const ticket=++revision;
     try{
       const source=parseShopUrl(decodeURIComponent(win.location.hash.slice('#market-shop='.length)));

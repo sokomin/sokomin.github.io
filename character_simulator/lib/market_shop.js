@@ -308,6 +308,13 @@ export function createShop({ inventory, restore, recalculate, changed, sourceOpt
       if (new Set(next.map(r => r.url)).size !== next.length) fail('購入履歴が重複しています');
       generation++; ledger = next;
     },
+    removeCost(url) {
+      if (busy) fail('購入処理中です');
+      const index = ledger.findIndex(row => row.url === url);
+      if (index < 0) return;
+      ledger.splice(index, 1);
+      changed();
+    },
     totals() {
       const sums = new Map();
       for (const row of ledger) {

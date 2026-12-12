@@ -275,6 +275,8 @@ export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, sa
           if (cell.hasAttribute('data-inv-id')) {
             cell.replaceChildren();
             cell.className = 'inv-cell is-empty';
+            cell.removeAttribute('tabindex');
+            cell.removeAttribute('aria-label');
             delete cell.dataset.invId;
             delete cell.dataset.slotIndex;
           }
@@ -302,6 +304,8 @@ export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, sa
         }
         img.style.display = rec?.icon ? '' : 'none';
         img.alt = rec?.name || '';
+        cell.tabIndex = 0;
+        cell.setAttribute('aria-label', img.alt + (grid.id === 'inv-grid-edit' ? 'を編集' : inv.equippedSlot ? 'を外す' : 'を装備'));
         star.textContent = favorites.has(idx) ? '★' : '☆';
         star.setAttribute('aria-pressed', favorites.has(idx));
         star.title = favorites.has(idx) ? 'この職業のお気に入りから外す' : 'この職業のお気に入りに追加';

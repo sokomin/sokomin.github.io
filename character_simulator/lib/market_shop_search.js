@@ -4,27 +4,32 @@ const ROOT = 'https://raw.githubusercontent.com/sokomin/sokomin_repository2026/m
 const normalized = s => String(s).normalize('NFKC').toLocaleLowerCase('ja-JP').trim();
 export function createShopSearch({ fetcher = (...args) => fetch(...args), dataRoot = ROOT } = {}) {
   const cache = new Map();
-  async function json(file) {
+  async function json(file, signal) {
+    signal?.throwIfAborted();
     if (!cache.has(file)) {
       const request = (async () => {
-        const response = await fetcher(dataRoot + file);
+        const response = await fetcher(dataRoot + file, { signal });
         if (!response.ok) throw Error('検索一覧を取得できません');
         const text = await response.text();
         if (text.length > 2000000) throw Error('検索一覧が大きすぎます');
         return JSON.parse(text);
       })();
-      cache.set(file,request); request.catch(() => cache.delete(file));
+      const discard = () => { if (cache.get(file) === request) cache.delete(file); };
+      cache.set(file,request);
+      signal?.addEventListener('abort', discard, { once:true });
+      request.catch(discard).finally(() => signal?.removeEventListener('abort', discard));
       if (cache.size > 12) cache.delete(cache.keys().next().value);
     }
     return cache.get(file);
   }
   return {
-    async search({ query, server, year = '', date = SHOP_RECENT_DATE }) {
+    async search({ query, server, year = '', date = SHOP_RECENT_DATE, signal }) {
       const term = normalized(query);
       if (!term || term.length > 200) throw Error('装備名を入力してください');
       if (!Object.hasOwn(SHOP_SERVERS,server)) throw Error('サーバーを選択してください');
       if (server === 'g' && !/^\d{4}$/.test(year)) throw Error('Gold年を入力してください');
-      const index = await json('catalog.json');
+      const index = await json('catalog.json', signal);
+      signal?.throwIfAborted();
       if (index.schema !== 1 || !Array.isArray(index.captures)) { cache.delete('catalog.json'); throw Error('撮影日一覧が不正です'); }
       const dates = [...new Set(index.captures.filter(c => c.server === server && /^\d{8}$/.test(c.date) && (server !== 'g' || c.date.startsWith(year))).map(c => c.date))].sort().reverse();
       const { choice, days } = shopDateRange(dates, date);
@@ -34,7 +39,8 @@ export function createShopSearch({ fetcher = (...args) => fetch(...args), dataRo
       for (let offset = 0; offset < days.length; offset += 3) {
         const batch = days.slice(offset, offset + 3);
         const catalogs = await Promise.all(batch.map(async chosen => {
-          const file = `${server}/${chosen}/catalog.json`, catalog = await json(file);
+          const file = `${server}/${chosen}/catalog.json`, catalog = await json(file, signal);
+          signal?.throwIfAborted();
           if (catalog.schema !== 1 || catalog.server !== server || catalog.date !== chosen || !Array.isArray(catalog.items) || catalog.items.length > 10000) { cache.delete(file); throw Error('検索一覧の鯖・撮影日が一致しません'); }
           return catalog;
         }));

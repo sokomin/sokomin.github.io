@@ -78,6 +78,7 @@
       padding: 0; overflow: visible;
       background: transparent; text-align: left;
     }
+    .restoring .sim-frame-shell { visibility: hidden; }
     .sim-frame-shell {
       position: relative;
       width: 100%; max-width: 100%;
@@ -126,6 +127,7 @@
       text-shadow: 0 0 2px #000, 1px 1px 0 #1a0e02;
     }
     .sim-character-value { color: #00ff66; font-weight: bold; word-break: keep-all; }
+    #ch-lv-message:not(:empty) { padding: 3px; color: #ffcc70; }
     .sim-character-input, .sim-character-select, .sim-stat-input {
       box-sizing: border-box; width: 100%; min-width: 0; height: 18px;
       border: 1px solid #8b6a28; background: #080808;
@@ -172,7 +174,8 @@
       text-align: left; white-space: nowrap;
       pointer-events: none;
     }
-    .sim-stat:hover .sim-stat-popup { display: block; }
+    .sim-stat:hover .sim-stat-popup, .sim-stat:focus-within .sim-stat-popup { display: block; }
+    .inv-cell:focus-visible, .equip-slot:focus-visible { outline: 2px solid #ffe066; outline-offset: 1px; }
     .sim-stat-popup .pop-title {
       font-weight: bold; color: #f8f000; border-bottom: 1px solid #8b6a28;
       padding-bottom: 2px; margin-bottom: 3px;
@@ -309,6 +312,8 @@
     
     
     .sim-tab-bar {
+      position: sticky; top: 0; z-index: 8;
+      background: #f4ebd6;
       display: flex;
       flex-wrap: wrap;
       row-gap: 2px;
@@ -316,6 +321,11 @@
       margin: 0 0 8px 0;
       padding: 0;
       border-bottom: 1px solid #8b6a28;
+    }
+    @media (max-width: 900px) {
+      .android-large-table > .sim-stage { width: 100%; }
+      .sim-tab-bar { flex-wrap: nowrap; overflow-x: auto; }
+      .sim-tab-btn { white-space: nowrap; }
     }
     .sim-tab-btn {
       background: linear-gradient(180deg, #1a1208 0%, #0a0604 100%);
@@ -437,6 +447,9 @@
       font-family: "MS PGothic", "Meiryo", sans-serif;
     }
     .light-panel { margin-top: 6px; }
+    [data-tab="settings"] #session-panel { box-sizing: border-box; max-width: 736px; margin: 0 0 6px; }
+    [data-tab="settings"] #session-panel button { padding: 5px 8px; }
+    #session-status { overflow-wrap: anywhere; }
     .item-panel h4, .light-panel h4 {
       margin: -6px -8px 4px -8px; padding: 3px 8px;
       background: linear-gradient(#a66a19, #5e310b);
@@ -652,6 +665,7 @@
       width: 34px; height: 34px;
       pointer-events: none;
     }
+    .inv-cell.is-empty { background-image: none; border: 1px solid #513718; cursor: default; }
     .inv-cell.is-empty .inv-icon { display: none; }
     .inv-cell.is-ng::after {
       content: '';
@@ -2457,7 +2471,7 @@
       background: #050300; border: 1px solid #443823;
       object-fit: contain;
     }
-    .dragon-slot-icon.is-empty { background: #1a1410; }
+    .dragon-slot-icon.is-empty { visibility: hidden; }
     .dragon-slot-name {
       color: #ffd070; font-weight: bold; font-size: 12px;
     }
@@ -2678,6 +2692,11 @@
   <div class="android-large-table mdl-layout__content">
     <div class="main-background korea-content sim-stage">
       <h1 style="margin: 12px 0 16px; text-align: center;">キャラクターシミュレーター</h1>
+      <script>
+        try {
+          if (localStorage.getItem('rs-character-simulator.session.v1')) document.documentElement.classList.add('restoring');
+        } catch {}
+      </script>
       <div class="sim-frame-shell">
 
         
@@ -2704,8 +2723,9 @@
               </div>
               <div class="sim-character-line">
                 <span class="sim-character-label">Lv</span>
-                <input class="sim-character-input" id="ch-lv" type="number" min="1" max="2000" value="1250" aria-label="レベル">
+                <input class="sim-character-input" id="ch-lv" type="number" min="1" max="2000" value="1250" aria-label="レベル" aria-describedby="ch-lv-message">
               </div>
+              <div id="ch-lv-message" role="status"></div>
               <div class="sim-character-line">
                 <span class="sim-character-label">恩寵</span>
                 <select class="sim-character-select" id="ch-grace" aria-label="恩寵">
@@ -2747,7 +2767,7 @@
                   <span class="sim-stat-equipped" id="st-con-eq"></span>
                   <div class="sim-stat-popup" id="st-con-pop"></div></div>
                 <div class="sim-stat" data-stat="luc"><span class="sim-stat-name">運</span>
-                  <input class="sim-stat-input" id="st-luc" type="number" value="1" aria-label="運">
+                  <input class="sim-stat-input" id="st-luc" type="number" value="0" aria-label="運">
                   <span class="sim-stat-equipped" id="st-luc-eq"></span>
                   <div class="sim-stat-popup" id="st-luc-pop"></div></div>
                 <div class="sim-stat" data-stat="int"><span class="sim-stat-name">知識</span>
@@ -2927,7 +2947,7 @@
             <button type="button" class="sim-tab-btn"           data-tab-btn="pvp"      role="tab">PVP計算</button>
             <button type="button" class="sim-tab-btn"           data-tab-btn="optimizer" role="tab" hidden aria-hidden="true" tabindex="-1">装備探索</button>
             <button type="button" class="sim-tab-btn"           data-tab-btn="mapmon"   role="tab">マップ&amp;モンスター</button>
-            <button type="button" class="sim-tab-btn"           data-tab-btn="settings" role="tab">設定</button>
+            <button type="button" class="sim-tab-btn"           data-tab-btn="settings" role="tab">設定・保存</button>
           </nav>
 
           
@@ -3593,8 +3613,8 @@
                     <span id="full-build-status" role="status"></span>
                   </div>
                 </div>
-                <div class="light-panel">
-                  <h4>セッション (保存/読込)</h4>
+                <div class="light-panel" id="session-panel">
+                  <h4>保存・読込</h4>
                   <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                     <button id="btn-save-file" title="現在のキャラ + インベントリを .json として保存">📥 ファイル保存</button>
                     <button id="btn-json-text" title="保存用JSONの本文を表示">JSON本文を表示</button>
@@ -4260,14 +4280,9 @@
               <div class="costume-panel">
                 <h4>クレスト枠</h4>
                 <div class="costume-disabled-overlay" id="costume-disabled-msg" style="display:none">
-                  コスチュームが未着用です。 「装備」 にチェックを入れるとクレストを設定できます。
+                  未着用
                 </div>
                 <div class="costume-slots" id="costume-slots"></div>
-                <div class="costume-base-effect" style="margin-top:6px; font-size:11px; color:#8b6a28">
-                  クレスト本来は色付きソケットに同色のみ装着可ですが、 本シミュは
-                  「クレスト枠変換システム」 を疑似再現し、 赤・青・黄の基本3枠を超えた分は
-                  紫共通枠2つを消費します。紫共通枠には任意色のクレストを装着できます。
-                </div>
               </div>
             </div>
           </div>
@@ -4811,7 +4826,7 @@
                   <tr><th>物理上限+ (称号/その他)</th><td><input type="number" id="dmg-in-limitBreakFlat" value="0" step="1"></td></tr>
                   <tr><th>攻撃速度%</th><td><input type="number" id="dmg-in-attackSpd" value="0" step="1"></td></tr>
                   <tr><th>スキルCT減少%</th><td><input type="number" id="dmg-in-skillCdReduce" value="0" step="1"></td></tr>
-                  <tr><th>Mob防御力</th><td><input type="number" id="dmg-in-mobDef" value="0" step="1"></td></tr>
+                  <tr><th>Mob防御力</th><td><input type="number" id="dmg-in-mobDef" value="0" step="1"><span id="mob-def-warning" role="status" style="color:#ffcc70"></span></td></tr>
                   <tr><th>敵ダメージカット%</th><td><input type="number" id="dmg-in-mobCut" value="0" step="0.1"></td></tr>
                 </tbody></table>
 
@@ -5246,8 +5261,12 @@
 {
   "imports": {
     "./lib/equipment_presets.js": "./lib/equipment_presets.js?v=a9f9b38513eb",
+    "./lib/guild.js": "./lib/guild.js?v=5321d48bf6b9",
+    "./lib/market_shop.js": "./lib/market_shop.js?v=0e1c47f8fb47",
+    "./lib/market_shop_search.js": "./lib/market_shop_search.js?v=b5196a3aac87",
+    "./lib/market_shop_search_ui.js": "./lib/market_shop_search_ui.js?v=40c73e31005d",
     "./lib/inventory.js": "./lib/inventory.js?v=224cc3516bc2",
-    "./lib/inventory_view.js": "./lib/inventory_view.js?v=259375903e8b",
+    "./lib/inventory_view.js": "./lib/inventory_view.js?v=232cf57619a1",
     "./lib/persistence.js": "./lib/persistence.js?v=e1be5077f4f4"
   }
 }
@@ -6520,14 +6539,17 @@ function reapplySeirenSelection(idx, value, partKey) {
 
 const MAX_INTERNAL_LV = 2000;
 let currentStatFloor = null;
+let currentJobIdForStats = null;
+function characterLevel(value) {
+  return Math.min(MAX_INTERNAL_LV, Math.max(1, Math.trunc(Number(value) || 1)));
+}
 
 function readSelectedJobId() {
   return Number($('ch-job')?.value) || 0;
 }
 
 function readSelectedRealLv() {
-  const rawLv = Number($('ch-lv')?.value) || 1;
-  return Math.min(MAX_INTERNAL_LV, Math.max(1, rawLv));
+  return characterLevel($('ch-lv')?.value);
 }
 
 function readBaseStatInputs() {
@@ -6551,6 +6573,7 @@ function normalizeBaseStatInputs({ preserveAllocation = false } = {}) {
     : clampBaseStatsToFloor(rawStats, nextFloor);
   writeBaseStatInputs(normalized);
   currentStatFloor = nextFloor;
+  currentJobIdForStats = readSelectedJobId();
   return normalized;
 }
 
@@ -6849,7 +6872,7 @@ function searchOps(query) {
   return [...exact, ...contains].slice(0, 80);
 }
 
-function opDisplayLabel(entry) {
+function opDisplayLabel(entry, selected) {
   
   const gradeTag =
     entry.gradeClass === 'dx'     ? ' [DX]'  :
@@ -6859,7 +6882,9 @@ function opDisplayLabel(entry) {
     entry.gradeClass === 'npc'    ? ' [NPC]' : '';
   const name = optionDisplayName(entry.name || '(無名)', entry);
   const effect = entry.displayEffect || optionDisplayEffect(entry.effect || '', entry);
-  let label = name;
+  const range = selected && extractEffectRange(entry.effect);
+  const roll = range && range.max > range.min && selected.value === range.max ? '（最大値 ' + selected.value + '）' : '';
+  let label = name + roll;
   if (effect) label += ` — ${effect}`;
   if (gradeTag) label += gradeTag;
   return label;
@@ -6913,7 +6938,7 @@ function refreshSelectedOpLabels() {
       continue;
     }
     const entry = opSearchIndex.find((e) => e.rowId === op.rowId);
-    const text = entry ? `OP${i + 1}: ${opDisplayLabel(entry)}` : `OP${i + 1}: ${optionDisplayName(op.name || '?', op)}`;
+    const text = entry ? `OP${i + 1}: ${opDisplayLabel(entry, op)}` : `OP${i + 1}: ${optionDisplayName(op.name || '?', op)}`;
     label.textContent = text.length > 110 ? text.slice(0, 110) + '...' : text;
     label.style.color = '#FFE0B0';
   }
@@ -7038,7 +7063,7 @@ async function selectOp(idx, rowId) {
   formState.ops[idx] = slotPayload;
   const label = document.querySelector(`.op-selected-label[data-op="${idx}"]`);
   if (label) {
-    const text = `OP${idx+1}: ${opDisplayLabel(entry)}`;
+    const text = `OP${idx+1}: ${opDisplayLabel(entry, slotPayload)}`;
     label.textContent = text.length > 110 ? text.slice(0, 110) + '...' : text;
     label.style.color = '#FFE0B0';
   }
@@ -7230,7 +7255,12 @@ function refreshArcanaSelects() {
 
 
 async function onMake() {
-  if (formState.itemId === -1) { alert('アイテムを選択してください'); return; }
+  if (formState.itemId === -1) {
+    $('sel-item').focus();
+    $('sel-item').setCustomValidity('アイテムを選択してください');
+    $('sel-item').reportValidity();
+    return;
+  }
   const rec = await Item.get(formState.itemId);
   if (!rec) { alert('選択したアイテムを取得できませんでした'); return; }
 
@@ -7536,6 +7566,9 @@ async function renderEquipSlots() {
     el.classList.remove('is-partial');
     el.classList.remove('is-ng');
     el.removeAttribute('data-inv-slot');
+    el.removeAttribute('tabindex');
+    el.removeAttribute('role');
+    el.removeAttribute('aria-label');
     const icon = el.querySelector('.slot-icon');
     if (icon) { icon.src = ''; icon.style.display = 'none'; icon.onerror = null; }
   }
@@ -7559,6 +7592,9 @@ async function renderEquipSlots() {
     if (!inv.canEquip) slotEl.classList.add('is-ng');
     slotEl.setAttribute('data-inv-slot', String(inv.slotIndex));
     const rec = records.get(inv);
+    slotEl.tabIndex = 0;
+    slotEl.setAttribute('role', 'button');
+    slotEl.setAttribute('aria-label', slotEl.title + ' ' + (rec?.name || '') + 'を外す');
     const iconUrl = rec ? getItemIconUrl(rec.imgId) : null;
     const icon = slotEl.querySelector('.slot-icon');
     if (icon && iconUrl) {
@@ -8250,9 +8286,9 @@ function renderInventoryList() {
     
     let statusHtml;
     if (inv.equippedSlot) {
-      statusHtml = `<span style="color:#00ff66">→ ${esc(inv.equippedSlot)}</span>`;
+      statusHtml = `<span style="color:#00ff66">装備中</span>`;
     } else if (inv.canEquip) {
-      statusHtml = `<span style="color:#f8f000">(装着可・slot空き待ち)</span>`;
+      statusHtml = `<span style="color:#f8f000">(装着可)</span>`;
     } else {
       statusHtml = `<span style="color:#ff6666">(NG)</span>`;
     }
@@ -8260,7 +8296,7 @@ function renderInventoryList() {
       ? ` <span style="color:#cbe79b">[製錬Lv${inv.seirenStage}]</span>` : '';
     div.innerHTML = `
       <span style="flex:1; cursor:pointer" class="inv-label" data-slot="${inv.slotIndex}">
-        [${inv.slotIndex}] itemId=${inv.itemId}${seirenTag}
+        所持枠 ${inv.slotIndex + 1}${seirenTag}
         ${statusHtml}
         ${reasonText ? `<span style="color:#d8a743"> — ${esc(reasonText)}</span>` : ''}
       </span>
@@ -8998,9 +9034,9 @@ async function recalcAllNow({ strict = false, preview, validateSet, statsOnly } 
         : '';
       dt.title =
         `基本: +${ATKSPD_BASE}%\n` +
-        `装備 (code 41+): +${Math.floor(atk.plus || 0)}%\n` +
-        `転生比例 (code 207): +${Math.floor(atk.rebirth || 0)}%\n` +
-        `減衰 (code 154-): -${Math.floor(atk.minus || 0)}%\n` +
+        `装備 : +${Math.floor(atk.plus || 0)}%\n` +
+        `転生比例 : +${Math.floor(atk.rebirth || 0)}%\n` +
+        `減衰: ${-Math.floor(atk.minus || 0)}%\n` +
         otherLine +
         `合計: ${atkTotal >= 0 ? '+' : ''}${Math.floor(atkTotal)}%` + frameDetail;
     }
@@ -9024,7 +9060,7 @@ async function recalcAllNow({ strict = false, preview, validateSet, statsOnly } 
     let frameDetail = '';
     if (mvTotal !== 0 || mv.plus || mv.minus) {
       const frameTxt = isFinite(framesPerCoord) ? framesPerCoord.toFixed(3) : '∞';
-      frameStr = ` / ${frameTxt}flame`;
+      frameStr = ` / ${frameTxt}フレーム`;
       frameDetail =
         `\n走り 1frame座標 = ${perFrame.toFixed(4)} (生 ${perFrameRaw.toFixed(4)})` +
         `\n1座標進むframe数 = ${frameTxt}` +
@@ -9039,8 +9075,8 @@ async function recalcAllNow({ strict = false, preview, validateSet, statsOnly } 
         ? `その他 (クリーチャー/セット/ストーン等): ${otherSources >= 0 ? '+' : ''}${Math.floor(otherSources)}%\n`
         : '';
       dt.title =
-        `装備 (code 40+): +${Math.floor(mv.plus || 0)}%\n` +
-        `減衰 (code 153-): -${Math.floor(mv.minus || 0)}%\n` +
+        `装備 : +${Math.floor(mv.plus || 0)}%\n` +
+        `減衰: ${-Math.floor(mv.minus || 0)}%\n` +
         otherLine +
         `合計: ${mvTotal >= 0 ? '+' : ''}${Math.floor(mvTotal)}%` + frameDetail;
     }
@@ -9093,9 +9129,9 @@ async function recalcAllNow({ strict = false, preview, validateSet, statsOnly } 
       if (mapRawDown > 0 || mapResist > 0) {
         rows.push(
           ['フィールド低下前', preMapV],
-          ['フィールド低下率', `-${mapRawDown}%`],
+          ['フィールド低下率', `${-mapRawDown}%`],
           ['低下抵抗', `+${mapResist}%`],
-          ['抵抗適用', `-${mapRawDown}% + ${mapAppliedResist}% = -${mapEffectiveDown}%`],
+          ['抵抗適用', `${-mapRawDown}% + ${mapAppliedResist}% = ${-mapEffectiveDown}%`],
           ['フィールド低下後', eqV],
         );
       }
@@ -9239,6 +9275,7 @@ function positionStatPopup(statEl) {
 function bindStatPopups() {
   for (const statEl of document.querySelectorAll('.sim-stat[data-stat]')) {
     statEl.addEventListener('mouseenter', () => positionStatPopup(statEl));
+    statEl.addEventListener('focusin', () => positionStatPopup(statEl));
   }
 }
 
@@ -9297,6 +9334,12 @@ function bindEvents() {
     }
   });
 
+  document.querySelector('.sim-frame-shell').addEventListener('keydown', e => {
+    if (e.repeat || !['Enter', ' '].includes(e.key) ||
+        !e.target.matches('.equip-slot[data-inv-slot], .inv-cell[data-inv-id]')) return;
+    e.preventDefault();
+    e.target.click();
+  });
   document.querySelectorAll('.equip-slot[data-slot]').forEach((slotEl) => {
     slotEl.addEventListener('click', async (e) => {
       const slotIdx = slotEl.getAttribute('data-inv-slot');
@@ -9328,6 +9371,7 @@ function bindEvents() {
     refreshItemList();
   });
   $('sel-item').addEventListener('change', (e) => {
+    e.target.setCustomValidity('');
     formState.itemId = Number(e.target.value);
     refreshUltPanel();
     refreshAbrPanel();
@@ -9592,11 +9636,25 @@ function bindEvents() {
     });
   });
 
-  const chInputs = ['ch-job','ch-lv','ch-rebirth','st-str','st-agi','st-con','st-int','st-wiz','st-chs','st-luc'];
+  const chInputs = ['ch-job','ch-lv','ch-rebirth','ch-grace','st-str','st-agi','st-con','st-int','st-wiz','st-chs','st-luc'];
   for (const id of chInputs) {
     const el = $(id);
     if (!el) continue;
     el.addEventListener('change', () => {
+      if (id === 'ch-job' && currentJobIdForStats !== readSelectedJobId()) {
+        const stats = readBaseStatInputs();
+        const allocated = STAT_KEYS.some(k => stats[k] > currentStatFloor[k]);
+        if ((allocated || [...inventory.items()].some(inv => inv.equippedSlot)) &&
+            !confirm('職業を変更しますか？ 初期値と自動成長分が変わり、装備できない品は外れます。手動で振った分と所持品は残ります。')) {
+          el.value = String(currentJobIdForStats);
+          return;
+        }
+      }
+      if (id === 'ch-lv') {
+        const lv = readSelectedRealLv();
+        $('ch-lv-message').textContent = Number(el.value) === lv ? '' : 'Lvは1〜2000の整数です。Lv' + lv + 'に補正しました。';
+        el.value = String(lv);
+      }
       normalizeBaseStatInputs({ preserveAllocation: id === 'ch-job' || id === 'ch-lv' });
       updateGenderLabel();
       invalidateFeasibleCache();
@@ -9616,7 +9674,10 @@ function bindEvents() {
     });
     if (el.tagName === 'INPUT') {
       el.addEventListener('input', () => {
-        normalizeBaseStatInputs({ preserveAllocation: id === 'ch-lv' });
+        if (id === 'ch-lv') {
+          $('ch-lv-message').textContent = '';
+          normalizeBaseStatInputs({ preserveAllocation: true });
+        }
         clearTimeout(recalcDebounce);
         recalcDebounce = setTimeout(async () => {
           updateGenderLabel();
@@ -9642,10 +9703,12 @@ function initSelectors() {
 
 const SESSION_KEY = 'rs-character-simulator.session.v1';
 
+const MANUAL_SESSION_KEY = SESSION_KEY + '.manual';
+
 function readGraceRebirth() {
   return {
     rebirth: Number($('ch-rebirth')?.value) || 0,
-    grace:   Number($('ch-grace')?.value) || -1,
+    grace:   Number($('ch-grace')?.value ?? -1),
   };
 }
 
@@ -10338,7 +10401,7 @@ async function loadSnapshot(data, sourceLabel) {
   catch (err) { setSessionStatus('読込失敗: ' + err.message); return false; }
   await applySnapshot(data, prepared);
   const { parsed, calculationDataFailures } = prepared;
-  setSessionStatus(calculationDataFailures.length ? `${sourceLabel || ''} 読込: ${calculationDataFailures.join('・')}の効果を取得できません。再読込してください。` : `${sourceLabel || ''} 読込完了: inv=${parsed.inventory?.length || 0} 件`);
+  setSessionStatus(calculationDataFailures.length ? `${sourceLabel || ''} 読込: ${calculationDataFailures.join('・')}の効果を取得できません。再読込してください。` : `${sourceLabel || ''} 読込完了（所持品${parsed.inventory?.length || 0}件）`);
 }
 
 async function applySnapshot(data, { parsed, restoredInventory }, { damageDb, strict = false, deferSkillFrame = false, selectedItem = null } = {}) {
@@ -10459,7 +10522,8 @@ async function applySnapshot(data, { parsed, restoredInventory }, { damageDb, st
 
   
   const c = parsed.character || {};
-  if (c.realLv != null) $('ch-lv').value = Math.min(MAX_INTERNAL_LV, Math.max(1, Number(c.realLv) || 1));
+  $('ch-lv-message').textContent = '';
+  if (c.realLv != null) $('ch-lv').value = characterLevel(c.realLv);
   if (c.job != null) {
     $('ch-job').value = c.job;
     refreshJobPresets({ selectDefault: true });
@@ -10503,7 +10567,7 @@ function setSessionStatus(msg) {
   if (!el) return;
   el.textContent = msg;
   clearTimeout(sessionStatusTimer);
-  sessionStatusTimer = setTimeout(() => { el.textContent = ''; }, 4000);
+  sessionStatusTimer = setTimeout(() => { el.textContent = ''; sessionStatusTimer = null; }, 4000);
 }
 
 let autosaveTimer = null;
@@ -10514,9 +10578,10 @@ function scheduleAutosave() {
   autosaveTimer = setTimeout(async () => {
     autosaveTimer = null;
     const data = buildSnapshot();
+    data.settings.separateManualSave = true;
     if (await saveBrowser(SESSION_KEY, data)) {
       const el = $('session-status');
-      if (el) el.textContent = `自動保存 ${new Date().toLocaleTimeString()}`;
+      if (el && !sessionStatusTimer) el.textContent = `自動保存 ${new Date().toLocaleTimeString()}`;
     } else setSessionStatus('自動保存失敗。ファイルに保存してください');
   }, 500);
 }
@@ -10543,7 +10608,7 @@ function renderFlagList() {
     row.innerHTML =
       `<span class="flag-dot"></span>` +
       `<span class="flag-name">${esc(f.label)}</span>` +
-      `<span class="flag-value">False</span>`;
+      `<span class="flag-value">なし</span>`;
     root.appendChild(row);
   }
 }
@@ -10823,7 +10888,7 @@ function updateEquipmentFlags(equippedList, equipped) {
     if (!el) continue;
     el.classList.toggle('is-on', on);
     const v = el.querySelector('.flag-value');
-    if (v) v.textContent = on ? 'True' : 'False';
+    if (v) v.textContent = on ? 'あり' : 'なし';
   }
 }
 
@@ -11238,6 +11303,17 @@ function bindMapMonsterControls() {
   }
 }
 
+function mapLevelLabel(min, max) {
+  const range = mapLevelRange(min, max);
+  return range ? ' [Lv' + range + ']' : '';
+}
+
+function mapLevelRange(min, max) {
+  if (min && max) return min + '〜' + max;
+  if (max) return max + '以下';
+  return min ? min + '以上' : '';
+}
+
 function refreshMapList(query) {
   if (!mapMonsterDataLoaded || !gvgMapDataLoaded || !secretMapDataLoaded) return;
   const sel = $('mapmon-map-list');
@@ -11282,7 +11358,7 @@ function refreshMapList(query) {
 
   let html = '';
   for (const m of hits) {
-    const lv = (m.lvmin || m.lvmax) ? ` [Lv${m.lvmin}-${m.lvmax}]` : '';
+    const lv = mapLevelLabel(m.lvmin, m.lvmax);
     html += '<option value="' + m.id + '">' + esc(m.name) + lv + '</option>';
   }
   sel.innerHTML = html || '<option value="">該当マップなし</option>';
@@ -11431,7 +11507,7 @@ function renderMapSelection(mapId) {
       html += '<div>ミラーダンジョン崩壊 / ' + typeLabel + ' / 対象Lv 1250〜1600</div>';
       html += '<div style="margin-top:2px;color:#b0944c;">HP・EXP・敵ダメージカットは崩壊時のレベル帯設定を反映します。</div>';
     } else if (meta.lvmin || meta.lvmax) {
-      html += '<div>適正Lv ' + meta.lvmin + '〜' + meta.lvmax + '</div>';
+      html += '<div>適正Lv ' + mapLevelRange(meta.lvmin, meta.lvmax) + '</div>';
     }
     if (!isCollapsed && meta.subInfo) {
       const si = meta.subInfo;
@@ -11470,7 +11546,7 @@ function renderMapSelection(mapId) {
         const m = row.monster;
         const lv = isCollapsed
           ? ' [崩壊時 Lv1250-1600]'
-          : ((row.lvMin || row.lvMax) ? ` [Lv${row.lvMin}-${row.lvMax}]` : '');
+          : mapLevelLabel(row.lvMin, row.lvMax);
         const label = (row.mapMobName || m.name) + lv;
         html += '<option value="' + i + '">' + esc(label) + '</option>';
       }
@@ -11513,7 +11589,7 @@ function renderMonsterDetailFromRow(row) {
   const requestedLv = (mapMonsterState.detailLv != null) ? Number(mapMonsterState.detailLv) : lvDefault;
   const lvCurrent = isCollapsed
     ? Math.max(1250, Math.min(1600, requestedLv || 1250))
-    : requestedLv;
+    : Math.max(1, Math.min(9999, Math.trunc(requestedLv) || lvDefault));
   const leveled     = applyMonsterLevel(raw, lvCurrent, 0);
   const subAdjusted = applyMapSubInfoToMonster(leveled, meta?.subInfo);
   const modifier    = secretMeta
@@ -11528,7 +11604,7 @@ function renderMonsterDetailFromRow(row) {
   const rankLabel = MOB_RANK_LABEL[raw.lineage] || ('系統' + raw.lineage);
   const lvText    = isCollapsed
     ? '1250〜1600 (崩壊時)'
-    : ((row.lvMin || row.lvMax) ? (row.lvMin + '〜' + row.lvMax) : '-');
+    : (mapLevelRange(row.lvMin, row.lvMax) || '-');
   const collapsedBand = isCollapsed ? getCollapsedMirrorLevelBand(lvCurrent) : null;
   const collapsedBandOptions = isCollapsed
     ? COLLAPSED_MIRROR_LEVEL_BANDS.map((band) => {
@@ -11565,6 +11641,9 @@ function renderMonsterDetailFromRow(row) {
   html += '  </div>';
   html += '</div>';
 
+  if (!isCollapsed && ((row.lvMax && lvCurrent > row.lvMax) || (row.lvMin && lvCurrent < row.lvMin))) {
+    html += '<div role="status" style="color:#ffcc70">適正Lvの範囲外です</div>';
+  }
   html += buildMonsterStatTable(raw, final, lvCurrent);
   detail.innerHTML = html;
 
@@ -11581,10 +11660,10 @@ function renderMonsterDetailFromRow(row) {
   const lvInput = $('mapmon-detail-lv');
   if (lvInput) {
     lvInput.addEventListener('change', () => {
-      const v = Number(lvInput.value);
+      const v = Math.trunc(Number(lvInput.value));
       mapMonsterState.detailLv = isCollapsed
         ? Math.max(1250, Math.min(1600, Number.isFinite(v) ? v : 1250))
-        : ((Number.isFinite(v) && v >= 1) ? v : null);
+        : ((Number.isFinite(v) && v >= 1) ? Math.min(9999, v) : null);
       renderMonsterDetailFromRow(row);
       if (isCollapsed) recalcAll().catch((e) => console.warn('[MapMonster] recalc failed:', e));
       scheduleAutosave();
@@ -11640,8 +11719,7 @@ let lastPvpProfile = null;
 
 function getCharacterLvForPet() {
 
-  const v = Number($('ch-lv')?.value);
-  return Number.isFinite(v) && v >= 1 ? v : 1;
+  return readSelectedRealLv();
 }
 
 function petDisplayName(mob) {
@@ -11864,7 +11942,7 @@ function buildPetStatTable(mod) {
     rows.push(['ペット全ステ補正',  pctTxt]);
     rows.push(['ペットスキルLv',    '+' + mod.petSkillLvBonus]);
     rows.push(['秒間HP回復量',      mod.petChCon]);
-    rows.push(['特技発動確率',      mod.petChWiz]);
+    rows.push(['特技発動用の知恵',    mod.petChWiz]);
   }
 
   let html = '<table class="pet-slot-stat-table"><tbody>';
@@ -12273,7 +12351,7 @@ function renderMinipetSlots() {
       + `<span class="minipet-slot-num">スロット${i + 1}</span>`
       + nameHtml
       + ` <button type="button" class="minipet-slot-select" data-slot="${i}" style="margin-left:auto">選択</button>`
-      + ` <button type="button" class="minipet-slot-clear" data-slot="${i}">外す</button>`
+      + ` <button type="button" class="minipet-slot-clear" data-slot="${i}"${pet ? '' : ' disabled'}>外す</button>`
       + `</div>`;
     
     html += `<div class="minipet-slot-body">`;
@@ -12730,12 +12808,23 @@ const deferredTabInits = {};
 function bindTabBar() {
   const buttons = document.querySelectorAll('.sim-tab-btn');
   const panes   = document.querySelectorAll('.sim-main-content .tab-pane');
+  const sessionPanel = $('session-panel');
+  const sessionHome = sessionPanel.parentElement;
+  const settings = document.querySelector('.tab-pane[data-tab="settings"]');
   buttons.forEach((btn) => {
     btn.addEventListener('click', () => {
       const tab = btn.getAttribute('data-tab-btn');
       buttons.forEach((b) => b.classList.toggle('is-active', b === btn));
       panes.forEach((p) => p.classList.toggle('is-active', p.getAttribute('data-tab') === tab));
 
+      if (tab === 'settings') settings.prepend(sessionPanel);
+      else if (sessionPanel.parentElement !== sessionHome) sessionHome.append(sessionPanel);
+      const bar = btn.parentElement;
+      const main = bar.parentElement;
+      const scroller = main.closest('.mdl-layout__content');
+      if (scroller && main.getBoundingClientRect().top < scroller.getBoundingClientRect().top) {
+        main.scrollIntoView({block:'start'});
+      }
       let didDeferredInit = false;
       if (typeof deferredTabInits[tab] === 'function') {
         try { deferredTabInits[tab](); didDeferredInit = true; }
@@ -12786,7 +12875,8 @@ function normalizeSkillState(raw, file) {
   state.rebirth = clampSkillIndex(raw.rebirth);
   state.mq1 = clampSkillIndex(raw.mq1);
   state.mq2 = clampSkillIndex(raw.mq2);
-  state.questBonus = String(raw.questBonus || '').slice(0, 64);
+  const bonus = String(raw.questBonus ?? '').trim();
+  state.questBonus = /^-?\d+$/.test(bonus) && Number.isSafeInteger(Number(bonus)) ? bonus : '';
   for (let n = 1; n <= 68; n++) {
     if (raw.ids && raw.ids[n] != null) state.ids[n] = clampSkillIndex(raw.ids[n]);
   }
@@ -13025,7 +13115,17 @@ async function buildSkillSrcdoc(m, layout) {
     document.addEventListener('change', sendStateSoon);
     document.addEventListener('input', sendStateSoon);
     document.addEventListener('click', sendStateSoon);
-    function ready() { send('ready', capture()); }
+    function ready() {
+      var bonus = document.querySelector('input[name="a21"]');
+      if (bonus) {
+        bonus.type = 'number';
+        bonus.step = '1';
+        bonus.addEventListener('change', function () {
+          if (!Number.isSafeInteger(bonus.valueAsNumber)) bonus.value = '';
+        });
+      }
+      send('ready', capture());
+    }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready, { once: true });
     else ready();
   })();
@@ -13363,7 +13463,7 @@ function buildCreatureStateFromSnapshot(raw) {
       const invIdx = typeof savedIndex === 'string' && /^[0-9]+$/.test(savedIndex)
         ? Number(savedIndex) : savedIndex;
       if (Number.isInteger(invIdx) && invIdx >= 0 && invIdx < CREATURE_INVENTORY_MAX && state.inventory[invIdx]) {
-        state.slots[i] = state.inventory[invIdx];
+        if (!state.slots.includes(state.inventory[invIdx])) state.slots[i] = state.inventory[invIdx];
       }
     }
     return state;
@@ -13395,21 +13495,26 @@ let creatureBookUIInitialized = false;
 
 
 function parseCreatureCsv(text) {
-  const lines = text.replace(/\r/g, '').split('\n').filter((l) => l.length > 0);
-  if (lines.length === 0) return [];
-  
-  const parseLine = (line) => {
-    const trimmed = line.replace(/^"/, '').replace(/"$/, '');
-    return trimmed.split('","');
-  };
-  const headers = parseLine(lines[0]);
   const rows = [];
-  for (let i = 1; i < lines.length; i++) {
-    const cells = parseLine(lines[i]);
-    const row = {};
-    for (let j = 0; j < headers.length; j++) row[headers[j]] = cells[j] != null ? cells[j] : '';
-    rows.push(row);
+  let headers, cells = [], field = '', quoted = false;
+  const csv = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n') + '\n';
+  for (let i = 0; i < csv.length; i++) {
+    const ch = csv[i];
+    if (ch === '"') {
+      if (quoted && csv[i + 1] === '"') { field += '"'; i++; }
+      else quoted = !quoted;
+    } else if (!quoted && (ch === ',' || ch === '\n')) {
+      if (ch === '\n' && !cells.length && !field) continue;
+      cells.push(field);
+      field = '';
+      if (ch === '\n') {
+        if (!headers) headers = cells;
+        else rows.push(Object.fromEntries(headers.map((name, j) => [name, cells[j] ?? ''])));
+        cells = [];
+      }
+    } else field += ch;
   }
+  if (quoted) throw Error('クリーチャーのデータ形式が不正です');
   return rows;
 }
 
@@ -13453,7 +13558,7 @@ async function loadCreatureDataOnce() {
 
       const creatures = {};
       for (const r of creatureRows) {
-        if (!r.id) continue;
+        if (!/^\d+$/.test(r.id)) continue;
         
         const idPad = String(r.id).padStart(4, '0');
         const main  = { id: r.skill_0_id || '', lv: Number(r.skill_0_lv) || 0 };
@@ -14904,6 +15009,7 @@ function bindCreatureBookControls() {
   const clear = $('creature-book-clear');
   if (clear) {
     clear.addEventListener('click', async () => {
+      if (Object.keys(creatureState.book.registered).length && !confirm('図鑑の登録をすべて解除しますか？')) return;
       creatureState.book = newCreatureBookState();
       renderCreatureBookTab();
       scheduleAutosave();
@@ -15307,24 +15413,36 @@ function bindSessionEvents() {
     uploadJsonFile(async (data) => { await loadSnapshot(data, 'ファイル'); });
   });
   $('btn-save-local').addEventListener('click', async () => {
-    const ok = await saveBrowser(SESSION_KEY, buildSnapshot());
-    if (ok) suppressAutosave = false;
+    const snapshot = buildSnapshot();
+    const ok = await saveBrowser(MANUAL_SESSION_KEY, snapshot);
+    if (ok) {
+      suppressAutosave = false;
+      if (!await saveBrowser(SESSION_KEY, snapshot)) {
+        setSessionStatus('手動保存済み。自動保存に失敗しました');
+        return;
+      }
+    }
     setSessionStatus(ok ? 'ブラウザに保存しました' : '保存失敗。ファイルに保存してください');
   });
   $('btn-load-local').addEventListener('click', async () => {
     try {
-      const data = await loadBrowser(SESSION_KEY);
+      const data = await loadBrowser(MANUAL_SESSION_KEY);
       if (data) await loadSnapshot(data, 'ブラウザ');
-      else setSessionStatus('保存データがありません');
+      else setSessionStatus('手動保存データがありません');
     } catch { setSessionStatus('保存データを読み込めません'); }
   });
   $('btn-clear-session').addEventListener('click', async () => {
-    if (!confirm('職業を保持したまま Lv・基礎ステータスを初期化し、インベントリ等の全設定とブラウザの保存データ を削除します。本当によろしいですか?')) return;
+    if (!confirm('職業を保持したまま Lv・基礎ステータスを初期化し、インベントリ等の全設定とブラウザの保存データを削除します。本当によろしいですか?')) return;
     clearTimeout(autosaveTimer);
     autosaveTimer = null;
     suppressAutosave = true;
     try {
+      await clearBrowser(MANUAL_SESSION_KEY);
       await clearBrowser(SESSION_KEY);
+      $('ch-lv-message').textContent = '';
+      $('ch-rebirth').value = '0';
+      $('ch-grace').value = '-1';
+      Guild.reset();
       $('ch-lv').value = '1250';
       const resetFloor = computeBaseStatFloor(readSelectedJobId(), 1250, loader);
       writeBaseStatInputs(resetFloor);
@@ -15405,6 +15523,8 @@ function bindSessionEvents() {
       await recalcAll();
       await refreshItemList();
       setSessionStatus('全消去完了');
+    } catch (error) {
+      setSessionStatus('全消去に失敗しました。' + error.message);
     } finally {
       clearTimeout(autosaveTimer);
       autosaveTimer = null;
@@ -15570,7 +15690,9 @@ async function applyFullBuild(option, keepInventory) {
       }
     }
     if (!DamageCalc.getLastResult()) throw Error('ダメージを計算できません');
-    if (!await saveBrowser(SESSION_KEY, buildSnapshot())) throw Error('ブラウザーに保存できません');
+    const autoSnapshot = buildSnapshot();
+    autoSnapshot.settings.separateManualSave = true;
+    if (!await saveBrowser(SESSION_KEY, autoSnapshot)) throw Error('ブラウザーに保存できません');
   } catch (error) {
     try {
       await applySnapshot(previous, {
@@ -15770,7 +15892,14 @@ async function loadInventoryPreset(entries, { equip = false, tabName } = {}) {
   invalidateFeasibleCache();
   await recalcAll();
   await refreshItemList();
-  const suffix = equip ? ` / 装着${equipped}/${result.prepared.length}件${equipped < result.prepared.length ? '（要求不足の装備はインベントリ内）' : ''}` : '';
+  const missed = equip ? result.prepared.filter(({inv}) => !inv.equippedSlot) : [];
+  const details = await Promise.all(missed.map(async ({inv}) => {
+    const item = await Item.get(inv.itemId);
+    const reason = inv.canEquip ? '装備枠が合いません' : mismatchLabel(inv.mismatchReason);
+    return stripGameTags(item.name) + '（' + (reason || '装備条件不足') + '）';
+  }));
+  const suffix = equip ? ` / 装着${equipped}/${result.prepared.length}件` +
+    (details.length ? '　未装着 ' + details.join('、') : '') : '';
   setPresetStatus(`配布完了: +${result.added}件 / 既存${result.reused}件を利用${suffix}`);
   scheduleAutosave();
 }
@@ -17372,7 +17501,7 @@ const PotentialDisassembly = (() => {
     for (const { inv, item } of entries) {
       const option = document.createElement('option');
       option.value = String(inv.slotIndex);
-      option.textContent = `[${inv.slotIndex}] ${stripGameTags(item?.name || `itemId=${inv.itemId}`)}${inv.equippedSlot ? '（装備中）' : ''}`;
+      option.textContent = `所持枠 ${inv.slotIndex + 1}　${stripGameTags(item?.name || '')}${inv.equippedSlot ? '（装備中）' : ''}`;
       select.appendChild(option);
     }
     const preferred = preferSelected && selectedInv?.inv ? String(selectedInv.inv.slotIndex) : previous;
@@ -17430,6 +17559,8 @@ const Costume = (() => {
 
   
   const MANUAL_STAT_MAP = {
+    63: { id: 'str' }, 64: { id: 'wiz' }, 65: { id: 'int' },
+    66: { id: 'con' }, 67: { id: 'agi' }, 68: { id: 'chs' }, 69: { id: 'luc' },
     74: { id: 'atkspd' },
     188: { id: 'attrFireWeaken' },
     189: { id: 'attrWaterWeaken' },
@@ -17642,6 +17773,9 @@ const Costume = (() => {
     const r = $('costume-stage-range'); if (r) r.value = String(state.stage);
     const i = $('costume-stage-num');   if (i) i.value = String(state.stage);
     const cb = $('costume-enabled');    if (cb) cb.checked = !!state.enabled;
+    for (const control of [r, i, $('costume-clear-crests')]) {
+      if (control) control.disabled = !state.enabled;
+    }
     const msg = $('costume-disabled-msg');
     if (msg) msg.style.display = state.enabled ? 'none' : '';
   }
@@ -17740,7 +17874,9 @@ const Costume = (() => {
       `);
     }
     host.innerHTML = html.join('');
-    
+    if (!state.enabled) {
+      for (const control of host.querySelectorAll('select, input')) control.disabled = true;
+    }
     host.querySelectorAll('select[data-slot]').forEach(sel => {
       sel.addEventListener('change', () => {
         const idx = Number(sel.getAttribute('data-slot'));
@@ -19484,12 +19620,20 @@ const BloodRecord = (() => {
 
   function clampLv(n) {
     n = Number(n) || 0;
-    return Math.max(0, Math.min(MAX_LV, n | 0));
+    return Math.max(0, Math.min(MAX_LV, Math.trunc(n)));
   }
   function clampAlloc(n) {
     n = Number(n) || 0;
     if (!Number.isFinite(n)) return 0;
-    return Math.max(0, n | 0);
+    return Math.max(0, Math.trunc(n));
+  }
+
+  function fitAllocation() {
+    let remaining = availablePoints(state.lv);
+    for (const k of STAT_ORDER) {
+      state.alloc[k] = Math.min(remaining, clampAlloc(state.alloc[k]));
+      remaining -= state.alloc[k];
+    }
   }
   
   function baseRecord(lv) {
@@ -19615,22 +19759,31 @@ const BloodRecord = (() => {
 
     const grid = document.getElementById('blood-alloc-grid');
     if (grid) {
-      grid.innerHTML = STAT_ORDER.map((k) => {
-        const v = clampAlloc(state.alloc[k]);
-        return `<div class="blood-alloc-cell">
-          <label for="blood-alloc-${k}">${STAT_LABELS[k]}</label>
-          <input type="number" id="blood-alloc-${k}" data-blood-alloc="${k}" min="0" step="1" value="${v}">
-        </div>`;
-      }).join('');
-      grid.querySelectorAll('[data-blood-alloc]').forEach((inp) => {
-        inp.addEventListener('change', () => {
-          const k = inp.getAttribute('data-blood-alloc');
-          if (!STAT_KEYS_7.includes(k)) return;
-          state.alloc[k] = clampAlloc(inp.value);
-          render();
-          notifyChange();
-        });
+      if (!grid.querySelector('[data-blood-alloc]')) {
+        grid.innerHTML = STAT_ORDER.map((k) => {
+          const v = clampAlloc(state.alloc[k]);
+          return `<div class="blood-alloc-cell">
+            <label for="blood-alloc-${k}">${STAT_LABELS[k]}</label>
+            <input type="number" id="blood-alloc-${k}" data-blood-alloc="${k}" min="0" step="1" value="${v}">
+          </div>`;
+        }).join('');
+        grid.querySelectorAll('[data-blood-alloc]').forEach((inp) => {
+          inp.addEventListener('change', () => {
+            const k = inp.getAttribute('data-blood-alloc');
+            if (!STAT_KEYS_7.includes(k)) return;
+            const limit = availablePoints(state.lv) - usedPoints() + state.alloc[k];
+            state.alloc[k] = Math.min(limit, clampAlloc(inp.value));
+            inp.value = String(state.alloc[k]);
+            render();
+            notifyChange();
+          });
       });
+      }
+      for (const inp of grid.querySelectorAll('[data-blood-alloc]')) {
+        const v = state.alloc[inp.dataset.bloodAlloc];
+        inp.max = String(remain + v);
+        if (document.activeElement !== inp) inp.value = String(v);
+      }
     }
   }
 
@@ -19641,6 +19794,7 @@ const BloodRecord = (() => {
       const old = state.lv;
       state.lv = clampLv(v);
       if (state.lv !== old) {
+        fitAllocation();
         render();
         notifyChange();
       } else {
@@ -19691,6 +19845,7 @@ const BloodRecord = (() => {
     } else {
       for (const k of STAT_KEYS_7) state.alloc[k] = 0;
     }
+    fitAllocation();
     state.fieldId = (typeof s.fieldId === 'string') ? s.fieldId : '';
     if (_initialized) render();
   }
@@ -19883,8 +20038,7 @@ const OmniSkill = (() => {
     return pts;
   }
   function readOmniLv() {
-    const v = Number(document.getElementById('ch-lv')?.value) || 1;
-    return Math.max(0, v - 2000);
+    return Math.max(0, readSelectedRealLv() - 2000);
   }
   function spBudget() { return readOmniLv() * 10; }
   function activeCount() { return Object.keys(state.levels).length; }
@@ -20660,7 +20814,7 @@ const DamageCalc = (() => {
     if (levelRow && typeof levelRow.consumeCp === 'number') {
       lines.push(`<div class="dsi-row"><span class="dsi-key">消費CP</span><span class="dsi-val">${fmt(levelRow.consumeCp)}</span></div>`);
     }
-    const effectiveLv = Math.max(1, Number($('damage-skill-lv')?.value) || 50) + (Number(lastSkillBonus) || 0);
+    const effectiveLv = readDamageSkillLevel() + (Number(lastSkillBonus) || 0);
     const formulaLines = (skill.damageRows || []).map((row) => {
       const terms = Object.entries(row.formula || {}).map(([edge, formula]) => {
         const linear = `${formula.intercept} ${formula.perLevel < 0 ? '−' : '+'} ${Math.abs(formula.perLevel)} × Lv`;
@@ -21180,8 +21334,9 @@ const DamageCalc = (() => {
     const ranzanSettings = $('damage-ranzan-settings');
     const hasDistanceCondition = jobEffect?.damageRangeM != null;
     ranzanSettings.hidden = !hasDistanceCondition;
-    const lvInput = $('damage-skill-lv');
-    const baseLv = Math.max(1, Math.min(50, Number(lvInput?.value || 50) | 0));
+    const baseLv = readDamageSkillLevel();
+    const warning = $('mob-def-warning');
+    if (warning) warning.textContent = Number($('dmg-in-mobDef')?.value) < 0 ? '防御力が負の値です' : '';
 
     const mode = detectModeFromSkill(skill);
     applyModeUI(mode);
@@ -21756,13 +21911,17 @@ const DamageCalc = (() => {
     scheduleAutosave();
   }
 
+  function readDamageSkillLevel(value = $('damage-skill-lv')?.value) {
+    return Math.max(1, Math.min(50, Math.trunc(Number(value || 50)) || 1));
+  }
+
   function onSkillChange() {
     const skill = getSelectedSkill();
+    const baseLv = readDamageSkillLevel();
     if (skill) {
-      const baseLv = Math.max(1, Math.min(50, Number($('damage-skill-lv')?.value || 50) | 0));
       syncMusketWeaponMagicDefaults(skill, baseLv + (Number(lastSkillBonus) || 0), true);
     }
-    const lvRow = skill ? interpolateAtLv(skill, Number($('damage-skill-lv').value) || 50) : null;
+    const lvRow = skill ? interpolateAtLv(skill, baseLv + (Number(lastSkillBonus) || 0)) : null;
     renderSkillInfo(skill, lvRow);
     recalc();
     scheduleAutosave();
@@ -21818,6 +21977,10 @@ const DamageCalc = (() => {
     }
     $('damage-skill-select')?.addEventListener('change', onSkillChange);
     $('damage-skill-lv')?.addEventListener('input', onSkillChange);
+    $('damage-skill-lv')?.addEventListener('change', e => {
+      e.target.value = readDamageSkillLevel();
+      onSkillChange();
+    });
     $('damage-auto-sync')?.addEventListener('change', () => { recalcAll(); scheduleAutosave(); });
 
     if (loadSkills) loadForJob(Number($('ch-job')?.value) || 0);
@@ -21836,7 +21999,7 @@ const DamageCalc = (() => {
     const inputs = {};
     for (const node of document.querySelectorAll('[id^="dmg-in-"]')) inputs[node.id] = node.value;
     return { auto: !!$('damage-auto-sync')?.checked, currentCpAuto, skill: $('damage-skill-select')?.value || '',
-      baseLv: Number($('damage-skill-lv')?.value) || 50, inputs };
+      baseLv: readDamageSkillLevel(), inputs };
   }
 
   async function setState(state, preparedDb) {
@@ -21851,7 +22014,7 @@ const DamageCalc = (() => {
     }
     if (typeof state.auto === 'boolean') $('damage-auto-sync').checked = state.auto;
     currentCpAuto = typeof state.currentCpAuto === 'boolean' ? state.currentCpAuto : state.inputs?.['dmg-in-mCurrentCp'] == null;
-    $('damage-skill-lv').value = Math.max(1, Math.min(50, Number(state.baseLv) || 50));
+    $('damage-skill-lv').value = readDamageSkillLevel(state.baseLv);
     const select = $('damage-skill-select');
     if ([...select.options].some((option) => option.value === state.skill)) select.value = state.skill;
     for (const node of document.querySelectorAll('[id^="dmg-in-"]')) {
@@ -22467,7 +22630,7 @@ async function main() {
     PotentialDisassembly.init().catch((e) => console.warn('[PotentialDisassembly] init failed:', e));
   };
 
-  Costume.init(() => {
+  const costumeReady = Costume.init(() => {
     recalcAll().catch((e) => console.warn('[Costume] recalc failed:', e));
     scheduleAutosave();
   }, loader).catch((e) => console.warn('[Costume] init failed:', e));
@@ -22498,7 +22661,11 @@ async function main() {
   let auto;
   try {
     auto = await loadBrowser(SESSION_KEY);
+    if (auto?.costume?.enabled) await costumeReady;
     if (auto && await loadSnapshot(auto, '自動復元') === false) throw Error('自動復元失敗');
+    
+    if (auto && !auto.settings?.separateManualSave && localStorage.getItem(MANUAL_SESSION_KEY) == null &&
+        !await saveBrowser(MANUAL_SESSION_KEY, auto)) throw Error('旧保存の保持に失敗しました');
     suppressAutosave = false;
   } catch (error) {
     console.warn('autoload failed:', error);
@@ -22511,6 +22678,7 @@ async function main() {
 
   marketShopUI = mountMarketShop({ root: $('market-shop'), shop: marketShop, getRecord: id => Item.get(id), loader, inventory });
   bindFullBuildEvents();
+  document.documentElement.classList.remove('restoring');
 
   loadCreatureDataOnce().then(async () => {
     
@@ -22771,13 +22939,13 @@ async function refreshEditUI() {
   }
   const rec = await Item.get(inv.itemId);
   if (info) {
-    const equipTag = inv.equippedSlot ? ` [装備中: ${esc(inv.equippedSlot)}]` : '';
+    const equipTag = inv.equippedSlot ? '（装備中）' : '';
     
     const relicTag = Relic.isRelic(rec)
       ? `  <span style="color:#f8f000; font-size:11px">[遺物: OP1=7ステ/比率 / OP2=攻撃防御HP/CP / OP3=命中回避/属性攻撃 のみ付与可]</span>`
       : '';
     info.innerHTML = `<b style="color:#ffe0b0">${esc(rec ? rec.name : '?')}</b>` +
-                     `  <span style="color:#9aa68b; font-size:11px">slot=${inv.slotIndex}${equipTag}</span>` +
+                     `  <span style="color:#9aa68b; font-size:11px">所持枠 ${inv.slotIndex + 1}${equipTag}</span>` +
                      relicTag;
   }
   if (actions) actions.style.display = '';
@@ -23394,6 +23562,7 @@ async function applyEditToInv() {
   await recalcAll();
   await refreshEditUI();
   await renderEditInventoryGrid();
+  return true;
 }
 
 
@@ -23636,7 +23805,14 @@ function bindEditTabEvents() {
   
   const btnApply  = document.getElementById('edit-btn-apply');
   const btnReload = document.getElementById('edit-btn-reload');
-  if (btnApply)  btnApply.addEventListener('click', () => { applyEditToInv().catch((e) => { console.error(e); alert('適用エラー: ' + e.message); }); });
+  if (btnApply) btnApply.addEventListener('click', async () => {
+    try {
+      if (!await applyEditToInv()) return;
+      btnApply.value = '適用しました';
+      clearTimeout(btnApply.feedbackTimer);
+      btnApply.feedbackTimer = setTimeout(() => { btnApply.value = '適用 (再計算)'; }, 1800);
+    } catch (e) { console.error(e); alert('適用エラー: ' + e.message); }
+  });
   if (btnReload) btnReload.addEventListener('click', async () => {
     if (editTargetSlotIdx < 0) return;
     const inv = inventory.get(editTargetSlotIdx);
@@ -23653,6 +23829,7 @@ function initEnhanceTab() {
 }
 
 main().catch((err) => {
+  document.documentElement.classList.remove('restoring');
   console.error(err);
   document.body.insertAdjacentHTML('beforeend',
     `<pre style="color:red; background:#fff; padding:8px; position:fixed; bottom:10px; right:10px; z-index:999">ERROR: ${esc(err && err.stack ? err.stack : err)}</pre>`);
