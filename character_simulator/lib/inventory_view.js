@@ -119,7 +119,11 @@ export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, sa
     const search = find('input'), filter = find('.inv-part'), sets = find('.inv-sets');
     const pages = find('.inv-pages'), jump = pages.querySelector('select');
     for (const [value, label] of Object.entries(parts)) filter.add(new Option(label, value));
-    const refresh = () => { page = 0; render().catch(fail); };
+    const refresh = (nextPage = 0) => {
+      page = nextPage;
+      for (const panel of panels) panel.grid.scrollTop = 0;
+      render().catch(fail);
+    };
     function mode(showAll) {
       all = showAll;
       query = part = '';
@@ -131,9 +135,9 @@ export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, sa
     search.oninput = () => { query = search.value; all = true; refresh(); };
     filter.onchange = () => { part = filter.value; all = true; refresh(); };
     find('.inv-star').onclick = () => { starred = !starred; all = true; refresh(); };
-    jump.onchange = () => { page = Number(jump.value); render().catch(fail); };
-    pages.firstElementChild.onclick = () => { page--; render().catch(fail); };
-    pages.lastElementChild.onclick = () => { page++; render().catch(fail); };
+    jump.onchange = () => refresh(Number(jump.value));
+    pages.firstElementChild.onclick = () => refresh(page - 1);
+    pages.lastElementChild.onclick = () => refresh(page + 1);
     const message = find('output');
     find('[data-set=copy]').onclick = () => {
       if (!inventory.duplicateSet()) return alert('装備セットは100件までです');
@@ -295,8 +299,9 @@ export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, sa
         cell.classList.toggle('is-edit-target', editing);
         cell.classList.toggle('inv-member', members_min.has(idx));
         cell.dataset.slotIndex = cell.dataset.invId = idx;
-        if (!cell.firstChild) cell.innerHTML = '<img class="inv-icon" alt=""><button data-mark="star"></button><button data-mark="set"></button>';
-        const [img, star, set] = cell.children;
+        if (!cell.firstChild) cell.innerHTML = '<button type="button" class="inv-action"><img class="inv-icon" alt=""></button><button data-mark="star"></button><button data-mark="set"></button>';
+        const [action, star, set] = cell.children;
+        const img = action.firstElementChild;
         if (rec?.icon && img.getAttribute('src') !== rec.icon) {
           img.onerror = () => { img.style.visibility = 'hidden'; };
           img.style.visibility = '';
@@ -304,8 +309,8 @@ export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, sa
         }
         img.style.display = rec?.icon ? '' : 'none';
         img.alt = rec?.name || '';
-        cell.tabIndex = 0;
-        cell.setAttribute('aria-label', img.alt + (grid.id === 'inv-grid-edit' ? 'を編集' : inv.equippedSlot ? 'を外す' : 'を装備'));
+        cell.tabIndex = -1;
+        action.setAttribute('aria-label', img.alt + (grid.id === 'inv-grid-edit' ? 'を編集' : inv.equippedSlot ? 'を外す' : 'を装備'));
         star.textContent = favorites.has(idx) ? '★' : '☆';
         star.setAttribute('aria-pressed', favorites.has(idx));
         star.title = favorites.has(idx) ? 'この職業のお気に入りから外す' : 'この職業のお気に入りに追加';

@@ -486,19 +486,20 @@
     
     
     .equip-grid-frame {
-      display: inline-block; padding: 4px 6px;
-      background: linear-gradient(180deg, #1a1208 0%, #0a0604 100%);
-      border: 1px solid #8b6a28;
+      position: relative;
+      padding: 5px 8px;
+      background: #361b04;
+      border: 1px solid #bb8b39;
+      box-shadow: inset 0 0 0 2px #140a02, inset 0 0 0 3px #805213;
     }
     .equip-grid-top {
       display: grid;
-      grid-template-columns: 42px 1fr 42px;
-      gap: 0;
-      align-items: center;
+      grid-template-columns: 38px 1fr 38px;
+      align-items: start;
     }
     .equip-grid-side {
       display: flex; align-items: center; justify-content: center;
-      width: 42px;
+      width: 38px;
     }
     .equip-grid-center {
       display: grid;
@@ -510,21 +511,23 @@
     .equip-grid-rings {
       display: grid;
       grid-template-columns: repeat(8, 28px);
-      grid-template-rows: 28px 28px;
+      grid-template-rows: 28px;
       gap: 1px;
-      margin-top: 4px;
+      margin-top: 1px;
       justify-content: center;
     }
-    .equip-slot[data-slot="ring_8"] { grid-row: 1; grid-column: 1; }
-    .equip-slot[data-slot="ring_9"] { grid-row: 1; grid-column: 8; }
-    .equip-slot[data-slot="ring_0"] { grid-row: 2; grid-column: 1; }
-    .equip-slot[data-slot="ring_1"] { grid-row: 2; grid-column: 2; }
-    .equip-slot[data-slot="ring_2"] { grid-row: 2; grid-column: 3; }
-    .equip-slot[data-slot="ring_3"] { grid-row: 2; grid-column: 4; }
-    .equip-slot[data-slot="ring_4"] { grid-row: 2; grid-column: 5; }
-    .equip-slot[data-slot="ring_5"] { grid-row: 2; grid-column: 6; }
-    .equip-slot[data-slot="ring_6"] { grid-row: 2; grid-column: 7; }
-    .equip-slot[data-slot="ring_7"] { grid-row: 2; grid-column: 8; }
+    .equip-grid-rings .equip-slot[data-slot="ring_8"],
+    .equip-grid-rings .equip-slot[data-slot="ring_9"] { position: absolute; top: 49px; }
+    .equip-slot[data-slot="ring_8"] { left: 13px; }
+    .equip-slot[data-slot="ring_9"] { right: 13px; }
+    .equip-slot[data-slot="ring_0"] { grid-column: 1; }
+    .equip-slot[data-slot="ring_1"] { grid-column: 2; }
+    .equip-slot[data-slot="ring_2"] { grid-column: 3; }
+    .equip-slot[data-slot="ring_3"] { grid-column: 4; }
+    .equip-slot[data-slot="ring_4"] { grid-column: 5; }
+    .equip-slot[data-slot="ring_5"] { grid-column: 6; }
+    .equip-slot[data-slot="ring_6"] { grid-column: 7; }
+    .equip-slot[data-slot="ring_7"] { grid-column: 8; }
 
     .equip-slot {
       position: relative;
@@ -593,20 +596,59 @@
     .slot-tooltip { display: none !important; }
 
     
-    .inventory-grid {
+    .inventory-panel {
       display: grid;
-      grid-template-columns: repeat(12, 38px);
+      grid-template-columns: 258px minmax(0, 1fr);
+      column-gap: 12px;
+      align-items: start;
+      background: #150b02;
+    }
+    .inventory-panel > h4, .inventory-panel > .tdtext { grid-column: 1 / -1; }
+    .inventory-panel .equip-grid-frame { grid-column: 1; grid-row: 2; }
+    .inventory-panel .inv-tools { grid-column: 2; grid-row: 2; min-width: 0; }
+    .inventory-panel:has(.equip-grid-frame) .inv-tools { grid-row: 2 / span 2; }
+    .inventory-grid {
+      grid-column: 1;
+      display: grid;
+      grid-template-columns: repeat(6, 38px);
       grid-template-rows: repeat(7, 38px);
-      gap: 1px;
-      background: #8b6a28;
-      border: 1px solid #8b6a28;
+      grid-auto-rows: 38px;
+      column-gap: 2px;
       justify-content: center;
+      max-height: 266px;
+      overflow: hidden auto;
+      scrollbar-width: thin;
+      scrollbar-color: #b98839 #301904;
+      background: #361b04;
+      border: 1px solid #bb8b39;
+      border-block: 6px double #936124;
+      box-shadow: inset 3px 0 #140a02, inset -3px 0 #140a02;
+      scroll-snap-type: y proximity;
+    }
+    .inventory-grid:not(:has(> :nth-child(43)[data-inv-id])) > :nth-child(n+43) { display: none; }
+    .inventory-grid .inv-cell:nth-child(6n+1) { scroll-snap-align: start; }
+    .inventory-grid .inv-cell:focus-visible { outline-offset: -2px; }
+    .inv-cell .inv-action {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      padding: 0; border: 0; background: transparent; cursor: pointer;
+    }
+    .inv-cell .inv-action:focus-visible { outline: 2px solid #ffe066; outline-offset: -2px; }
+    .inventory-panel:has(.equip-grid-frame) .inventory-grid { grid-row: 3; }
+    .inventory-panel .inv-tools > div + div { margin-top: 8px; }
+    @media (min-width: 1341px) {
+      .inventory-panel .inv-tools > div + div { padding-top: 8px; border-top: 1px solid #513718; }
+      .inventory-panel .inv-tools .inv-sets { flex-basis: 100%; }
+    }
+    @media (max-width: 1340px) {
+      .inventory-panel { grid-template-columns: minmax(0, 1fr); }
+      .inventory-panel .inv-tools, .inventory-panel:has(.equip-grid-frame) .inv-tools { grid-row: auto; grid-column: 1; }
+      .inventory-panel .equip-grid-frame, .inventory-panel .inventory-grid { width: 258px; box-sizing: border-box; justify-self: center; }
+      .inventory-panel .inventory-grid { max-height: 278px; }
     }
     .inv-cell {
       position: relative;
       width: 38px; height: 38px;
       background-color: #120c04;
-      background-image: url('https://sokomin.github.io/character_simulator/img/soubiback-inv.PNG');
       background-repeat: no-repeat; background-position: center;
       cursor: pointer; box-sizing: border-box;
       transition: filter 0.1s;
@@ -626,10 +668,10 @@
     .inv-tools .inv-total { font-variant-numeric:tabular-nums; }
     .inv-cell button[data-mark] { position:absolute; z-index:1; left:0; top:0; padding:0; width:16px; height:16px; font:bold 13px/16px sans-serif; border:0; background:#140d04ce; color:#ffdf83; cursor:pointer; border-radius:2px; }
     .inv-cell button[data-mark=set] { inset:auto 0 0 auto; color:#b0f7ce; }
-    .inv-cell.inv-member { box-shadow:inset 0 0 0 2px #7bb890; }
+    .inv-cell.inv-member { box-shadow:inset 0 0 0 1px #7bb890; }
     @media (hover:hover) {
       .inv-cell:not(:hover):not(:focus-within) button[aria-pressed=false],
-      .inv-cell:not(:hover):not(:focus-within):not(.inv-member) button[data-mark=set] { opacity:0; }
+      .inv-cell:not(:hover):not(:focus-within) button[data-mark=set] { opacity:0; }
     }
     .inv-tools output:not(:empty) { display:block; margin-top:4px; color:#ffe4a6; overflow-wrap:anywhere; }
     .inv-tools [data-set=equip]:enabled { border-color:#dba65a; background:#654019; }
@@ -657,7 +699,6 @@
     @media (max-width:700px) {
       .inv-jump { display:inline-block; }
       [data-tab="enhance"] .item-tab-layout { grid-template-columns:minmax(0,1fr); }
-      .inventory-grid:is(#inv-grid,#inv-grid-edit) { grid-template-columns:repeat(auto-fit,38px); grid-auto-rows:38px; justify-content:center; }
     }
     .inv-cell:hover { filter: brightness(1.5); }
     .inv-cell .inv-icon {
@@ -665,7 +706,10 @@
       width: 34px; height: 34px;
       pointer-events: none;
     }
-    .inv-cell.is-empty { background-image: none; border: 1px solid #513718; cursor: default; }
+    .inv-cell.is-empty {
+      background-image: url('https://sokomin.github.io/character_simulator/img/soubiback-inv.PNG');
+      cursor: default;
+    }
     .inv-cell.is-empty .inv-icon { display: none; }
     .inv-cell.is-ng::after {
       content: '';
@@ -679,7 +723,7 @@
       pointer-events: none;
     }
     
-    .inv-cell.is-equipped .inv-icon { opacity: 0.30; filter: grayscale(0.6); }
+    .inv-cell.is-equipped .inv-icon { opacity: 0.75; }
     .inv-cell.is-equipped::after {
       content: 'E';
       position: absolute;
@@ -2588,7 +2632,6 @@
     .sim-character-proxy { position: static; width: 100%; min-height: 0; }
     .sim-main-content { margin-left: 0; }
     [data-tab="item"] .item-tab-layout { grid-template-columns: minmax(0, 1fr); }
-    [data-tab="item"] .inventory-grid { overflow-x: auto; justify-content: start; }
   }
   #full-build-dialog {
     box-sizing: border-box;
@@ -3516,9 +3559,9 @@
 
               
               <div>
-                <div class="light-panel">
-                  <h4>装備スロット</h4>
-                  <div class="equip-grid-frame">
+                <div class="light-panel inventory-panel">
+                  <h4>インベントリ</h4>
+                  <div class="equip-grid-frame" role="group" aria-label="装備スロット">
                     <div class="equip-grid-top">
                       
                       <div class="equip-grid-side">
@@ -3575,9 +3618,6 @@
                     </div>
                   </div>
                   
-                </div>
-                <div class="light-panel">
-                  <h4>インベントリ</h4>
                   <div id="inv-grid" class="inventory-grid"></div>
                   
                 </div>
@@ -4141,7 +4181,7 @@
 
               
               <div>
-                <div class="light-panel">
+                <div class="light-panel inventory-panel">
                   <h4>インベントリ</h4>
                   <div id="inv-grid-edit" class="inventory-grid"></div>
                   <div class="tdtext" style="color:#9aa68b; font-size:11px; padding:6px 4px">
@@ -5266,7 +5306,7 @@
     "./lib/market_shop_search.js": "./lib/market_shop_search.js?v=b5196a3aac87",
     "./lib/market_shop_search_ui.js": "./lib/market_shop_search_ui.js?v=40c73e31005d",
     "./lib/inventory.js": "./lib/inventory.js?v=224cc3516bc2",
-    "./lib/inventory_view.js": "./lib/inventory_view.js?v=232cf57619a1",
+    "./lib/inventory_view.js": "./lib/inventory_view.js?v=429e13126856",
     "./lib/persistence.js": "./lib/persistence.js?v=e1be5077f4f4"
   }
 }
