@@ -382,9 +382,19 @@ export function deserializeSession(data) {
   if (typeof data.v === 'string' && data.v !== SCHEMA_VERSION && !data.v.startsWith('2026-')) {
     console.warn('[persistence] schema version mismatch:', data.v);
   }
+  let inventory = Array.isArray(data.inventory) ? data.inventory : [];
+  if (inventory.some((entry) => entry?.equippedSlot === 'ear')) {
+    let occupied = inventory.some((entry) => entry?.equippedSlot === 'back_ear');
+    inventory = inventory.map((entry) => {
+      if (entry?.equippedSlot !== 'ear') return entry;
+      const equippedSlot = occupied ? null : 'back_ear';
+      occupied = true;
+      return { ...entry, equippedSlot };
+    });
+  }
   return {
     character: data.character || {},
-    inventory: Array.isArray(data.inventory) ? data.inventory : [],
+    inventory,
     rebirth:   data.character?.rebirth ?? 0,
     grace:     data.character?.grace ?? -1,
   };

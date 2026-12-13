@@ -342,6 +342,7 @@
       transition: filter 0.1s, color 0.1s;
     }
     .sim-tab-btn:hover { filter: brightness(1.3); color: #f4e7a2; }
+    .sim-tab-btn:focus-visible { outline: 2px solid #f4e7a2; outline-offset: -2px; }
     .sim-tab-btn.is-active {
       background: linear-gradient(180deg, #a66a19 0%, #5e310b 100%);
       color: #fff5d0;
@@ -482,6 +483,7 @@
     .item-panel button:hover, .item-panel input[type="button"]:hover {
       background: linear-gradient(#c98223, #6e3c0d);
     }
+    #btn-make:disabled { opacity: .5; cursor: default; }
 
     
     
@@ -1674,7 +1676,7 @@
       background: #120c04; border: 1px solid #443823;
       font-size: 11.5px; line-height: 1.4;
     }
-    .mapmon-map-info .mapmon-mname { color: #ffd070; font-weight: bold; font-size: 12.5px; }
+    .mapmon-mname { margin: 6px 0; color: #ffd070; font-weight: bold; font-size: 12.5px; }
     .mapmon-down-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 4px; }
     .mapmon-down-table th, .mapmon-down-table td {
       padding: 1px 3px; border: 1px solid #443823; text-align: center;
@@ -3521,7 +3523,7 @@
                       <input type="button" id="btn-clear-all" value="全クリア" style="width:80px">
                     </td>
                     <td></td>
-                    <td><input type="button" id="btn-make" value="作成"
+                    <td><input type="button" id="btn-make" value="作成" disabled
                       style="width:100%; background:linear-gradient(180deg,#5a8f3a 0%,#3a6f2a 100%)"></td>
                   </tr>
                 </tbody></table>
@@ -5176,11 +5178,12 @@
                   <option value="gvg">GvG専用フィールド</option>
                   <option value="secret">秘密ダンジョン</option>
                 </select>
+                <div class="mapmon-mname" id="mapmon-map-applied" role="status">適用中：なし</div>
                 <div class="mapmon-search-row">
                   <input type="search" id="mapmon-map-search" placeholder="マップ名で検索 (部分一致)" autocomplete="off">
                   <span class="mapmon-hit-count" id="mapmon-map-hit-count">-</span>
                 </div>
-                <select id="mapmon-map-list" class="mapmon-map-list" size="10">
+                <select id="mapmon-map-list" class="mapmon-map-list" size="10" aria-label="マップ検索候補">
                   <option value="">読み込み中…</option>
                 </select>
 
@@ -5308,7 +5311,7 @@
     "./lib/market_shop_search_ui.js": "./lib/market_shop_search_ui.js?v=40c73e31005d",
     "./lib/inventory.js": "./lib/inventory.js?v=224cc3516bc2",
     "./lib/inventory_view.js": "./lib/inventory_view.js?v=9d514863e395",
-    "./lib/persistence.js": "./lib/persistence.js?v=e1be5077f4f4"
+    "./lib/persistence.js": "./lib/persistence.js?v=5d0474fc886e"
   }
 }
 </script>
@@ -5836,7 +5839,9 @@ function isScrollableForItem(rec) {
 
 async function refreshScrollPanel() {
   await loadScrollDb();
-  const rec = (formState.itemId >= 0) ? await Item.get(formState.itemId) : null;
+  const itemId = formState.itemId;
+  const rec = itemId >= 0 ? await Item.get(itemId) : null;
+  if (itemId !== formState.itemId) return;
   currentScrollPanelItem = rec;
   const ok = isScrollableForItem(rec);
   const rows = document.querySelectorAll('.scroll-row');
@@ -5911,7 +5916,9 @@ function applyBfDedupSuppress(equipped) {
 }
 
 async function refreshBfPanel() {
-  const rec = (formState.itemId >= 0) ? await Item.get(formState.itemId) : null;
+  const itemId = formState.itemId;
+  const rec = itemId >= 0 ? await Item.get(itemId) : null;
+  if (itemId !== formState.itemId) return;
   const ok = isBfTargetForItem(rec);
   const rows = document.querySelectorAll('.bf-row');
   for (const r of rows) r.style.display = ok ? '' : 'none';
@@ -6133,7 +6140,9 @@ function nonstandardGradeLimits() {
 }
 
 async function refreshNonstandardPanel() {
-  const rec = (formState.itemId !== -1) ? await Item.get(formState.itemId) : null;
+  const itemId = formState.itemId;
+  const rec = itemId >= 0 ? await Item.get(itemId) : null;
+  if (itemId !== formState.itemId) return;
   const enabled = !!(rec && isNonstandardItem(rec));
   document.querySelectorAll('.nonstandard-row').forEach((row) => {
     row.style.display = enabled ? '' : 'none';
@@ -6281,7 +6290,9 @@ function refreshNxSlotSelect(slotIdx, rec) {
 }
 
 async function refreshNxPanel() {
-  const rec = (formState.itemId >= 0) ? await Item.get(formState.itemId) : null;
+  const itemId = formState.itemId;
+  const rec = itemId >= 0 ? await Item.get(itemId) : null;
+  if (itemId !== formState.itemId) return;
   const ok = isNxFormItem(rec);
   const rows = document.querySelectorAll('.nx-row');
   for (const r of rows) r.style.display = ok ? '' : 'none';
@@ -6298,6 +6309,7 @@ async function refreshNxPanel() {
   
   try { await loadOpConvertData(); }
   catch (err) { console.warn('[op_convert] load failed:', err); }
+  if (itemId !== formState.itemId) return;
 
   if ($('nx-count'))     $('nx-count').value = String(formState.nxUnlockedCount);
   if ($('nx-converter')) $('nx-converter').value = formState.nxConverter || '';
@@ -6434,7 +6446,9 @@ async function refreshSeirenPanel() {
   const headerRow = $('seiren-row-header');
   if (!headerRow) return;
   if (!SEIREN_DATA) await loadSeirenData();
+  const itemId = formState.itemId;
   const partKey = await getSeirenPartKey();
+  if (itemId !== formState.itemId) return;
   const ok = (partKey != null);
   document.querySelectorAll('.seiren-row').forEach((r) => {
     if (r.classList.contains('seiren-slot-row')) return;
@@ -6731,11 +6745,12 @@ async function refreshItemList() {
 
   const rows = loader.itemsSearch.rows;
   const q = (formState.filterName || '').trim();
+  const qNorm = normalizeItemSearchText(q);
   
-  if (!q) {
+  if (!qNorm) {
     renderItemList([], 0, null);
     const status = $('search-status');
-    if (status) status.textContent = '名前を入力すると候補表示';
+    if (!q) status.textContent = '名前を入力すると候補表示';
     return;
   }
 
@@ -6752,7 +6767,6 @@ async function refreshItemList() {
     if (NAME_EXCLUDE_RE.test(name)) return false;
     return true;
   });
-  const qNorm = normalizeItemSearchText(q);
   const byName = filtered.filter((r) => buildItemSearchText(r).includes(qNorm));
   const status = $('search-status');
 
@@ -6765,6 +6779,8 @@ async function refreshItemList() {
   if (sig !== feasibleCacheKey) { feasibleCacheKey = sig; feasibleCache = new Map(); }
   const effLv = (character.realLv || 0) + (character.lvRevision || 0) + (character.miniPetLvRevision || 0);
   const candidates = byName.filter((r) => (r[5] || 0) <= effLv).slice(0, MAX_FEASIBLE_CHECK);
+  $('sel-item').disabled = true;
+  $('btn-make').disabled = true;
   status.textContent = `判定中 ${candidates.length} 件 (名前一致 ${byName.length})...`;
   const results = await Promise.all(candidates.map(async (r) => (await checkFeasible(r[0], character)) ? r : null));
   if (mySeq !== refreshSeq) return;
@@ -6799,7 +6815,7 @@ function normalizeItemSearchText(text) {
   return stripGameTags(text)
     .replace(/[［]/g, '[')
     .replace(/[］]/g, ']')
-    .replace(/\s+/g, '')
+    .replace(/[\s・･]+/g, '')
     .toLowerCase();
 }
 
@@ -6837,6 +6853,10 @@ function renderItemList(filtered, totalShown, totalBeforeFeasibility) {
     o.value = r[0]; o.textContent = stripGameTags(r[2]);
     sel.appendChild(o);
   }
+  const itemId = filtered.some((row) => Number(row[0]) === formState.itemId) ? formState.itemId : -1;
+  sel.value = String(itemId);
+  sel.disabled = false;
+  setItemSelection(itemId);
   if (totalBeforeFeasibility != null) {
     status.textContent = `装備可能 ${totalShown} 件 (名前一致 ${totalBeforeFeasibility} 件中、表示 ${Math.min(totalShown, MAX_LIST)})`;
   } else {
@@ -6844,6 +6864,20 @@ function renderItemList(filtered, totalShown, totalBeforeFeasibility) {
   }
 }
 
+function setItemSelection(itemId) {
+  $('sel-item').setCustomValidity('');
+  $('btn-make').disabled = itemId < 0;
+  if (itemId === formState.itemId) return;
+  formState.itemId = itemId;
+  refreshUltPanel();
+  refreshAbrPanel();
+  refreshArcanaPanel();
+  refreshScrollPanel();
+  refreshBfPanel();
+  refreshNxPanel();
+  refreshNonstandardPanel();
+  refreshSeirenPanel();
+}
 
 let opSearchIndex = [];
 function opGradeSearchLabel(gradeClass) {
@@ -7296,13 +7330,12 @@ function refreshArcanaSelects() {
 
 
 async function onMake() {
-  if (formState.itemId === -1) {
-    $('sel-item').focus();
-    $('sel-item').setCustomValidity('アイテムを選択してください');
-    $('sel-item').reportValidity();
-    return;
-  }
-  const rec = await Item.get(formState.itemId);
+  const itemId = formState.itemId;
+  const makeButton = $('btn-make');
+  if (makeButton.disabled || itemId < 0) return;
+  const query = formState.filterName;
+  const rec = await Item.get(itemId);
+  if (makeButton.disabled || itemId !== formState.itemId || query !== formState.filterName) return;
   if (!rec) { alert('選択したアイテムを取得できませんでした'); return; }
 
   
@@ -7364,7 +7397,7 @@ async function onMake() {
       }
     : {};
   const inv = makeItem({
-    itemId: formState.itemId,
+    itemId,
     revisions: [Number(rec.id) === 14460 ? Number($('abr-earth')?.value || 1) : 0, 0, 0],
     ops: uiOps,
     daybreak: formState.daybreak,
@@ -9416,6 +9449,9 @@ function bindEvents() {
   
   $('filter-name').addEventListener('input', (e) => {
     formState.filterName = e.target.value;
+    refreshSeq++;
+    $('sel-item').disabled = true;
+    $('btn-make').disabled = true;
     clearTimeout(filterDebounce);
     filterDebounce = setTimeout(refreshItemList, 200);
   });
@@ -9424,16 +9460,7 @@ function bindEvents() {
     refreshItemList();
   });
   $('sel-item').addEventListener('change', (e) => {
-    e.target.setCustomValidity('');
-    formState.itemId = Number(e.target.value);
-    refreshUltPanel();
-    refreshAbrPanel();
-    refreshArcanaPanel();
-    refreshScrollPanel();
-    refreshBfPanel();
-    refreshNxPanel();
-    refreshNonstandardPanel();
-    refreshSeirenPanel();
+    if (!e.target.disabled) setItemSelection(Number(e.target.value || -1));
   });
   $('sel-item').addEventListener('dblclick', () => { if (formState.itemId !== -1) onMake(); });
 
@@ -11317,6 +11344,7 @@ function bindMapMonsterControls() {
   }
   if (mapSel) {
     mapSel.addEventListener('change', () => {
+      if (!mapSel.value) return;
       if (mapMonsterState.source === 'gvg') {
         const gvgMapId = mapSel.value;
         if (!getGvgMap(gvgMapId)) return;
@@ -11392,9 +11420,7 @@ function refreshMapList(query) {
     sel.innerHTML = hits.map((map) => '<option value="' + esc(map.id) + '">' + esc(map.name) + '</option>').join('')
       || '<option value="">該当マップなし</option>';
     if (count) count.textContent = hits.length + ' 件';
-    if (mapMonsterState.gvgMapId && hits.some((map) => map.id === mapMonsterState.gvgMapId)) {
-      sel.value = mapMonsterState.gvgMapId;
-    }
+    sel.value = mapMonsterState.gvgMapId ?? '';
     return;
   }
   if (mapMonsterState.source === 'secret') {
@@ -11404,9 +11430,7 @@ function refreshMapList(query) {
       return '<option value="' + esc(map.id) + '">' + esc(map.name + floor) + '</option>';
     }).join('') || '<option value="">該当マップなし</option>';
     if (count) count.textContent = hits.length + ' 件';
-    if (mapMonsterState.secretMapId && hits.some((map) => map.id === mapMonsterState.secretMapId)) {
-      sel.value = mapMonsterState.secretMapId;
-    }
+    sel.value = mapMonsterState.secretMapId ?? '';
     return;
   }
   if (mapMonsterState.source === 'collapsed') {
@@ -11416,9 +11440,7 @@ function refreshMapList(query) {
       return '<option value="' + map.id + '">[' + typeLabel + '] ' + esc(map.name) + '</option>';
     }).join('') || '<option value="">該当マップなし</option>';
     if (count) count.textContent = hits.length + ' 件';
-    if (mapMonsterState.mapId != null && hits.some((map) => map.id === Number(mapMonsterState.mapId))) {
-      sel.value = String(mapMonsterState.mapId);
-    }
+    sel.value = String(mapMonsterState.mapId ?? '');
     return;
   }
   const hits = searchMaps(query);
@@ -11431,10 +11453,7 @@ function refreshMapList(query) {
   sel.innerHTML = html || '<option value="">該当マップなし</option>';
   if (count) count.textContent = hits.length + ' 件';
   
-  if (mapMonsterState.mapId != null) {
-    const has = hits.some((m) => m.id === Number(mapMonsterState.mapId));
-    if (has) sel.value = String(mapMonsterState.mapId);
-  }
+  sel.value = String(mapMonsterState.mapId ?? '');
 }
 
 function renderCurrentMapSelection() {
@@ -11457,7 +11476,13 @@ function renderCurrentMapSelection() {
   else renderEmptyMapSelection('マップを選択してください');
 }
 
+function showAppliedMap(name) {
+  const applied = $('mapmon-map-applied');
+  if (applied) applied.textContent = '適用中：' + name;
+}
+
 function renderEmptyMapSelection(message) {
+  showAppliedMap('なし');
   const info = $('mapmon-map-info');
   if (info) info.innerHTML = '<span class="mapmon-empty">' + esc(message) + '</span>';
   currentMapMobs = [];
@@ -11478,10 +11503,10 @@ function renderGvgMapSelection(gvgMapId) {
     renderEmptyMapSelection('該当するGvG専用フィールドがありません');
     return;
   }
+  showAppliedMap(map.name);
   const info = $('mapmon-map-info');
   if (info) {
-    info.innerHTML = '<div class="mapmon-mname">' + esc(map.name) + '</div>'
-      + '<div>GvG専用フィールド / マップID ' + esc(map.mapId) + ' / サイズ ' + esc(map.size || '-') + '</div>'
+    info.innerHTML = '<div>GvG専用フィールド / マップID ' + esc(map.mapId) + ' / サイズ ' + esc(map.size || '-') + '</div>'
       + '<table class="mapmon-down-table"><thead>'
       + '<tr><th>火</th><th>水</th><th>風</th><th>大地</th><th>光</th><th>闇</th><th>ステ低下</th><th>抵抗上限</th></tr>'
       + '</thead><tbody><tr><td>' + esc(map.dfi) + '</td><td>' + esc(map.dwa) + '</td><td>' + esc(map.dwi)
@@ -11506,12 +11531,12 @@ function renderSecretMapSelection(secretMapId) {
     renderEmptyMapSelection('該当する秘密ダンジョンがありません');
     return;
   }
+  showAppliedMap(map.name);
   const si = map.subInfo;
   const modifier = getSecretMapMonsterModifier(map.key);
   const info = $('mapmon-map-info');
   if (info) {
-    info.innerHTML = '<div class="mapmon-mname">' + esc(map.name) + '</div>'
-      + '<div>秘密ダンジョン / ID ' + esc(map.secretId) + ' / 最低Lv ' + esc(map.levelMin || '-') + '</div>'
+    info.innerHTML = '<div>秘密ダンジョン / ID ' + esc(map.secretId) + ' / 最低Lv ' + esc(map.levelMin || '-') + '</div>'
       + (si ? '<table class="mapmon-down-table"><thead>'
       + '<tr><th>火</th><th>水</th><th>風</th><th>大地</th><th>光</th><th>闇</th><th>ステ低下</th><th>抵抗上限</th></tr>'
       + '</thead><tbody><tr><td>' + esc(si.dfi || 0) + '</td><td>' + esc(si.dwa || 0) + '</td><td>' + esc(si.dwi || 0)
@@ -11561,14 +11586,15 @@ function renderMapSelection(mapId) {
   const meta = isCollapsed ? getCollapsedMirrorMapMeta(mapId) : getMapMeta(mapId);
   const info = $('mapmon-map-info');
   if (!meta) {
-    if (info) info.innerHTML = '<span class="mapmon-empty">該当マップなし</span>';
+    renderEmptyMapSelection('該当マップなし');
     return;
   }
+  showAppliedMap(meta.name);
   const title = $('mapmon-monster-title');
   if (title) title.textContent = 'モンスター一覧';
   
   if (info) {
-    let html = '<div class="mapmon-mname">' + esc(meta.name) + '</div>';
+    let html = '';
     if (isCollapsed) {
       const typeLabel = getCollapsedMirrorMapType(mapId) === 'high' ? '高経験値設定' : '標準経験値設定';
       html += '<div>ミラーダンジョン崩壊 / ' + typeLabel + ' / 対象Lv 1250〜1600</div>';
@@ -12873,20 +12899,53 @@ function applyMinipetToSTTemp(STTemp, ch) {
 const deferredTabInits = {};
 
 function bindTabBar() {
-  const buttons = document.querySelectorAll('.sim-tab-btn');
-  const panes   = document.querySelectorAll('.sim-main-content .tab-pane');
+  const bar = document.querySelector('.sim-tab-bar');
+  const buttons = [...bar.querySelectorAll('.sim-tab-btn')];
+  const panes = document.querySelectorAll('.sim-main-content .tab-pane');
   const sessionPanel = $('session-panel');
   const sessionHome = sessionPanel.parentElement;
   const settings = document.querySelector('.tab-pane[data-tab="settings"]');
+  function syncSelectedTab(selected) {
+    buttons.forEach((button) => {
+      const active = button === selected;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-selected', String(active));
+      button.tabIndex = active ? 0 : -1;
+    });
+    panes.forEach((pane) => {
+      const active = pane.dataset.tab === selected.dataset.tabBtn;
+      pane.classList.toggle('is-active', active);
+      pane.hidden = !active;
+    });
+  }
+  panes.forEach((pane) => {
+    const tab = pane.dataset.tab;
+    pane.id ||= 'sim-pane-' + tab;
+    pane.setAttribute('role', 'tabpanel');
+    pane.setAttribute('aria-labelledby', 'sim-tab-' + tab);
+  });
+  bar.addEventListener('keydown', (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const visible = buttons.filter((button) => !button.hidden && !button.disabled);
+    const index = visible.indexOf(event.target);
+    if (index < 0) return;
+    event.preventDefault();
+    const step = event.key === 'ArrowRight' ? 1 : -1;
+    const next = visible[(index + step + visible.length) % visible.length];
+    next.focus();
+    next.click();
+  });
   buttons.forEach((btn) => {
+    const tab = btn.dataset.tabBtn;
+    btn.id = 'sim-tab-' + tab;
+    const pane = [...panes].find((candidate) => candidate.dataset.tab === tab);
+    if (pane) btn.setAttribute('aria-controls', pane.id);
     btn.addEventListener('click', () => {
-      const tab = btn.getAttribute('data-tab-btn');
-      buttons.forEach((b) => b.classList.toggle('is-active', b === btn));
-      panes.forEach((p) => p.classList.toggle('is-active', p.getAttribute('data-tab') === tab));
+      syncSelectedTab(btn);
 
       if (tab === 'settings') settings.prepend(sessionPanel);
       else if (sessionPanel.parentElement !== sessionHome) sessionHome.append(sessionPanel);
-      const bar = btn.parentElement;
       const main = bar.parentElement;
       const scroller = main.closest('.mdl-layout__content');
       if (scroller && main.getBoundingClientRect().top < scroller.getBoundingClientRect().top) {
@@ -12914,6 +12973,7 @@ function bindTabBar() {
       if (tab === 'mapmon')   initMapMonsterTab();
     });
   });
+  syncSelectedTab(buttons.find((button) => button.classList.contains('is-active')));
 }
 
 
