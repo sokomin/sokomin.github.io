@@ -3,13 +3,42 @@
 
   const MANIFEST_FILE = "market_public_manifest.js";
 
+  // Start the same manifest request while the list app script is still loading.
+  const doc = root.document;
+  if (doc?.currentScript && doc.getElementById("marketSearch") &&
+      /\/market\/(?:index\.html)?$/.test(root.location?.pathname) &&
+      !doc.querySelector('link[rel="preload"][href="public/market_public_manifest.js"]')) {
+    const link = doc.createElement("link");
+    link.rel = "preload";
+    link.as = "script";
+    link.href = "public/" + MANIFEST_FILE;
+    doc.head.appendChild(link);
+  }
+
   function decodeMarketColumns(value) {
     if (Array.isArray(value)) return value;
-    if (!value || value.encoding !== "columns_v1" || !Number.isInteger(value.count) || value.count < 0) throw new Error("invalid columns");
+    if (!value || !["columns_v1", "columns_v2"].includes(value.encoding) || !Number.isInteger(value.count) || value.count < 0) throw new Error("invalid columns");
     const rows = Array.from({ length: value.count }, () => ({}));
     const names = new Set();
     for (const column of value.columns) {
       if (names.has(column.name)) throw new Error("duplicate column");
+      if (value.encoding === "columns_v2" && column.copy !== undefined) {
+        if (!names.has(column.copy) || !Array.isArray(column.changes) || column.changes.length % 2 ||
+            column.values || column.indexes || column.missing) throw new Error("invalid column copy");
+        for (const row of rows) {
+          if (!Object.hasOwn(row, column.copy)) throw new Error("missing column source");
+          row[column.name] = row[column.copy];
+        }
+        let last = -1;
+        for (let i = 0; i < column.changes.length; i += 2) {
+          const index = column.changes[i];
+          if (!Number.isInteger(index) || index <= last || index >= rows.length) throw new Error("invalid column change");
+          rows[index][column.name] = column.changes[i + 1];
+          last = index;
+        }
+        names.add(column.name);
+        continue;
+      }
       names.add(column.name);
       const indexes = column.indexes;
       if ((indexes && indexes.length !== rows.length) || (!indexes && column.values.length !== rows.length)) throw new Error("column count mismatch");
@@ -26,7 +55,8 @@
 
   function decodeDataset(data) {
     for (const key of Object.keys(data)) {
-      if (data[key] && data[key].encoding === "columns_v1") data[key] = decodeMarketColumns(data[key]);
+      const format = data[key]?.encoding;
+      if (format === "columns_v1" || format === "columns_v2") data[key] = decodeMarketColumns(data[key]);
     }
     return data;
   }

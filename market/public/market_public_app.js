@@ -18,7 +18,7 @@
   async function loadItemDetailLinks(fetcher) {
     if (typeof fetcher !== "function") return {};
     try {
-      const response = await fetcher(ITEM_DETAIL_ROOT + "links.json", { cache: "no-cache" });
+      const response = await fetcher(ITEM_DETAIL_ROOT + "links.json", { cache: "no-cache", priority: "low" });
       if (!response.ok) return {};
       const data = await response.json();
       return data?.schema === 1 && data.links && typeof data.links === "object" && !Array.isArray(data.links) ? data.links : {};
@@ -212,16 +212,23 @@
   }
 
   function sortedRows(data, state, searchIndex = null, changes = null) {
-    const rows = (data.items || []).filter((row) => {
+    const items = data.items || [];
+    const query = state.query;
+    const filterRows = (matchesText) => items.filter((row) => {
       const key = rowKey(row);
       const text = searchIndex && searchIndex.has(key) ? searchIndex.get(key) : itemSearchText(row);
-      return (!state.query || text.includes(state.query)) &&
+      return matchesText(text) &&
         (state.server === "all" || row.server === state.server) &&
         (state.server !== GOLD_SERVER || !state.goldSeason || rowSeason(row) === state.goldSeason) &&
         (state.category === "all" || row.category === state.category) &&
         (!state.favoritesOnly || state.favorites?.has(key)) &&
         (state.recent === "all" || row.has_recent);
     });
+    let rows = filterRows((text) => !query || text.includes(query));
+    if (!rows.length && query && /\s/.test(query)) {
+      const terms = query.trim().split(/\s+/);
+      if (terms.length > 1) rows = filterRows((text) => terms.every((term) => text.includes(term)));
+    }
     const change = changeSort(state.sort);
     if (change) {
       changes = changes || buildPriceChangeIndex(data, state.changeMetric || "reference_gold");
@@ -483,6 +490,8 @@
     const dailyTrendsByServerItem = new Map();
     const searchIndex = new Map();
     const changeIndexes = new Map();
+    const chartAnchors = new Map();
+    let visibleRows = [];
     let indexedServer = "";
     let searchTimer = 0;
     let revision = 0;
@@ -529,7 +538,7 @@
       dailyTrendsByServerItem.clear();
       searchIndex.clear();
       changeIndexes.clear();
-      for (const metric of CHANGE_METRICS) changeIndexes.set(metric, buildPriceChangeIndex(data, metric));
+      chartAnchors.clear();
       for (const row of data.items || []) {
         searchIndex.set(rowKey(row), itemSearchText(row));
       }
@@ -663,7 +672,11 @@
       const key = rowKey(row);
       const longTrends = trendsByServerItem.get(key) || [];
       const dailyTrends = dailyTrendsByServerItem.get(key) || [];
-      const options = { range: state.chartRange, anchor: chartAnchor(currentDetailData(), state), item: row };
+      const anchorKey = state.server + ":" + state.goldSeason;
+      if (state.chartRange !== "all" && !chartAnchors.has(anchorKey)) {
+        chartAnchors.set(anchorKey, chartAnchor(currentDetailData(), state));
+      }
+      const options = { range: state.chartRange, anchor: chartAnchors.get(anchorKey), item: row };
       const trends = state.periodMode === "daily" ? dailyTrends : longTrends;
       const trendOnlyPrice = row.reference_is_trend_only ? " is-trend-only" : "";
       const referenceFallback = Number(row.stack_max || 1) > 1 ? "露店データなし" : "推移のみ";
@@ -690,10 +703,14 @@
     function renderTable() {
       const data = currentListData();
       const metric = state.changeMetric || (changeSort(state.sort) ? "reference_gold" : "");
+      if (metric && indexedServer === state.server && !changeIndexes.has(metric)) {
+        changeIndexes.set(metric, buildPriceChangeIndex(data, metric));
+      }
       const changes = metric && indexedServer === state.server ? changeIndexes.get(metric) : new Map();
       const rows = sortedRows(data, state, indexedServer === state.server ? searchIndex : null, changes);
       urlState.validate(rows);
       const shown = rows.slice(0, DISPLAY_LIMIT);
+      visibleRows = shown;
       byId("marketCount").textContent = rows.length > DISPLAY_LIMIT
         ? `${yen.format(rows.length)}件中 ${yen.format(DISPLAY_LIMIT)}件表示`
         : `${yen.format(rows.length)}件`;
@@ -710,7 +727,7 @@
           const count = rowActivity(row);
           const trendOnlyPrice = row.reference_is_trend_only ? " is-trend-only" : "";
           return `<tr class="market-row${selected}${muted}" data-key="${escapeHtml(rowKey(row))}">
-            <td>${favoriteButton(row, state.favorites, escapeHtml)} ${itemNameHtml(row, itemDetailLinks, escapeHtml)}</td>
+            <td>${favoriteButton(row, state.favorites, escapeHtml)} <span data-market-name>${itemNameHtml(row, itemDetailLinks, escapeHtml)}</span></td>
             <td class="num market-ref-price${trendOnlyPrice}">${escapeHtml(priceText(row.reference_gold, row.reference_text))}</td>
             <td class="num">${escapeHtml(priceText(row.market_gold, row.market_text))}</td>
             <td class="num">${escapeHtml(priceText(row.sell_gold, row.sell_text))}</td>
@@ -730,7 +747,8 @@
       }
       const detailData = currentDetailData();
       if (!selected) state.selectedKey = "";
-      const detailRow = selected && (detailData.items.find((row) => rowKey(row) === state.selectedKey) || selected);
+      const detailRow = selected && (data === detailData ? selected :
+        detailData.items.find((row) => rowKey(row) === state.selectedKey) || selected);
       renderDetail(detailRow || null);
     }
 
@@ -810,8 +828,20 @@
       const ticket = ++detailLinkRevision;
       const links = await loadItemDetailLinks(root.fetch?.bind(root));
       if (ticket !== detailLinkRevision) return;
+      const previous = itemDetailLinks;
       itemDetailLinks = links;
-      renderTable();
+      const table = byId("marketRows");
+      if (!table.rows) {
+        renderTable();
+        return;
+      }
+      for (const [index, row] of visibleRows.entries()) {
+        if (itemDetailHref(row, links) === itemDetailHref(row, previous)) continue;
+        const element = table.rows[index + 1];
+        if (element?.dataset.key !== rowKey(row)) continue;
+        const name = element.querySelector("[data-market-name]");
+        if (name) name.innerHTML = itemNameHtml(row, links, escapeHtml);
+      }
     }
 
     root.addEventListener?.("popstate", () => { if (store.bootstrap) restoreLocation(); });
@@ -830,14 +860,20 @@
         .then(() => { if (server === state.server && ticket === revision) renderTable(); })
         .catch((error) => { if (ticket === revision) showError(error); });
     });
-    byId("marketSearch").addEventListener("input", (event) => {
+    function onSearchInput(event) {
+      root.clearTimeout(searchTimer);
+      if (event.isComposing) {
+        ++revision;
+        return;
+      }
       state.query = event.target.value.normalize("NFKC").trim().toLowerCase();
       state.selectedKey = "";
       const ticket = ++revision;
       urlState.write();
-      root.clearTimeout(searchTimer);
-      searchTimer = root.setTimeout(() => applyInteractiveChange(ticket), 120);
-    });
+      searchTimer = root.setTimeout(() => applyInteractiveChange(ticket), 65);
+    }
+    byId("marketSearch").addEventListener("input", onSearchInput);
+    byId("marketSearch").addEventListener("compositionend", onSearchInput);
     byId("marketServer").addEventListener("change", (event) => {
       state.server = event.target.value;
       state.selectedKey = "";
