@@ -119,7 +119,7 @@
 
     function localImageUrl() {
         var name = imageName();
-        return name ? "design/" + name : "";
+        return name ? "https://sokomin.github.io/sokomin_repository2025/map/design/" + name : "";
     }
 
     function scaled(value, size) {

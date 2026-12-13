@@ -426,7 +426,7 @@ window.addEventListener('DOMContentLoaded', () => {
         im.forEach(e => e.onload = () => im.every(e => e.complete) ? setImage() : null);
         im.forEach((e, i) => e.src = imagePath[i]);
         return im;
-    })(['https://sokomin.github.io/map/design/[001]G07.rmd.png', 'https://sokomin.github.io/sokomin_repository/db/map_img/[001]G07.img.png']);
+    })(['https://sokomin.github.io/sokomin_repository2025/map/design/[001]G07.rmd.png', 'https://sokomin.github.io/sokomin_repository/db/map_img/[001]G07.img.png']);
 
     // リスト選択イベント登録
     lists.forEach(e => e.addEventListener("change", () => setImage()));
