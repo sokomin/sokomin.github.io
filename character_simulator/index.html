@@ -10462,13 +10462,15 @@ async function prepareSnapshot(data) {
   if (hasConvertedNx) await loadOpConvertData();
   const calculationDataFailures = await loadSnapshotCalculationData(data);
   const restoredInventory = new Inventory(INVENTORY_MAX);
+  let bodyOccupied = parsed.inventory.some((entry) => entry.equippedSlot === 'body');
   for (const entry of (parsed.inventory || [])) {
     const inv = await restoreInventoryEntry(entry);
     if (!inv) throw new Error(`アイテム ${entry?.itemId} を復元できません`);
     const added = entry.slotIndex == null ? restoredInventory.add(inv) : restoredInventory.addAt(inv, entry.slotIndex);
     if (!added) throw new Error('インベントリの個体位置が重複または範囲外です');
     if (entry.equippedSlot === 'job_armor') {
-      inv.equippedSlot = [...restoredInventory.items()].some((other) => other !== inv && other.equippedSlot === 'body') ? null : 'body';
+      inv.equippedSlot = bodyOccupied ? null : 'body';
+      bodyOccupied = true;
     } else inv.equippedSlot = entry.equippedSlot || null;
   }
   return { parsed, calculationDataFailures, restoredInventory };
@@ -15538,7 +15540,15 @@ function bindSessionEvents() {
     }
   });
   $('btn-load-file').addEventListener('click', () => {
-    uploadJsonFile(async (data) => { await loadSnapshot(data, 'ファイル'); });
+    uploadJsonFile(async (data) => {
+      const calc = data?.damageCalc;
+      if (calc?.auto === false && calc.inputs && typeof calc.inputs === 'object' && !Array.isArray(calc.inputs)) {
+        for (const id of ['dmg-in-mobDef', 'dmg-in-mEnemyResist']) {
+          if (!Object.hasOwn(calc.inputs, id)) calc.inputs[id] = $(id).defaultValue;
+        }
+      }
+      await loadSnapshot(data, 'ファイル');
+    });
   });
   $('btn-save-local').addEventListener('click', async () => {
     const snapshot = buildSnapshot();
