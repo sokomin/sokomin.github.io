@@ -1,6 +1,9 @@
 'use strict';
 const element = id => document.getElementById(id);
 const form = document.querySelector('#potential-app form');
+const enhance = form.querySelector('button');
+const readyText = enhance.textContent;
+const results = element('actual').closest('section');
 const fields = ['stage','order','chaos'].map(element);
 const key = 'sokomin.potential.v1';
 const values = () => fields.map(field => field.valueAsNumber);
@@ -42,6 +45,10 @@ function syncSelection(stage) {
 function refresh() {
   revision++;
   const [stage] = values();
+  const finished = stage === stages.length;
+  enhance.disabled = finished;
+  enhance.textContent = finished ? '最終段階に到達済み（No.' + stages[stage-1].no + ' Lv' + stages[stage-1].lv + '）' : readyText;
+  results.hidden = finished;
   element('actual').textContent = element('mean').textContent = '—';
   for (const id of ['detail','ability','method','next']) element(id).textContent = '';
   if (!fields[0].validity.valid) {
@@ -55,7 +62,7 @@ function refresh() {
   syncSelection(stage);
   const target = stages[stage];
   element('next').textContent = target ?
-    '次は ' + label(target) + '（' + target.rate + '%）　秩序 ' + target.order + '個・混沌 ' + target.chaos + '個' : '最終段階です';
+    '次は ' + label(target) + '（' + target.rate + '%）　秩序 ' + target.order + '個・混沌 ' + target.chaos + '個' : '';
 }
 function save() {
   if (!valid(values())) return;
@@ -81,6 +88,7 @@ form.addEventListener('input', event => {
 });
 form.addEventListener('submit', async event => {
   event.preventDefault();
+  if (enhance.disabled) return;
   save();
   const input = values(), id = input.join(',');
   const result = trial(input);
@@ -88,9 +96,14 @@ form.addEventListener('submit', async event => {
   element('ability').textContent = label(stages[result.stage-1]);
   const target = stages[result.stage];
   const missing = target && [result.order < target.order && '秩序', result.chaos < target.chaos && '混沌'].filter(Boolean);
-  const reason = target ? missing.join('・') + '不足' : '最終段階';
-  element('detail').textContent = reason + '　' + result.attempts + '回中 ' + (result.stage-input[0]) +
-    '回成功\n残り 秩序 ' + result.order + '個・混沌 ' + result.chaos + '個';
+  const summary = result.attempts
+    ? result.attempts + '回中 ' + (result.stage-input[0]) + '回成功'
+    : '試行なし';
+  const reason = target
+    ? (result.attempts ? '次回分が不足' : '1回分が不足') + '（' + missing.join('・') + '）'
+    : '最終段階に到達';
+  element('detail').textContent = summary + '　' + reason +
+    '\n残り 秩序 ' + result.order + '個・混沌 ' + result.chaos + '個';
   if (cached?.id !== id) {
     if (element('mean').textContent === '計算中') return;
     const token = revision;
