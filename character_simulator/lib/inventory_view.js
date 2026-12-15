@@ -36,8 +36,10 @@ function comparisonDialog(sets, active, compare) {
   modal.setAttribute('aria-label', '装備セット比較');
   modal.innerHTML = `<header>装備セット比較<button autofocus>閉じる</button></header>
     <div><label><span></span><select aria-label="比較元"></select></label> → <label><span></span><select aria-label="比較先"></select></label></div>
+    <label class="inv-compare-mode"><input type="checkbox"> 条件を満たす装備だけで比較</label>
     <p role="status"></p><table><thead><tr><th>項目</th><th>比較元</th><th>比較先</th><th>差</th></tr></thead><tbody></tbody></table>`;
   const [left, right] = modal.querySelectorAll('select');
+  const validOnly = modal.querySelector('input');
   const status = modal.querySelector('p'), body = modal.querySelector('tbody');
   let revision = 0;
   async function update() {
@@ -47,19 +49,27 @@ function comparisonDialog(sets, active, compare) {
     body.closest('table').hidden = true;
     status.textContent = '計算中…';
     try {
-      const results = await Promise.allSettled([left, right].map(select => compare(sets[Number(select.value)])));
+      const results = await Promise.allSettled([left, right].map(select => compare(sets[Number(select.value)], validOnly.checked)));
       if (run !== revision || !modal.open) return;
       const [a, b] = results.map(result => result.value);
-      const errors = results.flatMap((result, i) => result.status === 'rejected'
-        ? [(i ? '比較先' : '比較元') + '：' + result.reason.message] : []);
-      status.textContent = errors.join('　') || a.skill || 'ダメージ計算でスキルを選択してください';
-      if (!a && !b) return;
+      const notes = results.flatMap((result, i) => {
+        const side = i ? '比較先' : '比較元';
+        if (result.status === 'rejected') return [`${side}：${result.reason.message}`];
+        const { excluded, total, values } = result.value;
+        return excluded?.length ? [
+          `${side}：${values ? `有効 ${total - excluded.length}/${total}件` : '条件を満たす装備なし'}。除外 ${excluded.join('、')}`,
+        ] : [];
+      });
+      if (a?.values || b?.values) notes.push(a?.skill || b?.skill || 'ダメージ計算でスキルを選択してください');
+      status.textContent = notes.join('\n');
+      const rows = a?.values || b?.values;
+      if (!rows) return;
       body.closest('table').hidden = false;
-      for (const label of Object.keys((a || b).values)) {
+      for (const label of Object.keys(rows)) {
         const row = body.insertRow();
         row.insertCell().textContent = label;
-        const x = Number.isFinite(a?.values[label]) ? Math.round(a.values[label]) : null;
-        const y = Number.isFinite(b?.values[label]) ? Math.round(b.values[label]) : null;
+        const x = Number.isFinite(a?.values?.[label]) ? Math.round(a.values[label]) : null;
+        const y = Number.isFinite(b?.values?.[label]) ? Math.round(b.values[label]) : null;
         const delta = x == null || y == null ? null : y - x;
         for (const n of [x, y, delta]) row.insertCell().textContent = n == null ? '—' : n.toLocaleString('ja-JP');
         if (delta) row.lastChild.className = delta > 0 ? 'gain' : 'loss';
@@ -75,6 +85,7 @@ function comparisonDialog(sets, active, compare) {
     select.onchange = update;
   }
   right.value = active;
+  validOnly.onchange = update;
   modal.querySelector('button').onclick = () => modal.close();
   modal.onclose = () => modal.remove();
   document.body.append(modal);

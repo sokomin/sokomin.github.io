@@ -505,6 +505,22 @@ export function loadBrowser(key) {
   });
 }
 
+export function sameBrowserConfiguration(first, second, automaticDamageInputs = []) {
+  function configuration({ saved, pvpProfile, settings, damageCalc, ...state }) {
+    const { separateManualSave, ...options } = settings || {};
+    if (damageCalc?.auto && damageCalc.inputs) {
+      const inputs = { ...damageCalc.inputs };
+      for (const id of automaticDamageInputs) delete inputs[id];
+      if (damageCalc.currentCpAuto) delete inputs['dmg-in-mCurrentCp'];
+      damageCalc = { ...damageCalc, inputs };
+    }
+    return JSON.stringify({ ...state, settings: options, damageCalc }, (_, value) => isPlainObject(value)
+      ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
+      : value);
+  }
+  return configuration(first) === configuration(second);
+}
+
 export function clearBrowser(key) {
   return ordered(async () => {
     const large = browserSummary(key)?.count != null;

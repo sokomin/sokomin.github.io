@@ -128,7 +128,7 @@ export async function aggregateForCharacter(character, equippedItems, opts = {})
 }
 
 
-export async function aggregateWithEquipmentRequirements(character, entries, applyBonuses, finalize = finalizeStats) {
+export async function aggregateWithEquipmentRequirements(character, entries, applyBonuses, finalize = finalizeStats, prepareActive) {
   const c = cloneCharacterForLoop(character);
   const worn = entries.filter(({ inv, item }) => inv.equippedSlot != null && isJobAllowed(item, c));
   let active = worn;
@@ -137,8 +137,9 @@ export async function aggregateWithEquipmentRequirements(character, entries, app
   for (let iteration = 0; iteration < limit; iteration++) {
     const included = new Set(active.map(({ inv }) => inv));
     for (const { inv } of worn) inv.canEquip = included.has(inv);
+    prepareActive?.(active);
     const temp = await aggregateForCharacter(c, active, { validate: false });
-    await applyBonuses(temp, c);
+    await applyBonuses(temp, c, active);
     const final = finalize(temp, c);
     refreshEquipmentRequirementsFromFinalStats(entries, c, final.equipped);
     const next = worn.filter(({ inv }) => inv.equippedSlot != null && inv.canEquip);
