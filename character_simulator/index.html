@@ -312,14 +312,27 @@
 
     
     
-    .sim-tab-bar {
+    .sim-tab-tools {
       position: sticky; top: 0; z-index: 8;
+      display: flex; align-items: flex-start; gap: 4px;
+      background: #f4ebd6; margin-bottom: 8px;
+    }
+    .sim-tab-tools .sim-help {
+      flex: none; display: grid; place-items: center;
+      width: 36px; min-height: 28px; border-radius: 4px;
+      color: #ffe2a0; background: #362611; font: bold 15px/1 sans-serif;
+      text-decoration: none;
+    }
+    .sim-tab-tools .sim-help:hover, .sim-tab-tools .sim-help:focus-visible {
+      background: #624019; outline: 2px solid #d79827; outline-offset: -2px;
+    }
+    .sim-tab-bar {
+      flex: 1; min-width: 0;
       background: #f4ebd6;
       display: flex;
       flex-wrap: wrap;
       row-gap: 2px;
       column-gap: 2px;
-      margin: 0 0 8px 0;
       padding: 0;
       border-bottom: 1px solid #8b6a28;
     }
@@ -2999,6 +3012,7 @@
         <div class="sim-main-content">
 
           
+          <div class="sim-tab-tools">
           <nav class="sim-tab-bar" role="tablist">
             <button type="button" class="sim-tab-btn is-active" data-tab-btn="item"  role="tab">アイテム</button>
             <button type="button" class="sim-tab-btn" data-tab-btn="shop" role="tab">露店</button>
@@ -3024,6 +3038,9 @@
             <button type="button" class="sim-tab-btn"           data-tab-btn="mapmon"   role="tab">マップ&amp;モンスター</button>
             <button type="button" class="sim-tab-btn"           data-tab-btn="settings" role="tab">設定・保存</button>
           </nav>
+          <a class="sim-help" id="sim-help" href="manual.html#tab-item" target="_blank" rel="noopener"
+             aria-label="アイテムの使い方（新しいタブで開く）">[?]</a>
+          </div>
 
           
           <div class="tab-pane is-active" data-tab="item">
@@ -13261,7 +13278,10 @@ function bindTabBar() {
   const sessionPanel = $('session-panel');
   const sessionHome = sessionPanel.parentElement;
   const settings = document.querySelector('.tab-pane[data-tab="settings"]');
+  const help = $('sim-help');
   function syncSelectedTab(selected) {
+    help.href = 'manual.html#tab-' + selected.dataset.tabBtn;
+    help.setAttribute('aria-label', selected.textContent.trim() + 'の使い方（新しいタブで開く）');
     buttons.forEach((button) => {
       const active = button === selected;
       button.classList.toggle('is-active', active);
@@ -13302,7 +13322,7 @@ function bindTabBar() {
 
       if (tab === 'settings') settings.prepend(sessionPanel);
       else if (sessionPanel.parentElement !== sessionHome) sessionHome.insertBefore(sessionPanel, $('supplies'));
-      const main = bar.parentElement;
+      const main = bar.closest('.sim-main-content');
       const scroller = main.closest('.mdl-layout__content');
       if (scroller && main.getBoundingClientRect().top < scroller.getBoundingClientRect().top) {
         main.scrollIntoView({block:'start'});
