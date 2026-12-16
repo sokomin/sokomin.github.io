@@ -60,6 +60,10 @@ export function calcOpValue(opOrSlot, inv, source, LvTemp, character) {
     const result = (stat, value, layer = 'sum') => ({ value, constant: 0, statId: stat.id || null,
       stats: stat.stats, layer: stat.stats ? 'sumAll' : layer, multiplier: 1,
       isDisplayOnly: false, source, displayValue: value });
+    if (source === 'item.nxoption' && opOrSlot.source === 'nonstandard.refine' &&
+        opOrSlot.pos === 3 && opOrSlot.opId == null && opOrSlot.statId === 'finalDamagePercent') {
+      return result(NATIVE_OPTION_STATS[175], numOrZero(opOrSlot.value));
+    }
     
     if ([342, 922, 703, 704, 705, 706, 983, 1045, 1060, 1061].includes(id)) {
       return { value: 0, constant: 0, statId: null, layer: 'displayOnly', multiplier: 1, isDisplayOnly: true, source };

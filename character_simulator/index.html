@@ -2003,6 +2003,17 @@
     @media (max-width: 1100px) {
       .title-tab-layout { grid-template-columns: 1fr; }
     }
+    .alignment-panel {
+      grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px;
+    }
+    .alignment-panel h4 { margin: 0; padding: 0; border: 0; }
+    .alignment-panel label { display: inline-flex; align-items: center; gap: 4px; }
+    .alignment-panel select, .alignment-panel input {
+      background: #120c04; color: #00ff66; border: 1px solid #8b6a28;
+      font: inherit; padding: 3px; width: 84px; box-sizing: border-box;
+    }
+    .alignment-panel select:disabled { color: #b6a68a; }
+    .alignment-panel output { flex: 1 1 260px; line-height: 1.6; color: #ffe195; }
     .title-panel {
       background: #1a1610; border: 1px solid #5b3d12;
       padding: 6px 8px; color: #f4e7a2; font-size: 12px;
@@ -4510,6 +4521,30 @@
           
           <div class="tab-pane" data-tab="title">
             <div class="title-tab-layout">
+
+              <div class="title-panel alignment-panel">
+                <h4>性向ボーナス</h4>
+                <label>優勢勢力
+                  <select id="alignment-first">
+                    <option value="0">未設定</option>
+                    <option value="1">天上界</option>
+                    <option value="2">地下界</option>
+                    <option value="3">赤い悪魔</option>
+                  </select>
+                </label>
+                <label>第2勢力
+                  <select id="alignment-second" disabled>
+                    <option value="0">指定なし</option>
+                    <option value="1">天上界</option>
+                    <option value="2">地下界</option>
+                    <option value="3">赤い悪魔</option>
+                  </select>
+                </label>
+                <label>善悪値
+                  <input id="alignment-value" type="number" min="-100" max="100" step="1" required value="0">
+                </label>
+                <output id="alignment-effect" aria-live="polite">未設定</output>
+              </div>
 
               <div class="title-panel">
                 <h4>限界突破称号</h4>
@@ -8841,6 +8876,7 @@ async function recalcAllNow({ strict = false, preview, validateSet, statsOnly, v
   applyJobPassivesPostFinalize(f, ch);
   
   Titles.applyBerserkPostFinalize(f);
+  Titles.applyAlignment(f.equipped);
   return f;
   }, validOnly ? applyBfDedupSuppress : undefined);
   if (!preview && creatureDb && creatureBookUIInitialized) renderCreatureBookSummary();
@@ -8997,7 +9033,7 @@ async function recalcAllNow({ strict = false, preview, validateSet, statsOnly, v
   setDetailPercent('dt-pvp-defense',  f.equipped.pvpDefense          || 0);
   setDetailPercent('dt-vs-phase',     f.equipped.vsPhaseEnemyDamage  || 0);
   setDetailPercent('dt-vs-boss',      f.equipped.vsBossDamage        || 0);
-  setDetailPercent('dt-exp-bonus',    f.equipped.expBonus            || 0);
+  setDetailPercent('dt-exp-bonus',    f.equipped.expBonus || 0, Titles.alignment()?.expBonus ? 1 : 0);
   setDetailFlat('dt-blood-record',    f.equipped.bloodRecord         || 0);
   setDetailFlat('dt-shield-value',    f.equipped.shieldValue         || 0);
   
@@ -10140,6 +10176,10 @@ async function buildBonusReportRows(character) {
   });
 
   const titleState = Titles.getState();
+  if (titleState.alignmentFirst) {
+    const order = [titleState.alignmentFirst, titleState.alignmentSecond].filter(Boolean).map(k => Titles.factions[k]);
+    pushReportRow(rows, '称号', '性向', order.join('＞'), '善悪値 ' + titleState.alignmentValue, Titles.alignmentText());
+  }
   if (titleState.limitBreakPhysLv) pushReportRow(rows, '称号', '限界突破', '物理限界突破', `Lv ${titleState.limitBreakPhysLv}`);
   if (titleState.limitBreakMagicLv) pushReportRow(rows, '称号', '限界突破', '魔法限界突破', `Lv ${titleState.limitBreakMagicLv}`);
   if (titleState.fifthRebirthOn) pushReportRow(rows, '称号', '転生', '5次転生者', 'ON', '同一指輪の装備上限 2個');
@@ -16742,9 +16782,107 @@ const Titles = (() => {
     berserkOn: false,
     berserkLv: 1,
     mqOn: false,
+    alignmentFirst: 0, alignmentSecond: 0, alignmentValue: 0,
     esotericLv: 0,
     skillMasterOn: false,
   };
+
+  
+  const factions = ['指定なし', '天上界', '地下界', '赤い悪魔'];
+  const resistKeys = ['Fire','Water','Wind','Earth','Light','Dark'].map(k => 'attr' + k + 'Resist');
+  const alignmentLabels = {
+    expBonus: '経験値', price: '購入価格', mfDrop: 'ドロップ率', dropLv: 'ドロップLv',
+    attrFireResist: '火', attrWaterResist: '水', attrWindResist: '風',
+    attrEarthResist: '土', attrLightResist: '光', attrDarkResist: '闇',
+  };
+
+  function alignment() {
+    const { alignmentFirst: first, alignmentSecond: second, alignmentValue: value } = state;
+    if (!first) return {};
+    const side = first === 3 ? second : first;
+    if (!side) return null;
+    const heaven = side === 1;
+    const n = heaven ? value : -value;
+    if (n >= -40 && n <= 20) return {};
+    if (n % 10) return null;
+    const result = {};
+    if (n < 0) {
+      for (const k of resistKeys) result[k] = n / 10;
+      if (heaven || n <= -80) result.expBonus = n / 50;
+      if (!heaven) result.price = 10;
+      return result;
+    }
+    if (heaven) {
+      result.expBonus = n / 20;
+      result.attrLightResist = n;
+      if (n >= 50) result.price = -10;
+    } else {
+      result.mfDrop = result.attrDarkResist = n;
+      if (n >= 50) result.dropLv = [7,8,8,8,9,10][(n - 50) / 10];
+    }
+    if (n >= 50) {
+      result.attrFireResist = n / 2;
+      result[heaven ? 'attrWaterResist' : 'attrWindResist'] = n / 2;
+    }
+    if (n >= 80) {
+      for (const k of resistKeys) result[k] ??= Math.floor(n / 4);
+    }
+    return result;
+  }
+
+  function alignmentText() {
+    if (!state.alignmentFirst) return '未設定';
+    const bonus = alignment();
+    if (state.alignmentFirst === 3 && !state.alignmentSecond) return '第2勢力を選択してください';
+    if (!bonus) return 'この条件は計算対象外（性向を除いた合計）';
+    const parts = [];
+    for (const [key, label] of Object.entries(alignmentLabels)) {
+      const v = bonus[key];
+      if (v) parts.push(label + (key.startsWith('attr') ? '抵抗' : '') + ' ' +
+        (v > 0 ? '+' : '') + v + (key === 'dropLv' ? '' : '%'));
+    }
+    return parts.join(' ／ ') || '補正なし';
+  }
+
+  function syncAlignment() {
+    const first = $('alignment-first');
+    if (!first) return;
+    first.value = String(state.alignmentFirst);
+    const second = $('alignment-second');
+    second.disabled = !state.alignmentFirst;
+    for (const opt of second.options) opt.disabled = opt.value !== '0' && opt.value === first.value;
+    second.value = String(state.alignmentSecond);
+    $('alignment-value').value = String(state.alignmentValue);
+  }
+
+  function bindAlignment(onChange) {
+    const first = $('alignment-first'), second = $('alignment-second'), value = $('alignment-value');
+    const update = () => {
+      renderEffects();
+      onChange();
+    };
+    first.addEventListener('change', () => {
+      state.alignmentFirst = Number(first.value);
+      if (!state.alignmentFirst || state.alignmentFirst === state.alignmentSecond) state.alignmentSecond = 0;
+      syncAlignment();
+      update();
+    });
+    second.addEventListener('change', () => {
+      state.alignmentSecond = Number(second.value);
+      update();
+    });
+    value.addEventListener('input', () => {
+      if (!value.validity.valid) {
+        $('alignment-effect').textContent = '−100～100の整数を入力してください';
+        return;
+      }
+      state.alignmentValue = value.valueAsNumber;
+      update();
+    });
+    value.addEventListener('blur', () => {
+      if (!value.validity.valid) { syncAlignment(); renderEffects(); }
+    });
+  }
 
   function levelFor(kind, lv) {
     const table = LIMIT_BREAK_LEVELS[kind];
@@ -16783,6 +16921,17 @@ const Titles = (() => {
     };
   }
 
+
+  
+  function applyAlignment(equipped) {
+    const bonus = alignment();
+    if (bonus) {
+      for (const [key, v] of Object.entries(bonus)) {
+        if (key === 'price' || key === 'dropLv') continue;
+        equipped[key] = (equipped[key] || 0) + v;
+      }
+    }
+  }
 
   function applyToSTTemp(STTemp) {
     if (!STTemp || !STTemp.sum) return;
@@ -16833,6 +16982,7 @@ const Titles = (() => {
     if ($('title-mq-effect')) {
       $('title-mq-effect').textContent = state.mqOn ? '力+3 敏+5 カ+2' : 'OFF';
     }
+    if ($('alignment-effect')) $('alignment-effect').textContent = alignmentText();
     if ($('title-esoteric-effect')) {
       const lv = Number(state.esotericLv) || 0;
       $('title-esoteric-effect').textContent = lv > 0 ? `+${lv}%` : '+0%';
@@ -16850,6 +17000,7 @@ const Titles = (() => {
     if ($('title-berserk-on'))     $('title-berserk-on').checked    = !!state.berserkOn;
     if ($('title-berserk-lv'))     $('title-berserk-lv').value      = String(state.berserkLv);
     if ($('title-mq-on'))          $('title-mq-on').checked         = !!state.mqOn;
+    syncAlignment();
     if ($('title-esoteric-lv'))    $('title-esoteric-lv').value     = String(state.esotericLv);
     if ($('title-skillmaster-on')) $('title-skillmaster-on').checked = !!state.skillMasterOn;
   }
@@ -16882,6 +17033,7 @@ const Titles = (() => {
     bindCheckbox('title-berserk-on','berserkOn');
     bindSelect('title-berserk-lv',  'berserkLv');
     bindCheckbox('title-mq-on',     'mqOn');
+    bindAlignment(onChange);
     bindSelect('title-esoteric-lv', 'esotericLv');
     bindCheckbox('title-skillmaster-on','skillMasterOn');
   }
@@ -16896,6 +17048,10 @@ const Titles = (() => {
     if (typeof s.berserkOn      === 'boolean')   state.berserkOn         = s.berserkOn;
     if (typeof s.berserkLv      === 'number')    state.berserkLv         = s.berserkLv;
     if (typeof s.mqOn           === 'boolean')   state.mqOn              = s.mqOn;
+    const { alignmentFirst: first, alignmentSecond: second, alignmentValue: value } = s;
+    state.alignmentFirst = [1,2,3].includes(first) ? first : 0;
+    state.alignmentSecond = state.alignmentFirst && second !== first && [1,2,3].includes(second) ? second : 0;
+    state.alignmentValue = Number.isInteger(value) && Math.abs(value) <= 100 ? value : 0;
     if (typeof s.esotericLv     === 'number')    state.esotericLv        = s.esotericLv;
     if (typeof s.skillMasterOn  === 'boolean')   state.skillMasterOn     = s.skillMasterOn;
     applyToSelectors();
@@ -16909,13 +17065,14 @@ const Titles = (() => {
     state.berserkOn         = false;
     state.berserkLv         = 1;
     state.mqOn              = false;
+    state.alignmentFirst = state.alignmentSecond = state.alignmentValue = 0;
     state.esotericLv        = 0;
     state.skillMasterOn     = false;
     applyToSelectors();
     renderEffects();
   }
 
-  return { init, computeBonus, applyToSTTemp, applyBerserkPostFinalize, getState, setState, reset, LIMIT_BREAK_LEVELS };
+  return { init, alignment, alignmentText, factions, applyAlignment, computeBonus, applyToSTTemp, applyBerserkPostFinalize, getState, setState, reset, LIMIT_BREAK_LEVELS };
 })();
 
 
