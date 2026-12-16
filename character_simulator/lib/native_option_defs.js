@@ -33,6 +33,7 @@ export const NATIVE_OPTION_STATS = {
   172: { stats: ['str','agi','con','int','wiz','chs','luc'] },
   174: { id: 'physStrongRate' },
   175: { id: 'finalAttackPercent' },
+  732: { stats: ['attrFire', 'attrWater', 'attrWind', 'attrEarth', 'attrLight', 'attrDark'] },
   752: { id: 'magicCritDamage' },
   756: { id: 'targetFinalDefenseIgnorePercent' },
   941: { id: 'physStrongCapAmplify' },
