@@ -33,7 +33,10 @@ export async function loadMapMonsterIndex() {
       if (mob == null) continue;
       _mobById.set(mob.id, mob);
     }
-  })();
+  })().catch(error => {
+    _initPromise = null;
+    throw error;
+  });
   return _initPromise;
 }
 

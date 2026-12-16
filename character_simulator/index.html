@@ -10,6 +10,7 @@
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta http-equiv="Content-Security-Policy"
     content="default-src 'self'; script-src 'self' 'unsafe-inline' https://sokomin.github.io; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://sokomin.github.io; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://sokomin.github.io https://raw.githubusercontent.com/sokomin/sokomin_repository2026/main/market_info/; frame-src 'self' https://sokomin.github.io; object-src 'none'; base-uri 'self' https://sokomin.github.io; form-action 'self' https://www.google.com" />
+  <link rel="preload" as="fetch" crossorigin href="./lib/data/items_search.json" fetchpriority="high">
   <link rel="icon" href="https://sokomin.github.io/design/RedStoneLogo.png" sizes="32x32" />
   <link rel="icon" href="https://sokomin.github.io/design/RedStoneLogo.png" sizes="192x192" />
   <link rel="apple-touch-icon-precomposed" href="https://sokomin.github.io/design/RedStoneLogo.png" />
@@ -450,6 +451,22 @@
     .light-panel { margin-top: 6px; }
     [data-tab="settings"] #session-panel { box-sizing: border-box; max-width: 736px; margin: 0 0 6px; }
     [data-tab="settings"] #session-panel button { padding: 5px 8px; }
+    #supplies h4 { display:flex; gap:8px; align-items:center; }
+    #supply-count { color:#fff1ac; font-size:11px; }
+    #supply-clear { margin-left:auto; background:#321b07; border:1px solid #ca954c; color:#ffe3a1; padding:3px 8px; cursor:pointer; font:inherit; }
+    #supply-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(40px,1fr)); gap:4px; margin:8px 0 3px; }
+    #supply-list label { position:relative; display:grid; place-items:center; height:42px; background:linear-gradient(#261c11,#0e0a05); box-shadow:inset 0 0 0 1px #6b502b; }
+    #supply-list input { position:absolute; inset:0; margin:0; width:100%; height:100%; opacity:0; cursor:pointer; z-index:1; }
+    #supply-list img { object-fit:contain; image-rendering:pixelated; }
+    #supply-list label:hover, #supply-list label:focus-within { outline:2px solid #ffe28d; outline-offset:-2px; }
+    #supply-list label:has(:checked) { background:#123e23; box-shadow:inset 0 0 0 2px #6fe994; }
+    #supply-list label:has(:checked)::after { content:"✓"; position:absolute; top:0; right:0; padding:0 2px; background:#6fe994; color:#052611; font:bold 12px/14px sans-serif; }
+    #supply-list small { position:absolute; bottom:1px; left:2px; background:#120b04ed; color:#ffe095; font:10px/13px sans-serif; padding:0 2px; }
+    #supply-tip { position:fixed; z-index:10000; pointer-events:none; padding:7px 10px; background:#100b04f7; border:1px solid #dfab56; color:#fff0b4; box-shadow:0 3px 10px #0009; white-space:pre-line; font:12px/1.6 Meiryo,sans-serif; }
+    #supply-tip::first-line { color:#a0f5ac; font-weight:bold; }
+    #supply-editor label:not([hidden]) { display:inline-flex; align-items:center; gap:5px; margin:4px 8px 0 0; color:#ffe19a; }
+    #supply-editor input { width:52px; background:#171106; color:#89ff9c; border:1px solid #a87b36; padding:4px; }
+    #supply-warning { color:#ffa882; }
     #session-status { overflow-wrap: anywhere; }
     .item-panel h4, .light-panel h4 {
       margin: -6px -8px 4px -8px; padding: 3px 8px;
@@ -2802,7 +2819,7 @@
               <div class="sim-kv-grid">
                 <div class="sim-kv"><span class="sim-kv-name">HP</span><span class="sim-kv-value" id="ab-hp">-</span></div>
                 <div class="sim-kv"><span class="sim-kv-name">攻撃力</span><span class="sim-kv-value" id="ab-atk">-</span></div>
-                <div class="sim-kv"><span class="sim-kv-name">CP</span><span class="sim-kv-value" id="ab-cp">-</span></div>
+                <div class="sim-kv"><span class="sim-kv-name" id="ab-cp-label">CP</span><span class="sim-kv-value" id="ab-cp">-</span></div>
                 <div class="sim-kv"><span class="sim-kv-name">防御力</span><span class="sim-kv-value" id="ab-def">-</span></div>
               </div>
             </div>
@@ -3689,6 +3706,15 @@
                   </div>
                   
                 </div>
+                <section class="light-panel" id="supplies">
+                  <h4>消耗品 <span id="supply-count" aria-live="polite"></span>
+                    <button type="button" id="supply-clear">全てOFF</button>
+                  </h4>
+                  <div id="supply-list"></div>
+                  <div id="supply-editor"></div>
+                  <div id="supply-warning" role="status"></div>
+                  <div id="supply-tip" role="tooltip" hidden></div>
+                </section>
               </div>
 
             </div>
@@ -5340,6 +5366,10 @@
 <script type="importmap">
 {
   "imports": {
+    "./lib/data_loader.js": "./lib/data_loader.js?v=b0f7ab6e2a41",
+    "./lib/map_monster.js": "./lib/map_monster.js?v=1c93139d5bfb",
+    "./lib/map_monster_modifiers.js": "./lib/map_monster_modifiers.js?v=afa61339fbdf",
+    "./lib/secret_map.js": "./lib/secret_map.js?v=85a2042d888a",
     "./lib/equipment_presets.js": "./lib/equipment_presets.js?v=e2f681a977f8",
     "./lib/guild.js": "./lib/guild.js?v=5321d48bf6b9",
     "./lib/market_shop.js": "./lib/market_shop.js?v=0e1c47f8fb47",
@@ -5550,13 +5580,17 @@ function optionTemplateDisplayText(opId, source) {
   return entry?.new && isLosslessDisplayTemplate(entry.old, entry.new) ? entry.new : tpl;
 }
 
+let supplySettings;
 function getSettingsState() {
+  const supplies = supplySettings?.snapshot() || {};
   return {
+    ...(Object.keys(supplies).length ? { supplies } : {}),
     optionNameMode: normalizeOptionNameMode(appSettings.optionNameMode),
   };
 }
 
 function setSettingsState(state) {
+  supplySettings?.restore(state?.supplies);
   appSettings.optionNameMode = normalizeOptionNameMode(state && state.optionNameMode);
   renderSettingsTab();
 }
@@ -6051,12 +6085,18 @@ function nonstandardOptionByKey(key) {
   return data.options.find((op) => op.key === key) || null;
 }
 
+function nonstandardBaseLabel(name) {
+  if (name === '限界突破称号の物理効果 [n]増加、[n]％増加') return '限界突破称号の物理ダメージ制限';
+  if (name === '限界突破称号の魔法効果 [n]増加、[n]％増加') return '限界突破称号の魔法ダメージ制限';
+  return name;
+}
+
 function formatNonstandardOptionLabel(op) {
   if (!op) return '';
   const range = (op.min != null && op.max != null)
     ? `${op.min}~${op.max}`
     : (op.value != null ? String(op.value) : '?');
-  return `${optionDisplayName(op.name, op)} T${op.tier} (${range})`;
+  return `${optionDisplayName(nonstandardBaseLabel(op.name), op)} T${op.tier} (${range})`;
 }
 
 function buildNonstandardSlot(op) {
@@ -6128,7 +6168,9 @@ function parseNonstandardOpenValue(raw, familyId) {
 
 function formatNonstandardOpenOptionLabel(op) {
   if (!op) return '';
-  return formatOpConvertNameValue(op.name, op.value);
+  if (op.opId === 316) return opConvertDisplayName(op.name);
+  if (op.familyId === 736) return 'このアイテムの着用レベル -' + parseNonstandardOpenValue(op.value, 736);
+  return formatOpConvertNameValue(op.name, String(op.value).replace(/^\+/, ''));
 }
 
 function buildNonstandardOpenSlot(op, converter) {
@@ -6163,7 +6205,7 @@ function buildNonstandardOpenSlot(op, converter) {
 
 function formatNonstandardOpenSlotLine(slot, fallbackLine) {
   if (!slot || !slot.ocName) return fallbackLine || '';
-  return formatOpConvertNameValue(slot.ocName, slot.ocValue);
+  return formatNonstandardOpenOptionLabel({ name: slot.ocName, value: slot.ocValue, opId: slot.opId, familyId: slot.familyId });
 }
 
 function setNonstandardOpenCache(slotIdx, list) {
@@ -6755,11 +6797,13 @@ function readCharacterForRequirementChecks() {
   return withCurrentEquippedStats(readCharacter());
 }
 
-async function checkFeasible(itemId, character) {
-  if (feasibleCache.has(itemId)) return feasibleCache.get(itemId);
+async function checkFeasible(row, character) {
+  const itemId = row[0];
+  const cache = feasibleCache;
+  if (cache.has(itemId)) return cache.get(itemId);
   let ok = false;
   try {
-    const rec = await Item.get(itemId);
+    const rec = loader.searchRequirement(row) || await Item.get(itemId);
     if (rec) {
       const inv = makeItem({ itemId }, rec);
       if (inv) {
@@ -6768,9 +6812,19 @@ async function checkFeasible(itemId, character) {
         ok = inv.canEquip === true;
       }
     }
-  } catch (err) { ok = false; }
-  feasibleCache.set(itemId, ok);
+  } catch (err) { return null; }
+  cache.set(itemId, ok);
   return ok;
+}
+
+function showSearchRetry() {
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = '検索を再試行';
+  retry.onclick = refreshItemList;
+  $('search-status').replaceChildren('装備を取得できません。', retry);
+  $('sel-item').disabled = true;
+  $('btn-make').disabled = true;
 }
 
 let refreshSeq = 0;
@@ -6780,7 +6834,6 @@ async function refreshItemList() {
   const chkFeasible = $('chk-feasible-only');
   if (chkFeasible) formState.feasibleOnly = chkFeasible.checked;
 
-  const rows = loader.itemsSearch.rows;
   const q = (formState.filterName || '').trim();
   const qNorm = normalizeItemSearchText(q);
   
@@ -6792,6 +6845,16 @@ async function refreshItemList() {
   }
 
   
+  if (!loader.itemsSearch) {
+    $('search-status').textContent = '検索中…';
+    try { await loader.ensureSearch(); }
+    catch (error) {
+      if (mySeq === refreshSeq) showSearchRetry();
+      return;
+    }
+    if (mySeq !== refreshSeq) return;
+  }
+  const rows = loader.itemsSearch.rows;
   const EXCLUDED_KINDS = new Set([
     34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 59, 60, 62, 65, 66, 67,
   ]);
@@ -6819,9 +6882,18 @@ async function refreshItemList() {
   $('sel-item').disabled = true;
   $('btn-make').disabled = true;
   status.textContent = `判定中 ${candidates.length} 件 (名前一致 ${byName.length})...`;
-  const results = await Promise.all(candidates.map(async (r) => (await checkFeasible(r[0], character)) ? r : null));
+  const results = await Promise.all(candidates.map(r => checkFeasible(r, character)));
   if (mySeq !== refreshSeq) return;
-  const passed = results.filter(Boolean);
+  if (results.includes(null)) return showSearchRetry();
+  const passed = candidates.filter((_, index) => results[index]);
+  if (passed.length) {
+    try { await Item.get(passed[0][0]); }
+    catch (error) {
+      if (mySeq === refreshSeq) showSearchRetry();
+      return;
+    }
+    if (mySeq !== refreshSeq) return;
+  }
   renderItemList(passed.slice(0, MAX_LIST), passed.length, byName.length);
 }
 
@@ -8090,7 +8162,7 @@ function buildItemDetailHtml(inv, rec, character) {
     for (let i = 0; i < nsCount; i++) {
       const slot = inv.customBaseOps[i];
       if (!slot || slot.source !== 'nonstandard.base') continue;
-      const label = slot.nsName || (slot.familyId != null ? `family#${slot.familyId}` : (slot.statId || '?'));
+      const label = nonstandardBaseLabel(slot.nsName) || (slot.familyId != null ? `family#${slot.familyId}` : (slot.statId || '?'));
       const tierTxt = (slot.nsTier != null) ? `T${slot.nsTier}` : '';
       const v = (slot.value != null) ? slot.value : (slot.nsMax != null ? slot.nsMax : null);
       const valTxt = (v != null) ? `+${v}` : '';
@@ -8778,8 +8850,169 @@ function renderPotionRecovery(equipped, lifeSpeedPercent) {
   return potionSpeed;
 }
 
+const Supplies = (() => {
+  const items = [
+    ['oil', '刃油', '攻撃%', 'physDamagePercent', 30, 250, '0046'],
+    ['armor', '鎧油', '防御%', 'defPercent', 30, 250, '0047'],
+    ['claw', 'ドラゴンの爪', '武器最大', 'claw', 1, 1, '0050'],
+    ['heart', 'ドラゴンの心臓', 'CP最大維持', 'heart', 1, 1, '0051'],
+    ['fang', 'ドラゴンの牙', '攻撃・CP%', 'physDamagePercent cpPercent', 10, 100, '0049'],
+    ['blood', 'ドラゴンの血', '防御・HP%', 'defPercent hpPercent', 10, 100, '0048'],
+    ['shine', '光沢の刃油', '攻撃+100%', 'physDamagePercent', 100, 100, '0046', '光沢'],
+    ['shineArmor', '光沢の鎧油', '防御+100%', 'defPercent', 100, 100, '0047', '光沢'],
+    ['bravery', '勇気のクリスタル', '移動+50%・武器最大', 'mvspd claw', 50, 50, '0080'],
+    ['refined', '精製された刃油', '攻撃+200%', 'physDamagePercent', 200, 200, '0301'],
+    ['fairy', '妖精の刃油', '攻撃+300%', 'physDamagePercent', 300, 300, '0313'],
+    ['refinedArmor', '精製された鎧油', '防御+200%', 'defPercent', 200, 200, '0302'],
+    ['fairyArmor', '妖精の鎧油', '防御+300%', 'defPercent', 300, 300, '0314'],
+    ['waterDX', '精製された魔力神秘水DX', '魔法+150%', 'mysticWater', 150, 150, '1859'],
+    ['fairyWater', '妖精の魔力神秘水', '魔法+200%', 'mysticWater', 200, 200, '1858'],
+    ['power', '力の水薬', '力', 'str', 5, 100, '0039'],
+    ['speed', '素早さの水薬', '敏捷', 'agi', 5, 100, '0040'],
+    ['health', '元気の水薬', '健康', 'con', 5, 100, '0041'],
+    ['wisdom', '知恵の書', '知恵', 'wiz', 5, 100, '0042'],
+    ['knowledge', '知識の巻物', '知識', 'int', 5, 100, '0043'],
+    ['charisma', 'カリスマの護身符', 'カリスマ', 'chs', 5, 100, '0044'],
+    ['luck', '幸運のクローバ', '運', 'luc', 5, 100, '0045'],
+    ['fire', 'サラマンダーの炎', '火抵抗%', 'attrFireResist', 10, 30, '0277'],
+    ['water', '青い水晶', '水抵抗%', 'attrWaterResist', 10, 30, '0085'],
+    ['earth', '大地のため息', '大地抵抗%', 'attrEarthResist', 10, 30, '0079'],
+    ['wind', '風の種', '風抵抗%', 'attrWindResist', 10, 30, '0013'],
+    ['dark', '闇の息吹', '闇抵抗%', 'attrDarkResist', 10, 30, '0279'],
+    ['light', 'かすかな閃光', '光抵抗%', 'attrLightResist', 10, 30, '0031'],
+    ['smallClaw', '子竜の爪', '武器最大', 'claw', 1, 1, '0050', '子竜'],
+    ['firstClaw', '初心者用ドラゴンの爪', '武器最大', 'claw', 1, 1, '0050', '初心'],
+    ['cursed', '呪われし竜の心臓', 'CP最大維持', 'heart', 1, 1, '0051', '呪'],
+    ['cursedG', '呪われし竜の心臓[G]', 'CP最大維持', 'heart', 1, 1, '0051', '呪G'],
+    ['oilDX', '洗練された刃油DX', '攻撃+200%', 'physDamagePercent', 200, 200, '0853'],
+    ['armorDX', '洗練された鎧油DX', '防御+200%', 'defPercent', 200, 200, '0854'],
+    ['armorE', '精製された鎧油[E]', '防御+200%', 'defPercent', 200, 200, '0302', 'E'],
+  ];
+  let state = {};
+  let effects = {};
+  function restore(raw) {
+    state = {};
+    effects = {};
+    let count = 0;
+    for (const [id, name, label, stats, min, max] of items) {
+      const entry = raw?.[id];
+      const value = Number.isFinite(entry?.value)
+        ? Math.min(max, Math.max(min, Math.round(entry.value))) : max;
+      const on = entry?.on === true;
+      if (on || value !== max) state[id] = { on, value };
+      const check = $('supply-' + id);
+      if (check) check.checked = on;
+      const input = $('supply-value-' + id);
+      if (input) {
+        input.value = value;
+        input.parentElement.hidden = !on;
+      }
+      if (check) {
+        check.setAttribute('aria-label', name + ' ' + label + (input ? ' +' + value : ''));
+        check.dataset.tip = name + (on ? '  ON' : '') + '\n' +
+          (input ? label.replace('%', '') + ' +' + value + (label.endsWith('%') ? '%' : '') + '（' + min + '～' + max + '）' : label);
+      }
+      if (!on) continue;
+      count++;
+      for (const key of stats.split(' ')) {
+        effects[key] = Math.max(effects[key] || 0, value);
+      }
+    }
+    $('supply-count').textContent = count ? count + '件' : '';
+  }
+  function init() {
+    supplySettings = Supplies;
+    DamageCalc.setSupplies(Supplies);
+    const list = $('supply-list');
+    const editor = $('supply-editor');
+    const tip = $('supply-tip');
+    list.innerHTML = items.map(([id, name, , , , , icon, tag]) =>
+      `<label><input id="supply-${id}" type="checkbox"><img loading="lazy" width="32" height="32" alt="" data-src="${getItemIconUrl(icon)}">` +
+      (tag ? `<small>${tag}</small>` : '') + '</label>'
+    ).join('');
+    const loadIcons = () => {
+      for (const image of list.querySelectorAll('img')) {
+        image.onerror = () => { image.alt = image.previousElementSibling.dataset.tip.split('\n')[0].slice(0, 3); };
+        image.src = image.dataset.src;
+      }
+    };
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver(entries => {
+        if (!entries.some(entry => entry.isIntersecting)) return;
+        observer.disconnect();
+        loadIcons();
+      }, { rootMargin: '120px' });
+      observer.observe(list);
+    } else loadIcons();
+    editor.innerHTML = items.filter(([, , , , min, max]) => min < max).map(([id, name, label, , min, max]) =>
+      `<label hidden>${name}<input id="supply-value-${id}" type="number" min="${min}" max="${max}" aria-label="${name} 補正 ${min}～${max}">${label.endsWith('%') ? '%' : ''}</label>`
+    ).join('');
+    restore(state);
+    function showTip(check) {
+      if (!check.dataset.tip) return;
+      tip.textContent = check.dataset.tip;
+      tip.hidden = false;
+      const box = check.getBoundingClientRect();
+      tip.style.left = Math.max(4, Math.min(innerWidth - tip.offsetWidth - 6, box.left + (box.width - tip.offsetWidth) / 2)) + 'px';
+      tip.style.top = (box.top > tip.offsetHeight + 8 ? box.top - tip.offsetHeight - 6 : box.bottom + 6) + 'px';
+    }
+    function hideTip() { tip.hidden = true; }
+    list.addEventListener('pointerover', e => showTip(e.target));
+    list.addEventListener('focusin', e => showTip(e.target));
+    list.addEventListener('pointerout', hideTip);
+    list.addEventListener('focusout', hideTip);
+    list.addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
+    window.addEventListener('scroll', hideTip, { passive:true });
+    window.addEventListener('resize', hideTip);
+    const update = async clear => {
+      const next = {};
+      for (const [id] of items) {
+        next[id] = { on: !clear && $('supply-' + id).checked, value: $('supply-value-' + id)?.valueAsNumber };
+      }
+      restore(next);
+      invalidateFeasibleCache();
+      await recalcAll();
+      await refreshItemList();
+    };
+    list.addEventListener('change', e => { update(false); showTip(e.target); });
+    editor.addEventListener('change', () => update(false));
+    $('supply-clear').addEventListener('click', () => update(true));
+  }
+  function apply(T) {
+    let prior;
+    const blocked = [];
+    for (const [key, value] of Object.entries(effects)) {
+      if (['claw', 'heart', 'mysticWater'].includes(key)) continue;
+      if (STAT_KEYS.includes(key) || key.endsWith('Resist')) {
+        prior ??= finalizeStats(T).equipped;
+        const resist = key.endsWith('Resist');
+        const stat = resist ? 'wiz' : key;
+        const required = resist ? value * 7 : value;
+        if ((prior[stat] || 0) < required) {
+          blocked.push(STAT_LABEL[stat] + required + '必要');
+          continue;
+        }
+      }
+      T.consumableMax[key] = Math.max(T.consumableMax[key] || 0, value);
+    }
+    return [...new Set(blocked)].join(' ／ ');
+  }
+  return { init, restore, apply, snapshot: () => structuredClone(state),
+    active: key => !!effects[key],
+    mysticWater: manual => effects.mysticWater ? Math.max(manual, effects.mysticWater) : manual,
+    bladeOil: manual => ['oil', 'shine', 'refined', 'fairy', 'oilDX'].reduce((best, id) =>
+      state[id]?.on ? Math.max(best, state[id].value) : best, manual) };
+})();
+
 function computeAbilitiesWithOmni(ch, finalStats, equipped, loader) {
   const eq = finalStats.equipped;
+  if (Supplies.active('claw')) {
+    equipped = equipped.map(entry => {
+      const { inv, item } = entry;
+      if (inv?.equippedSlot !== 'weapon' || !item?.combat?.atkMax) return entry;
+      return { ...entry, item: { ...item, combat: { ...item.combat, atkMin: item.combat.atkMax } } };
+    });
+  }
   const { hpFlat = 0, weaponAtkFlat = 0 } = eq;
   if (!hpFlat && !weaponAtkFlat) return computeAbilities(ch, finalStats, equipped, loader);
   return computeAbilities(ch, {
@@ -8822,6 +9055,7 @@ async function recalcAllNow({ strict = false, preview, validateSet, statsOnly, v
   
   if (!validOnly) applyBfDedupSuppress(equipped);
   
+  let supplyWarning;
   const { temp: T, final: f } = await aggregateWithEquipmentRequirements(ch, equipped, async (T, ch, active) => {
   const bonusEquipment = validOnly ? active : equipped;
   
@@ -8869,6 +9103,7 @@ async function recalcAllNow({ strict = false, preview, validateSet, statsOnly, v
   applyScrollsToSTTemp(T, bonusEquipment, getEffectiveLv(ch));
   
   applyJobPassivesToSTTemp(T, ch);
+  supplyWarning = Supplies.apply(T);
   if (barrelAttackPct) T.sum.physDamagePercent = (T.sum.physDamagePercent || 0) + barrelAttackPct;
   }, (T, ch) => {
   const f = finalizeStats(T);
@@ -9302,8 +9537,10 @@ async function recalcAllNow({ strict = false, preview, validateSet, statsOnly, v
 
   
   const ab = computeAbilitiesWithOmni(ch, f, equipped, loader);
+  $('supply-warning').textContent = supplyWarning;
   $('ab-hp').textContent  = String(ab.hpMax);
   $('ab-cp').textContent  = String(ab.cpMax);
+  $('ab-cp-label').textContent = Supplies.active('heart') ? 'CP維持' : 'CP';
   $('ab-atk').textContent = (ab.atkMin || ab.atkMax) ? `${ab.atkMin}~${ab.atkMax}` : '0';
   $('ab-def').textContent = String(ab.def);
 
@@ -9424,6 +9661,8 @@ function bindEvents() {
     result.textContent = '装備画像を読み取り中…';
     cancel.hidden = false;
     try {
+      await loader.ensureSearch();
+      if (request !== imageRequest) return;
       const { previewEquipment } = await import('./lib/equipment_image_import.js');
       const next = await previewEquipment(file, loader, id => Item.get(id), async rec =>
         isScrollableForItem(rec) ? (await loadScrollDb()).scrolls.filter(s => scrollAllowedForItem(s, rec)) : []);
@@ -9491,16 +9730,35 @@ function bindEvents() {
     $('sel-item').disabled = true;
     $('btn-make').disabled = true;
     clearTimeout(filterDebounce);
-    filterDebounce = setTimeout(refreshItemList, 200);
+    filterDebounce = setTimeout(refreshItemList, 100);
   });
   $('chk-feasible-only').addEventListener('change', (e) => {
     formState.feasibleOnly = e.target.checked;
     refreshItemList();
   });
-  $('sel-item').addEventListener('change', (e) => {
-    if (!e.target.disabled) setItemSelection(Number(e.target.value || -1));
+  let pendingSelection = null;
+  $('sel-item').addEventListener('change', async (e) => {
+    if (e.target.disabled) return;
+    const id = Number(e.target.value || -1);
+    pendingSelection = null;
+    if (id < 0 || loader.hasItemRecord(id)) return setItemSelection(id);
+    const request = { id, seq: refreshSeq, make: false };
+    pendingSelection = request;
+    $('btn-make').disabled = true;
+    const item = await Item.get(id).catch(() => null);
+    if (pendingSelection !== request) return;
+    pendingSelection = null;
+    if (request.seq !== refreshSeq || Number(e.target.value) !== id) return;
+    if (!item) return showSearchRetry();
+    setItemSelection(id);
+    if (request.make) await onMake();
   });
-  $('sel-item').addEventListener('dblclick', () => { if (formState.itemId !== -1) onMake(); });
+  $('sel-item').addEventListener('dblclick', (e) => {
+    if (e.target.disabled) return;
+    if (pendingSelection?.seq === refreshSeq && pendingSelection.id === Number(e.target.value)) {
+      pendingSelection.make = true;
+    } else if (formState.itemId !== -1) onMake();
+  });
 
   
   ensureUltLvSelectorPopulated();
@@ -10475,6 +10733,14 @@ async function restoreInventoryEntry(entry) {
 
 async function loadSnapshotCalculationData(data) {
   const loads = [];
+  const map = data.mapMonster;
+  if (map?.source === 'gvg' && map.gvgMapId) loads.push(['GvG', loadGvgMapData()]);
+  else if (map?.source === 'secret' && map.secretMapId) {
+    loads.push(['秘密', Promise.all([loadSecretMapIndex(), loadMapMonsterModifiers()]).then(() => { secretMapDataLoaded = true; })]);
+  } else if (map?.mapId != null) {
+    loads.push(['マップ', Promise.all([loadMapMonsterIndex(), loadMapMonsterModifiers()])
+      .then(() => { mapMonsterDataLoaded = true; })]);
+  }
   const creatures = data.creature;
   const hasEquippedCreature = Array.isArray(creatures?.inventory)
     ? Array.isArray(creatures.equipped) && creatures.equipped.some((index) => index != null && creatures.inventory[index]?.id)
@@ -10523,6 +10789,7 @@ async function loadSnapshot(data, sourceLabel) {
   let prepared;
   try { prepared = await prepareSnapshot(data); }
   catch (err) { setSessionStatus('読込失敗: ' + err.message); return false; }
+  if (sourceLabel === '自動復元' && prepared.calculationDataFailures.length) return false;
   await applySnapshot(data, prepared);
   const { parsed, calculationDataFailures } = prepared;
   setSessionStatus(calculationDataFailures.length ? `${sourceLabel || ''} 読込: ${calculationDataFailures.join('・')}の効果を取得できません。再読込してください。` : `${sourceLabel || ''} 読込完了（所持品${parsed.inventory?.length || 0}件）`);
@@ -11343,8 +11610,14 @@ let mapMonsterState = newMapMonsterState();
 
 let currentMapMobs = [];
 
+let gvgLoading;
 async function loadGvgMapData() {
   if (gvgMapDataLoaded) return gvgMaps;
+  if (!gvgLoading) gvgLoading = fetchGvgMaps().finally(() => { gvgLoading = null; });
+  return gvgLoading;
+}
+
+async function fetchGvgMaps() {
   const response = await fetch('./lib/data/pvp_maps.json');
   if (!response.ok) throw new Error('GvGマップデータの読込に失敗しました (' + response.status + ')');
   const data = await response.json();
@@ -11985,6 +12258,7 @@ function buildPetOpsSummaryHtml(chStats) {
     ['物理強打 確率',      read('petPhysStrongRate'),       '%', false],
     ['物理強打 ダメ',      read('petPhysStrongDamage'),     '%', false],
     ['ダブルクリダメ',     read('petDoubleCritDamage'),     '%', false],
+    ...(read('petDoubleCritDamageReduce') ? [['被物理ダブルクリダメ減少', read('petDoubleCritDamageReduce'), '%', false]] : []),
     
     ['魔法攻撃力',         read('petMagicAtk') + read('petMagicDamage'), '%', false],
     ['魔法致命打 確率',    read('petMagicCritRate'),        '%', false],
@@ -13027,7 +13301,7 @@ function bindTabBar() {
       syncSelectedTab(btn);
 
       if (tab === 'settings') settings.prepend(sessionPanel);
-      else if (sessionPanel.parentElement !== sessionHome) sessionHome.append(sessionPanel);
+      else if (sessionPanel.parentElement !== sessionHome) sessionHome.insertBefore(sessionPanel, $('supplies'));
       const main = bar.parentElement;
       const scroller = main.closest('.mdl-layout__content');
       if (scroller && main.getBoundingClientRect().top < scroller.getBoundingClientRect().top) {
@@ -15245,6 +15519,7 @@ function bindCreatureBookControls() {
 
 async function initCreatureBookTab() {
   if (creatureBookUIInitialized) {
+    if (!creatureDb) await loadCreatureDataOnce().catch(() => {});
     renderCreatureBookTab();
     return;
   }
@@ -15342,6 +15617,7 @@ function bindCreatureTargets() {
 
 async function initCreatureTab() {
   if (creatureUIInitialized) {
+    if (!creatureDb) await loadCreatureDataOnce().catch(() => {});
     renderCreatureTab();
     return;
   }
@@ -16164,7 +16440,11 @@ async function runSelectedPreset(equip = false) {
 }
 
 async function bindPresetEvents() {
-  $('preset-select').addEventListener('change', refreshPresetControls);
+  let presetChanged = false;
+  $('preset-select').addEventListener('change', () => {
+    presetChanged = true;
+    refreshPresetControls();
+  });
   $('btn-preset-load').addEventListener('click', () => runSelectedPreset());
   $('btn-preset-equip').addEventListener('click', () => runSelectedPreset(true));
   $('btn-preset-save').addEventListener('click', async () => {
@@ -16189,13 +16469,16 @@ async function bindPresetEvents() {
     refreshPresetLabels();
   });
   refreshPresetLabels();
-  try {
-    await ensureJobPresetData();
-    refreshJobPresets({ selectDefault: true });
-  } catch (error) {
-    setPresetStatus('梅セットの読込失敗: ' + error.message);
-    console.error('[Preset]', error);
+  async function populate() {
+    try {
+      await ensureJobPresetData();
+      refreshJobPresets({ selectDefault: !presetChanged });
+    } catch (error) {
+      setPresetStatus('梅セットの読込失敗: ' + error.message);
+      $('preset-select').addEventListener('focus', populate, { once: true });
+    }
   }
+  await populate();
 }
 
 
@@ -17818,7 +18101,7 @@ const PotentialDisassembly = (() => {
       if (token !== renderToken) return;
       if (!item) throw new Error('アイテムデータが見つかりません');
       const isRing = resolveItemPart(item) === 9;
-      const baseItem = isRing ? item : await resolveDisassemblyBaseItem(item, loader.itemsSearch.rows, id => Item.get(id));
+      const baseItem = isRing ? item : await resolveDisassemblyBaseItem(item, (loader.itemsSearch ?? await loader.ensureSearch()).rows, id => Item.get(id));
       if (token !== renderToken || inventory.get(slotIndex) !== inv) return;
       const manual = manualFor(inv);
       const estimate = calculateDisassemblyEstimate({
@@ -20797,6 +21080,7 @@ const OmniSkill = (() => {
 
 
 const DamageCalc = (() => {
+  let supplies;
 
   const JOB_SKILL_DB = {
     0:  'knight',         1:  'warrior',
@@ -21508,14 +21792,14 @@ const DamageCalc = (() => {
       charisma:      Number($('dmg-in-mCharisma')?.value),
       accuracy:      Number($('dmg-in-mAccuracy')?.value),
       evasion:       Number($('dmg-in-mEvasion')?.value),
-      currentCp:     Number($('dmg-in-mCurrentCp')?.value),
+      currentCp:     Number($(supplies?.active('heart') ? 'dmg-in-mMaxCp' : 'dmg-in-mCurrentCp')?.value),
       maxCp:         Number($('dmg-in-mMaxCp')?.value),
       thirstMax:     Number($('dmg-in-mThirst')?.value),
       magicDmgPct:   num('dmg-in-mDmgPct'),
       alchemyLv:     num('dmg-in-mAlchemy'),
       stoneStatue:   num('dmg-in-mStoneStatue'),
-      mysticWater:   num('dmg-in-mMysticWater'),
-      bladeOil:      num('dmg-in-mBladeOil'),
+      mysticWater:   supplies?.mysticWater(num('dmg-in-mMysticWater')) ?? num('dmg-in-mMysticWater'),
+      bladeOil:      supplies?.bladeOil(num('dmg-in-mBladeOil')) ?? num('dmg-in-mBladeOil'),
       enemyResist:   num('dmg-in-mEnemyResist'),
       enemyWeaken:   num('dmg-in-mEnemyWeaken'),
       finalDmg:      num('dmg-in-mFinalDmg'),
@@ -21645,7 +21929,7 @@ const DamageCalc = (() => {
   function calculateMagicComponent(skill, lvRow, attackCount, musketSpec) {
     const inputs = readMagicInputs();
     const keys = ['mCharisma', 'mAccuracy', 'mEvasion', 'mCurrentCp', 'mMaxCp', 'mThirst'];
-    if (keys.some(key => !String($('dmg-in-' + key)?.value ?? '').trim())) {
+    if (keys.some(key => !(key === 'mCurrentCp' && supplies?.active('heart')) && !String($('dmg-in-' + key)?.value ?? '').trim())) {
       throw new RangeError('計算条件に数値を入力してください。');
     }
     const hitChance = magicHitChancePercent(inputs.evasion, inputs.accuracy, inputs.charisma);
@@ -22410,7 +22694,7 @@ const DamageCalc = (() => {
   }
 
   let skillLoadRevision = 0;
-  return { init, compare, syncFromCharacter, loadForJob, getLastResult, refresh, getState, setState,
+  return { init, compare, setSupplies: value => { supplies = value; }, syncFromCharacter, loadForJob, getLastResult, refresh, getState, setState,
     getAutomaticInputs: () => [...automaticInputs].filter(id => $(id)?.classList.contains('is-auto')),
     prepareState, fetchSkillDb, getSkillDb: () => skillDb, barrelAttackPct, resetCannonInputs, resetRanzanDistance, resetScrollInputs };
   }
@@ -22935,9 +23219,9 @@ function bindPvpCalculator() {
 }
 
 async function main() {
-  await loader.init();
+  await loader.init({ parallelSearch: true });
 
-  loadScrollDb().then(() => {
+  const scrollReady = loadScrollDb().then(() => {
     const root = $('scroll-set-list');
     if (root && root.textContent.includes('図案付き装備なし')) {
       
@@ -22945,13 +23229,14 @@ async function main() {
     }
   }).catch(() => {  });
   
-  loadSeirenData().catch(() => {  });
+  const seirenReady = loadSeirenData();
   initSelectors();
   bindEvents();
   bindStatPopups();
+  Supplies.init();
   bindSessionEvents();
   bindSettingsEvents();
-  await bindPresetEvents();
+  bindPresetEvents();
   bindInventoryGridEvents();
   for (const jump of document.querySelectorAll('.inv-jump')) {
     jump.onclick = () => $(jump.dataset.grid).parentElement.scrollIntoView({ block: 'start' });
@@ -23020,6 +23305,16 @@ async function main() {
   try {
     auto = await loadBrowser(SESSION_KEY);
     if (auto?.costume?.enabled) await costumeReady;
+    if (Array.isArray(auto?.inventory)) {
+      if (auto.inventory.some(item => item?.scroll?.id)) {
+        await scrollReady;
+        if (!SCROLL_DB?.scrolls?.length) throw Error('図案の取得失敗');
+      }
+      if (auto.inventory.some(item => item?.seirenStage > 0)) {
+        await seirenReady;
+        if (!Object.keys(SEIREN_DATA?.parts || {}).length) throw Error('製錬の取得失敗');
+      }
+    }
     if (auto && await loadSnapshot(auto, '自動復元') === false) throw Error('自動復元失敗');
     
     if (auto && !auto.settings?.separateManualSave && localStorage.getItem(MANUAL_SESSION_KEY) == null &&
@@ -23031,32 +23326,14 @@ async function main() {
   }
   if (!auto) {
     await recalcAll();
-    await refreshItemList();
+    formState.filterName = $('filter-name').value;
+    clearTimeout(filterDebounce);
+    void refreshItemList();
   }
 
   marketShopUI = mountMarketShop({ root: $('market-shop'), shop: marketShop, getRecord: id => Item.get(id), loader, inventory });
   bindFullBuildEvents();
   document.documentElement.classList.remove('restoring');
-
-  loadCreatureDataOnce().then(async () => {
-    
-    const hasAny = creatureState.slots.some((s) => s && s.id);
-    const hasInventory = !!(creatureState.inventory && creatureState.inventory.some((s) => s && s.id));
-    const hasBook = !!(creatureState.book && creatureState.book.registered && Object.keys(creatureState.book.registered).length);
-    if (hasAny || hasInventory || hasBook) await recalcAll();
-    if (creatureUIInitialized) renderCreatureTab();
-    if (creatureBookUIInitialized) renderCreatureBookTab();
-  }).catch(() => {  });
-
-  Promise.all([loadMapMonsterIndex(), loadMapMonsterModifiers(), loadGvgMapData(), loadSecretMapIndex()]).then(async () => {
-    mapMonsterDataLoaded = true;
-    secretMapDataLoaded = true;
-    if ((mapMonsterState.source === 'gvg' && mapMonsterState.gvgMapId)
-      || (mapMonsterState.source === 'secret' && mapMonsterState.secretMapId)
-      || mapMonsterState.mapId != null) {
-      await recalcAll();
-    }
-  }).catch((e) => console.warn('[MapMonster] preload failed:', e));
 }
 
 

@@ -35,7 +35,46 @@ export function getLayerAggregation(layer, statId) {
 
 
 
+function nonstandardEffect(slot) {
+  if (slot.isDisplayOnly || slot.opId != null) return slot;
+  const base = slot.source === 'nonstandard.base';
+  const name = base ? slot.nsName : slot.ocName;
+  if ((base && slot.familyId === 94) || name === '全状態異常抵抗(％)') {
+    return { stats: ['statusResist', 'statDownResist', 'curseResist'], value: slot.value };
+  }
+  if (base && slot.stats?.length === 2) {
+    const [flat, percent] = slot.stats;
+    if ((flat === 'limitBreakPhysFlat' && percent === 'limitBreakPhysPercent') ||
+        (flat === 'limitBreakMagicFlat' && percent === 'limitBreakMagicPercent')) {
+      return { statId: flat, value: slot.value };
+    }
+  }
+  let statId;
+  switch (name) {
+    case '知恵': statId = 'wiz'; break;
+    case '知識': statId = 'int'; break;
+    case '最終攻撃力増加': statId = 'finalAttackPercent'; break;
+    case '同伴者の物理ダブルクリティカルダメージ増加': statId = 'petDoubleCritDamage'; break;
+    case '同伴者の被物理ダブルクリティカルダメージ減少': statId = 'petDoubleCritDamageReduce'; break;
+    default:
+      switch (slot.statId) {
+        case 'physDoubleCritDamage': statId = 'doubleCritDamage'; break;
+        case 'physCrushChance': statId = 'physStrongRate'; break;
+        case 'magicCrushChance': statId = 'magicStrongRate'; break;
+        case 'physCrushDamage': statId = 'physStrongDamage'; break;
+        case 'magicCrushDamage': statId = 'magicStrongDamage'; break;
+        case 'finalDmgTakenReduce': statId = 'damageReducePercent'; break;
+        default: return slot;
+      }
+  }
+  return { statId, value: slot.value };
+}
+
 export function calcOpValue(opOrSlot, inv, source, LvTemp, character) {
+  if (opOrSlot.source === 'nonstandard.base' ||
+      (source === 'nx.unlocked' && opOrSlot.ocConverter?.startsWith('nonstandard-'))) {
+    opOrSlot = nonstandardEffect(opOrSlot);
+  }
   if (source === 'item.base' && Number(opOrSlot.opId) === 3) {
     
     return { value: 0, constant: 0, statId: null, layer: 'displayOnly', multiplier: 1, isDisplayOnly: true, source };

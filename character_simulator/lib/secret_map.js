@@ -37,7 +37,10 @@ export async function loadSecretMapIndex(url = SECRET_MAP_DATA_URL) {
     secretMaps = maps;
     secretMapById = new Map(secretMaps.map((map) => [map.id, map]));
     return secretMaps;
-  })();
+  })().catch(error => {
+    loadPromise = null;
+    throw error;
+  });
   return loadPromise;
 }
 

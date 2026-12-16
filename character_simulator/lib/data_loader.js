@@ -30,14 +30,18 @@ export class DataLoader {
     this._initialized = false;
   }
 
-  async init() {
-    if (this._initialized) return;
+  async init({ parallelSearch = false } = {}) {
+    if (this._initialized) {
+      if (!parallelSearch) await this.ensureSearch();
+      return;
+    }
     const t0 = performance.now();
-    const [master, options, manifest, itemsSearch, optionPrefix, optionNameModes, opConvertDisplayNameModes, nonstandard] = await Promise.all([
+    const [master, options, manifest, index, optionPrefix, optionNameModes, opConvertDisplayNameModes, nonstandard] = await Promise.all([
       this._fetchJson('master.json'),
       this._fetchJson('options.json'),
       this._fetchJson('manifest.json'),
-      this._fetchJson('items_search.json'),
+      parallelSearch ? this._fetchJson('item_kinds.json').catch(() => null)
+        : this._fetchJson('items_search.json'),
       this._fetchJson('option_prefix.json').catch(() => null),
       this._fetchJson('option_name_modes.json').catch(() => null),
       this._fetchJson('op_convert/op_display_name_modes.json').catch(() => null),
@@ -50,9 +54,22 @@ export class DataLoader {
     this.opConvertDisplayNameModes = opConvertDisplayNameModes;
     this.nonstandard = nonstandard;
     this.manifest = manifest;
-    this.itemsSearch = itemsSearch;
-    this._mergeNonstandardSearchRows();
-    this._buildItemIdIndex();
+    if (!parallelSearch) {
+      this._installSearch(index);
+    } else if (index?.sha1 && index.sha1 === manifest.itemsSearch?.sha1 &&
+               Array.isArray(index.kinds) && index.count > 0 &&
+               index.kinds.every(k => k === null || (Number.isInteger(k) && k >= 0)) &&
+               index.kinds.filter(k => k !== null).length === index.count) {
+      this._kindIndex = index;
+      if (index.hashes?.length === manifest.kinds.length &&
+          manifest.kinds.every((k, i) => k.sha1 === index.hashes[i])) {
+        this._requirements = index.requirements;
+      }
+      this.ensureSearch().catch(error => console.warn('[Search]', error));
+    } else {
+      
+      await this.ensureSearch();
+    }
     this._initialized = true;
     const elapsed = Math.round(performance.now() - t0);
     const opPrefixInfo = optionPrefix
@@ -70,7 +87,44 @@ export class DataLoader {
     console.info(`[DataLoader] init done in ${elapsed}ms (` +
       `master=${formatBytes(JSON.stringify(master).length)}, ` +
       `options=${Object.keys(options.templates).length} templates, ` +
-      `items_search=${itemsSearch.rows.length} rows${opPrefixInfo}${optionNameModeInfo}${opConvertDisplayNameInfo}${nonstandardInfo})`);
+      `items_search=${this.itemsSearch?.rows.length ?? this._kindIndex.count} rows${opPrefixInfo}${optionNameModeInfo}${opConvertDisplayNameInfo}${nonstandardInfo})`);
+  }
+
+  hasItemRecord(id) {
+    const kind = this._kindIndex ? this._kindIndex.kinds[id] : this._itemIdToKind?.get(id);
+    return !!this.nonstandard?.items?.[id] || this._chunkCache.has(kind);
+  }
+
+  searchRequirement(row) {
+    const [id,,, kind,, lv] = row;
+    const fields = this._requirements?.[id];
+    if (!Array.isArray(fields) || fields.length !== 4 || this.nonstandard?.items?.[id]) return null;
+    const [st, jobType, jobs, setId] = fields;
+    return { id, kind, setId, req: { lv, st, jobType, jobs } };
+  }
+
+  ensureSearch() {
+    if (this.itemsSearch) return Promise.resolve(this.itemsSearch);
+    if (!this._searchLoad) {
+      this._searchLoad = this._fetchJson('items_search.json')
+        .then(data => this._installSearch(data))
+        .finally(() => { this._searchLoad = null; });
+    }
+    return this._searchLoad;
+  }
+
+  _installSearch(data) {
+    const index = this._kindIndex;
+    if (!Array.isArray(data?.rows) || !data.rows.length ||
+        (index && (data.v !== index.v || data.rows.length !== index.count)) ||
+        data.rows.some(row => !Array.isArray(row) || !Number.isInteger(row[0]) ||
+          !Number.isInteger(row[3]) || (index && index.kinds[row[0]] !== row[3]))) {
+      throw Error('Invalid item search data');
+    }
+    this.itemsSearch = data;
+    this._mergeNonstandardSearchRows();
+    if (!index) this._buildItemIdIndex();
+    return data;
   }
 
   _mergeNonstandardSearchRows() {
@@ -123,14 +177,14 @@ export class DataLoader {
       ? this.nonstandard.items[String(itemId)]
       : null;
     if (ns) return ns;
-    const kindId = this._itemIdToKind.get(itemId);
+    const kindId = this._kindIndex ? this._kindIndex.kinds[itemId] : this._itemIdToKind.get(itemId);
     if (kindId == null) return null;
     const chunk = await this.getItemChunk(kindId);
     return chunk.items[String(itemId)] || null;
   }
 
   findInSearch(itemId) {
-    if (!this._initialized) return null;
+    if (!this._initialized || !this.itemsSearch) return null;
     for (const row of this.itemsSearch.rows) {
       if (row[0] === itemId) return row;
     }

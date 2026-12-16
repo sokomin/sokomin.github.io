@@ -29,7 +29,10 @@ export async function loadMapMonsterModifiers(url = MODIFIER_CSV_URL) {
     csvModifierTable = parseModifierCsv(await res.text());
     secretCsvModifierTable = parseSecretModifierCsv(await secretRes.text());
     return csvModifierTable;
-  })();
+  })().catch(error => {
+    csvLoadPromise = null;
+    throw error;
+  });
   return csvLoadPromise;
 }
 
