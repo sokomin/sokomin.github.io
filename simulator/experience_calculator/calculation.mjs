@@ -1,4 +1,7 @@
-import { MIRROR_BANDS, MIRROR_MAPS, CREATURE_EXP, WISDOM_BANDS, CONSUMABLES, EXPERIENCE_BADGES } from './rules.mjs';
+import { MIRROR_BANDS, MIRROR_MAPS, CREATURE_EXP, WISDOM_BANDS, CONSUMABLES, EXPERIENCE_BADGES, BERRY_GROUPS } from './rules.mjs';
+
+const berryRates = new Map(BERRY_GROUPS.flatMap(group => group.items.map(([id, , percent]) => [id, percent])));
+berryRates.set('apple-mango', 150);
 
 export class CalculationError extends Error {
   constructor(code, message) { super(message); this.code = code; }
@@ -232,10 +235,10 @@ export function calculate(input) {
     push('auras', decimal(['gold2025', 'gold2026'].includes(profile) && o.auras ? aurasBonus(playerLevel) : 1));
     levelCoefficient = ordinaryGap(monsterLevel, levels);
     const berryType = o.berryType ?? 'sun';
-    if (!['sun', 'apple-mango'].includes(berryType)) fail('BERRY', 'ベリーを選択してください');
+    if (berryType !== 'sun' && !berryRates.has(berryType)) fail('BERRY', 'ベリー・イベント消耗品を選択してください');
     const sunBerryPercent = number(o.berryPercent ?? 0, 'サンベリー', 0, 1000);
-    if (berryType === 'apple-mango' && sunBerryPercent) fail('BERRY_STACK', 'サンベリーとアップルマンゴーベリーはどちらか一方を選択してください');
-    const primaryBerryPercent = berryType === 'apple-mango' ? 150 : sunBerryPercent;
+    if (berryType !== 'sun' && sunBerryPercent) fail('BERRY_STACK', 'ベリー・イベント消耗品は1種類を選択してください');
+    const primaryBerryPercent = berryRates.get(berryType) ?? sunBerryPercent;
     const activeBerryPercent = Math.max(primaryBerryPercent, o.anniversarySunBerry ? 500 : 0);
     const otherBerryPercent = (consumable?.percent ?? 0) + (o.lionBadge ? 100 : 0);
     berryMultiplier = add(percent(activeBerryPercent), percent(otherBerryPercent));

@@ -1,5 +1,5 @@
 import { calculate } from './calculation.mjs';
-import { MIRROR_MAPS, CONSUMABLES, EXPERIENCE_BADGES } from './rules.mjs';
+import { MIRROR_MAPS, CONSUMABLES, EXPERIENCE_BADGES, BERRY_GROUPS } from './rules.mjs';
 
 const numeric = (form, key) => {
   const field = form.elements.namedItem(key);
@@ -39,7 +39,7 @@ export function readState(form) {
     courageRing: c('courageRing'), rebirth: n('rebirth'), biologyLevel: n('biologyLevel'), flagLevel: n('flagLevel'),
     returner: c('returner'), aura: c('aura'), badge: c('badge'), carpetPercent: profile === 'normal' ? 0 : n('carpetPercent'),
     consumables: [value('consumable')].filter(Boolean), treasure: c('treasure'), auras: c('auras'), partyExperiencePercent: n('partyExperiencePercent'),
-    berryType, berryPercent: berryType === 'apple-mango' ? 0 : n('berryPercent'),
+    berryType, berryPercent: berryType === 'sun' ? n('berryPercent') : 0,
     fieldBoost: value('fieldBoost'), guildMaster: c('guildMaster'), eventBadges: [value('eventBadge')].filter(Boolean),
     anniversarySunBerry: c('anniversarySunBerry'), lionBadge: c('lionBadge') };
   return x;
@@ -57,6 +57,17 @@ export function initApp(doc = document) {
   let selectedMap = MIRROR_MAPS[0].id;
   let page = 0;
   const field = key => form.elements.namedItem(key);
+  for (const { label, items } of BERRY_GROUPS) {
+    const group = doc.createElement('optgroup');
+    group.label = label;
+    for (const [id, name, percent] of items) {
+      const option = doc.createElement('option');
+      option.value = id;
+      option.textContent = `${name}（+${percent}%）`;
+      group.append(option);
+    }
+    field('berryType').append(group);
+  }
   for (const badge of EXPERIENCE_BADGES) {
     const option = doc.createElement('option');
     option.value = badge.id;
@@ -102,7 +113,7 @@ export function initApp(doc = document) {
     }
     if (fieldBoost.selectedOptions[0]?.hidden) fieldBoost.value = '';
     doc.getElementById('ordinary-bonuses').hidden = post;
-    doc.getElementById('sun-berry-field').hidden = field('berryType').value === 'apple-mango';
+    doc.getElementById('sun-berry-field').hidden = field('berryType').value !== 'sun';
     doc.getElementById('carpet-field').hidden = profile === 'normal';
     doc.getElementById('auras-field').hidden = !['gold2025', 'gold2026'].includes(profile);
     for (const option of field('source').options) {
