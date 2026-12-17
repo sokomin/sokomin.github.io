@@ -22,6 +22,7 @@ const CORRUPTED_FORCE_DARK_CORE_IDS = new Set([12573, 12574, 14041]);
 
 export function nativeItemBaseStat(itemId, opId) {
   const id = Number(itemId);
+  if (id === 14489 && opId === 68) return { id: 'chs' };
   if (CORRUPTED_FORCE_TAIL_IDS.has(id) || (opId === 195 && CORRUPTED_FORCE_FIRE_BASE_IDS.has(id))) {
     return NATIVE_BASE_STATS[opId] ?? CORRUPTED_FORCE_TAIL_BASE_STATS[opId];
   }
