@@ -169,6 +169,8 @@
           delete root.MARKET_PUBLIC_SERVER_DATA[server];
         }
         await this.scriptLoader(record.file, Boolean(options.force), record.sha256 || record.version || this.manifest.version);
+        // A reload may have replaced this request while the script was in transit.
+        if (this.inFlight.get(server) !== task) return this.loadedFor(server);
         const encoded = root.MARKET_PUBLIC_SERVER_DATA && root.MARKET_PUBLIC_SERVER_DATA[server];
         const value = encoded && decodeDataset(encoded);
         if (!value || !value.meta || value.meta.progressive_version !== (record.version || this.manifest.version)) {
@@ -185,7 +187,7 @@
       try {
         return await task;
       } finally {
-        this.inFlight.delete(server);
+        if (this.inFlight.get(server) === task) this.inFlight.delete(server);
       }
     }
 

@@ -10889,7 +10889,7 @@ async function restoreManualSnapshot(data, direction = 0) {
     if (restored && (applied ? !direction : hadPendingSave)) scheduleAutosave();
   }
   if (direction) {
-    if (skillFrameLoaded && skillStates[skillFrameLoaded]) {
+    if (skillFrameLoaded) {
       postSkillRestore($('skill-frame'), skillFrameLoaded, skillStates[skillFrameLoaded]);
     }
     if (!$('json-text-panel').hidden) refreshJsonText();
@@ -13540,7 +13540,7 @@ function postSkillRestore(frame, file, state) {
     channel: SKILL_BRIDGE_CHANNEL,
     type: 'restore',
     file,
-    state: normalizeSkillState(state, file),
+    state: state == null ? null : normalizeSkillState(state, file),
   }, '*');
 }
 
@@ -13556,10 +13556,6 @@ function handleSkillFrameMessage(event) {
   if (msg.file === 'necro' && msg.state?.layout !== skillStates[msg.file]?.layout) return;
   if (msg.type === 'ready') {
     if (skillStates[msg.file]) postSkillRestore(frame, msg.file, skillStates[msg.file]);
-    else {
-      skillStates[msg.file] = normalizeSkillState(msg.state, msg.file);
-      scheduleAutosave();
-    }
     return;
   }
   if (msg.type === 'state') {
@@ -13686,6 +13682,8 @@ async function buildSkillSrcdoc(m, layout) {
     var TRANS_TYPES = ${JSON.stringify(SKILL_TRANS_TYPE_IDS)};
     var TRANS_LEVELS = ${JSON.stringify(SKILL_TRANS_LEVEL_IDS)};
     var sendTimer = null;
+    var initialState;
+    var lastState;
 
     function selectedIndex(id) {
       var el = document.getElementById(id);
@@ -13745,15 +13743,22 @@ async function buildSkillSrcdoc(m, layout) {
     }
     function sendStateSoon() {
       clearTimeout(sendTimer);
-      sendTimer = setTimeout(function () { send('state', capture()); }, 0);
+      sendTimer = setTimeout(function () {
+        var state = capture();
+        var value = JSON.stringify(state);
+        if (value === lastState) return;
+        lastState = value;
+        send('state', state);
+      }, 0);
     }
     window.addEventListener('message', function (event) {
       if (event.source !== parent) return;
       var msg = event.data;
       if (!msg || msg.channel !== CHANNEL || msg.type !== 'restore' || msg.file !== FILE) return;
       if (msg.state?.layout !== LAYOUT) return;
-      restore(msg.state);
-      sendStateSoon();
+      clearTimeout(sendTimer);
+      restore(msg.state ?? initialState);
+      lastState = JSON.stringify(capture());
     });
     document.addEventListener('change', sendStateSoon);
     document.addEventListener('input', sendStateSoon);
@@ -13767,7 +13772,9 @@ async function buildSkillSrcdoc(m, layout) {
           if (!Number.isSafeInteger(bonus.valueAsNumber)) bonus.value = '';
         });
       }
-      send('ready', capture());
+      initialState = capture();
+      lastState = JSON.stringify(initialState);
+      send('ready', initialState);
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready, { once: true });
     else ready();

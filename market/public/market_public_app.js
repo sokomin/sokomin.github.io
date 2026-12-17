@@ -492,7 +492,7 @@
     const changeIndexes = new Map();
     const chartAnchors = new Map();
     let visibleRows = [];
-    let indexedServer = "";
+    let indexedData = null;
     let searchTimer = 0;
     let revision = 0;
     let itemDetailLinks = {};
@@ -533,7 +533,7 @@
     }
 
     function indexFullData(data) {
-      const server = data.servers[0];
+      if (indexedData === data) return;
       trendsByServerItem.clear();
       dailyTrendsByServerItem.clear();
       searchIndex.clear();
@@ -558,7 +558,7 @@
       for (const rows of dailyTrendsByServerItem.values()) {
         rows.sort((a, b) => String(a.period_order).localeCompare(String(b.period_order)));
       }
-      indexedServer = server;
+      indexedData = data;
     }
 
     function orderedServers() {
@@ -703,11 +703,12 @@
     function renderTable() {
       const data = currentListData();
       const metric = state.changeMetric || (changeSort(state.sort) ? "reference_gold" : "");
-      if (metric && indexedServer === state.server && !changeIndexes.has(metric)) {
+      const indexed = indexedData?.servers[0] === state.server;
+      if (metric && indexed && !changeIndexes.has(metric)) {
         changeIndexes.set(metric, buildPriceChangeIndex(data, metric));
       }
-      const changes = metric && indexedServer === state.server ? changeIndexes.get(metric) : new Map();
-      const rows = sortedRows(data, state, indexedServer === state.server ? searchIndex : null, changes);
+      const changes = metric && indexed ? changeIndexes.get(metric) : new Map();
+      const rows = sortedRows(data, state, indexed ? searchIndex : null, changes);
       urlState.validate(rows);
       const shown = rows.slice(0, DISPLAY_LIMIT);
       visibleRows = shown;
@@ -755,12 +756,12 @@
     async function ensureFullData(message, server = state.server, ticket = revision) {
       const existing = store.loadedFor(server);
       if (existing) {
-        if (server === state.server && ticket === revision && indexedServer !== server) indexFullData(existing);
+        if (server === state.server && ticket === revision) indexFullData(existing);
         return existing;
       }
       if (server === state.server && ticket === revision) byId("marketLoadStatus").textContent = message;
       const data = await store.loadServer(server);
-      if (server === state.server && ticket === revision) {
+      if (data && server === state.server && ticket === revision) {
         indexFullData(data);
         byId("marketLoadStatus").textContent = "";
       }
@@ -809,7 +810,7 @@
         if (needsData) await ensureFullData("読み込み中", state.server, ticket);
         if (ticket !== revision) return;
         const existing = store.loadedFor(state.server);
-        if (existing && indexedServer !== state.server) indexFullData(existing);
+        if (existing) indexFullData(existing);
         renderGoldSeasonOptions();
         renderTable();
       } catch (error) { if (ticket === revision) showError(error); }
@@ -879,7 +880,7 @@
       state.selectedKey = "";
       const ticket = ++revision;
       root.clearTimeout(searchTimer);
-      indexedServer = "";
+      indexedData = null;
       searchIndex.clear();
       trendsByServerItem.clear();
       dailyTrendsByServerItem.clear();
@@ -929,10 +930,11 @@
       button.disabled = true;
       byId("marketLoadStatus").textContent = "更新中";
       const ticket = ++revision;
+      const requestedServer = state.server;
       try {
-        const requestedServer = state.server;
         const data = await store.forceReload(requestedServer);
-        if (ticket !== revision) return;
+        // A newer input may already have rendered this same response.
+        if (state.server !== requestedServer || !data || indexedData === data && ticket !== revision) return;
         state.server = store.bootstrap.servers.includes(requestedServer) ? requestedServer : store.bootstrap.servers[0];
         indexFullData(data);
         renderOptions();
@@ -940,7 +942,7 @@
         byId("marketLoadStatus").textContent = "";
         renderTable();
       } catch (error) {
-        if (ticket === revision) showError(error);
+        if (state.server === requestedServer) showError(error);
       } finally {
         button.disabled = false;
       }
