@@ -34,6 +34,7 @@
 
 
 
+const __SK_BUILD = "sokomin/character_simulator/lib/persistence@2026-12-17​‌‌‌​​‌‌​‌‌​‌‌‌‌​‌‌​‌​‌‌​‌‌​‌‌‌‌​‌‌​‌‌​‌​‌‌​‌​​‌​‌‌​‌‌‌​";
 import { requestBlobDownload } from './file_download.js';
 
 const SCHEMA_VERSION = 'rs-character-sim-v1';
@@ -479,11 +480,22 @@ export function saveBrowser(key, data) {
         if (large) await discardLarge(key);
         return true;
       }
+      let changedPointer_sokomin = false;
       try {
-        await largeRecord('readwrite', store => store.put(data, key));
-        localStorage.setItem(key, pointer + count);
+        await largeRecord('readwrite', store => {
+          const request = store.put(data, key);
+          if (large && previous !== pointer + count) request.onsuccess = () => {
+            try {
+              localStorage.setItem(key, pointer + count);
+              changedPointer_sokomin = true;
+            } catch { store.transaction.abort(); }
+          };
+          return request;
+        });
+        if (!large) localStorage.setItem(key, pointer + count);
         return true;
       } catch (error) {
+        if (changedPointer_sokomin) localStorage.setItem(key, previous);
         if (saveToLocalStorage(key, data)) return true;
         throw error;
       }
@@ -505,7 +517,7 @@ export function loadBrowser(key) {
   });
 }
 
-export function sameBrowserConfiguration(first, second, automaticDamageInputs = []) {
+export function sameBrowserConfiguration(first, second, automaticDamageInputs = [], orderedKeys = false) {
   function configuration({ saved, pvpProfile, settings, damageCalc, ...state }) {
     const { separateManualSave, ...options } = settings || {};
     if (damageCalc?.auto && damageCalc.inputs) {
@@ -514,11 +526,53 @@ export function sameBrowserConfiguration(first, second, automaticDamageInputs = 
       if (damageCalc.currentCpAuto) delete inputs['dmg-in-mCurrentCp'];
       damageCalc = { ...damageCalc, inputs };
     }
-    return JSON.stringify({ ...state, settings: options, damageCalc }, (_, value) => isPlainObject(value)
+    return JSON.stringify({ ...state, settings: options, damageCalc }, orderedKeys ? null : (_, value) => isPlainObject(value)
       ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
       : value);
   }
   return configuration(first) === configuration(second);
+}
+
+export function createSessionHistory(initial, maxChars = 20 * MIB) {
+  const states = [JSON.stringify(initial)];
+  let cursor = 0;
+  let lastGroup_sokomin = null;
+  function trim() {
+    let size = states.reduce((sum, text) => sum + text.length, 0);
+    while (states.length > 1 && (states.length > 11 || size > maxChars)) {
+      if (cursor > 0) {
+        size -= states.shift().length;
+        cursor--;
+      } else size -= states.pop().length;
+    }
+  }
+  return {
+    has: direction => !!states[cursor + direction],
+    peek: direction => states[cursor + direction] ? JSON.parse(states[cursor + direction]) : null,
+    record(data, group = null, automaticInputs = []) {
+      if (sameBrowserConfiguration(JSON.parse(states[cursor]), data, automaticInputs, true)) return;
+      const text = JSON.stringify(data);
+      states.length = cursor + 1;
+      if (group == null || group !== lastGroup_sokomin || !cursor) cursor++;
+      else if (sameBrowserConfiguration(JSON.parse(states[cursor - 1]), data, automaticInputs, true)) {
+        states.pop();
+        cursor--;
+        lastGroup_sokomin = null;
+        return;
+      }
+      states[cursor] = text;
+      lastGroup_sokomin = group;
+      trim();
+    },
+    commit(direction, restored) {
+      if (!states[cursor + direction]) throw Error('履歴がありません');
+      const text = JSON.stringify(restored);
+      cursor += direction;
+      states[cursor] = text;
+      lastGroup_sokomin = null;
+      trim();
+    },
+  };
 }
 
 export function clearBrowser(key) {

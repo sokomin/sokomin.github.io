@@ -317,14 +317,38 @@
       display: flex; align-items: flex-start; gap: 4px;
       background: #f4ebd6; margin-bottom: 8px;
     }
-    .sim-tab-tools .sim-help {
+    .session-heading {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px;
+      margin: -6px -8px 6px; padding: 4px 8px;
+      background: linear-gradient(#a66a19, #5e310b); border-bottom: 1px solid #d28d2c;
+    }
+    #session-panel .session-heading h4 { margin: 0; padding: 0; border: 0; background: none; }
+    .session-history { display: flex; gap: 5px; }
+    .session-history button {
+      border: 1px solid #a2d9ff; border-radius: 4px; min-height: 30px;
+      padding: 3px 8px; background: #185987; color: white;
+      font: bold 13px/1.2 Meiryo, sans-serif; cursor: pointer; white-space: nowrap;
+    }
+    .session-history #session-redo:enabled { background: #12665d; border-color: #91e3cf; }
+    .session-history button:disabled { color: #56616a; background: #e1e6e9; border-color: #bcc4ca; cursor: default; }
+    .session-history button:enabled:hover, .session-history button:focus-visible { filter: brightness(1.2); }
+    #history-error:not(:empty) {
+      position: fixed; right: 12px; bottom: 12px; z-index: 10; padding: 5px 8px;
+      color: #fff; background: #821e14; font-size: 13px;
+    }
+    @media (max-width: 900px) {
+      .session-history button { padding: 3px 5px; min-height: 36px; font-size: 12px; }
+    }
+    .sim-title { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 12px 0 16px; }
+    .sim-title h1 { margin: 0; font-size: min(32px, 6.5vw); line-height: 1.3; }
+    .sim-title .sim-help {
       flex: none; display: grid; place-items: center;
-      width: 36px; min-height: 28px; border-radius: 4px;
-      color: #ffe2a0; background: #362611; font: bold 15px/1 sans-serif;
+      width: 36px; min-height: 34px; border-radius: 5px;
+      color: #134e81; background: #e4f2ff; border: 1px solid #78a4c9; font: bold 16px/1 sans-serif;
       text-decoration: none;
     }
-    .sim-tab-tools .sim-help:hover, .sim-tab-tools .sim-help:focus-visible {
-      background: #624019; outline: 2px solid #d79827; outline-offset: -2px;
+    .sim-title .sim-help:hover, .sim-title .sim-help:focus-visible {
+      background: #c5e5ff; outline: 2px solid #185987; outline-offset: -2px;
     }
     .sim-tab-bar {
       flex: 1; min-width: 0;
@@ -2778,7 +2802,12 @@
 
   <div class="android-large-table mdl-layout__content">
     <div class="main-background korea-content sim-stage">
-      <h1 style="margin: 12px 0 16px; text-align: center;">キャラクターシミュレーター</h1>
+      <div class="sim-title">
+        <h1>キャラクターシミュレーター</h1>
+        <a class="sim-help" id="sim-help" href="manual.html#tab-item" target="_blank" rel="noopener"
+           aria-label="アイテムの使い方（新しいタブで開く）">[?]</a>
+      </div>
+      <span id="history-error" role="alert"></span>
       <script>
         try {
           if (localStorage.getItem('rs-character-simulator.session.v1')) document.documentElement.classList.add('restoring');
@@ -3038,8 +3067,6 @@
             <button type="button" class="sim-tab-btn"           data-tab-btn="mapmon"   role="tab">マップ&amp;モンスター</button>
             <button type="button" class="sim-tab-btn"           data-tab-btn="settings" role="tab">設定・保存</button>
           </nav>
-          <a class="sim-help" id="sim-help" href="manual.html#tab-item" target="_blank" rel="noopener"
-             aria-label="アイテムの使い方（新しいタブで開く）">[?]</a>
           </div>
 
           
@@ -3703,7 +3730,13 @@
                   </div>
                 </div>
                 <div class="light-panel" id="session-panel">
-                  <h4>保存・読込</h4>
+                  <div class="session-heading">
+                    <h4>保存・読込</h4>
+                    <div class="session-history">
+                      <button type="button" id="session-undo" title="戻す (Ctrl+Z)" aria-keyshortcuts="Control+Z" disabled>↶ 戻す</button>
+                      <button type="button" id="session-redo" title="やり直す (Ctrl+Y / Ctrl+Shift+Z)" aria-keyshortcuts="Control+Y Control+Shift+Z" disabled>↷ やり直す</button>
+                    </div>
+                  </div>
                   <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                     <button id="btn-save-file" title="現在のキャラ + インベントリを .json として保存">📥 ファイル保存</button>
                     <button id="btn-json-text" title="保存用JSONの本文を表示">JSON本文を表示</button>
@@ -5394,7 +5427,7 @@
     "./lib/market_shop_search_ui.js": "./lib/market_shop_search_ui.js?v=40c73e31005d",
     "./lib/inventory.js": "./lib/inventory.js?v=224cc3516bc2",
     "./lib/inventory_view.js": "./lib/inventory_view.js?v=5dc4b027ea89",
-    "./lib/persistence.js": "./lib/persistence.js?v=34dfab1c21c9",
+    "./lib/persistence.js": "./lib/persistence.js?v=f336d5a352db",
     "./lib/stat_aggregator.js": "./lib/stat_aggregator.js?v=7239d80c5d57"
   }
 }
@@ -5438,7 +5471,7 @@ import { clampBaseStatsToFloor, computeBaseStatFloor, getAutoStatId, preserveAll
 import {
   serializeSession, deserializeSession,
   saveBrowser, loadBrowser, clearBrowser, browserSummary, SESSION_CAPACITY_MODEL,
-  downloadJsonFile, uploadJsonFile, sessionJsonText, sameBrowserConfiguration,
+  downloadJsonFile, uploadJsonFile, sessionJsonText, sameBrowserConfiguration, createSessionHistory,
 } from './lib/persistence.js';
 import {
   CATEGORIES as STONE_CATEGORIES,
@@ -9580,8 +9613,8 @@ async function recalcAllNow({ strict = false, preview, validateSet, statsOnly, v
   lastFinalStats = f.equipped;
   lastAbilitySummary = { ...ab };
   const neutralStats = { ...f.equipped, ...preMapFinalStats };
-  const neutralAbilities = computeAbilitiesWithOmni(ch, { ...f, equipped: neutralStats }, equipped, loader);
-  lastPvpProfile = buildPvpProfile({ ...ch, realLv: getEffectiveLv(ch) }, neutralStats, neutralAbilities);
+  const neutralAbilities_sokomin = computeAbilitiesWithOmni(ch, { ...f, equipped: neutralStats }, equipped, loader);
+  lastPvpProfile = buildPvpProfile({ ...ch, realLv: getEffectiveLv(ch) }, neutralStats, neutralAbilities_sokomin);
 
   IncomingDamageCalc.syncFromCharacter(f.equipped, wisdomBonus, ATTR_RESIST_CAP);
   FirstAidCalc.syncFromCharacter(f.equipped, ab.hpMax);
@@ -10060,6 +10093,7 @@ function bindEvents() {
       }
       clearTimeout(recalcDebounce);
       recalcDebounce = setTimeout(async () => {
+        recalcDebounce = null;
         await recalcAll();
         await refreshItemList();
         await refreshEditIncusedRingPanelForTarget();
@@ -10073,6 +10107,7 @@ function bindEvents() {
         }
         clearTimeout(recalcDebounce);
         recalcDebounce = setTimeout(async () => {
+          recalcDebounce = null;
           updateGenderLabel();
           invalidateFeasibleCache();
           await recalcAll();
@@ -10812,16 +10847,16 @@ async function loadSnapshot(data, sourceLabel) {
   setSessionStatus(calculationDataFailures.length ? `${sourceLabel || ''} 読込: ${calculationDataFailures.join('・')}の効果を取得できません。再読込してください。` : `${sourceLabel || ''} 読込完了（所持品${parsed.inventory?.length || 0}件）`);
 }
 
-async function restoreManualSnapshot(data) {
+async function restoreManualSnapshot(data, direction = 0) {
   const prepared = await prepareSnapshot(data);
   if (prepared.calculationDataFailures.length) throw Error(`${prepared.calculationDataFailures.join('・')}の効果を取得できません`);
   await recalcAll({ settleOnly: true });
   const previous = buildSnapshot();
-  if (sameBrowserConfiguration(previous, data, DamageCalc.getAutomaticInputs())) {
+  if (!direction && sameBrowserConfiguration(previous, data, DamageCalc.getAutomaticInputs())) {
     setSessionStatus('保存した構成と同じです');
     return;
   }
-  if (!confirm('ブラウザに保存した構成で、現在の構成を置き換えますか？')) return;
+  if (!direction && !confirm('ブラウザに保存した構成で、現在の構成を置き換えますか？')) return;
 
   const previousItems = [...inventory.items()];
   const previousSelected = selectedInv;
@@ -10834,7 +10869,13 @@ async function restoreManualSnapshot(data) {
   let restored = false;
   let applied = false;
   try {
-    await applySnapshot(data, prepared, { strict: true });
+    await applySnapshot(data, prepared, { strict: true, deferSkillFrame: !!direction });
+    if (direction) {
+      const result = buildSnapshot();
+      result.settings.separateManualSave = true;
+      if (!await saveBrowser(SESSION_KEY, result)) throw Error('自動保存に失敗しました');
+      sessionHistory.commit(direction, result);
+    }
     applied = restored = true;
   } catch (error) {
     await applySnapshot(previous, {
@@ -10845,7 +10886,15 @@ async function restoreManualSnapshot(data) {
     throw error;
   } finally {
     suppressAutosave = !restored || wasSuppressed;
-    if (restored && (applied || hadPendingSave)) scheduleAutosave();
+    if (restored && (applied ? !direction : hadPendingSave)) scheduleAutosave();
+  }
+  if (direction) {
+    if (skillFrameLoaded && skillStates[skillFrameLoaded]) {
+      postSkillRestore($('skill-frame'), skillFrameLoaded, skillStates[skillFrameLoaded]);
+    }
+    if (!$('json-text-panel').hidden) refreshJsonText();
+    setSessionStatus(direction < 0 ? '元に戻しました' : 'やり直しました');
+    return;
   }
   setSessionStatus(`ブラウザ 読込完了（所持品${prepared.parsed.inventory.length}件）`);
 }
@@ -11018,6 +11067,92 @@ function setSessionStatus(msg) {
 
 let autosaveTimer = null;
 let suppressAutosave = true;
+let sessionHistory;
+let historyBusy = false;
+let historyGroup = null;
+
+function updateHistoryButtons() {
+  $('session-undo').disabled = historyBusy || !sessionHistory.has(-1);
+  $('session-redo').disabled = historyBusy || !sessionHistory.has(1);
+}
+
+function recordHistory() {
+  if (!sessionHistory || historyBusy || suppressAutosave) return;
+  sessionHistory.record(buildSnapshot(), historyGroup, DamageCalc.getAutomaticInputs());
+  if ($('history-error').textContent) $('history-error').textContent = '';
+  updateHistoryButtons();
+}
+
+async function moveHistory(direction) {
+  if (historyBusy || fullBuildApplying || presetBusy || suppressAutosave ||
+      $('btn-load-local').disabled || document.querySelector('dialog[open]')) return;
+  const frame = document.querySelector('.sim-frame-shell');
+  historyBusy = true;
+  frame.inert = true;
+  updateHistoryButtons();
+  $('history-error').textContent = '';
+  try {
+    if (recalcDebounce != null) {
+      clearTimeout(recalcDebounce);
+      recalcDebounce = null;
+      await recalcAll({ strict: true });
+    } else await recalcAll({ settleOnly: true });
+    sessionHistory.record(buildSnapshot(), historyGroup, DamageCalc.getAutomaticInputs());
+    historyGroup = null;
+    const target = sessionHistory.peek(direction);
+    if (target) {
+      const editSlot = editTargetSlotIdx;
+      const editItemId_sokomin = editSlot >= 0 ? inventory.get(editSlot)?.itemId : null;
+      await restoreManualSnapshot(target, direction);
+      if (editItemId_sokomin && inventory.get(editSlot)?.itemId === editItemId_sokomin) {
+        editTargetSlotIdx = editSlot;
+        await loadEditStateFromInv(inventory.get(editSlot));
+        await refreshEditUI();
+        await renderEditInventoryGrid();
+      }
+      if (isSkillTabActive()) await refreshSkillFrame();
+    }
+  } catch (error) {
+    console.warn('[History]', error);
+    $('history-error').textContent = '構成を復元できませんでした。';
+  } finally {
+    frame.inert = false;
+    historyBusy = false;
+    updateHistoryButtons();
+  }
+}
+
+function bindSessionHistory() {
+  sessionHistory = createSessionHistory(buildSnapshot());
+  $('session-undo').addEventListener('click', () => moveHistory(-1));
+  $('session-redo').addEventListener('click', () => moveHistory(1));
+  const frame = document.querySelector('.sim-frame-shell');
+  const numeric = 'input[type="number"],input[type="range"]';
+  frame.addEventListener('focusin', event => {
+    if (event.target.matches(numeric)) {
+      if (recalcDebounce != null) recordHistory();
+      historyGroup = {};
+    }
+  });
+  frame.addEventListener('click', event => {
+    if (!event.target.closest('.session-history, ' + numeric)) {
+      if (recalcDebounce != null) recordHistory();
+      historyGroup = {};
+    }
+  }, true);
+  frame.addEventListener('change', event => {
+    if (!event.target.matches(numeric)) historyGroup = {};
+  }, true);
+  document.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.isComposing || !event.ctrlKey || event.altKey || event.metaKey ||
+        event.target.isContentEditable || event.target.closest?.('textarea,[role="textbox"],input:not([type="button"],[type="checkbox"],[type="radio"],[type="submit"])') ||
+        document.querySelector('dialog[open]')) return;
+    const key = event.key.toLowerCase();
+    if (key !== 'z' && (key !== 'y' || event.shiftKey)) return;
+    event.preventDefault();
+    if (!event.repeat) moveHistory(key === 'z' && !event.shiftKey ? -1 : 1);
+  });
+}
 function refreshJsonText(data) {
   const field = $('session-json-text');
   try {
@@ -11032,6 +11167,7 @@ function refreshJsonText(data) {
 
 function scheduleAutosave() {
   if (suppressAutosave) return;
+  recordHistory();
   if (!$('json-text-panel').hidden) $('session-json-text').value = '';
   clearTimeout(autosaveTimer);
   autosaveTimer = setTimeout(async () => {
@@ -13409,7 +13545,7 @@ function postSkillRestore(frame, file, state) {
 }
 
 function handleSkillFrameMessage(event) {
-  if (fullBuildApplying) return;
+  if (fullBuildApplying || historyBusy) return;
   const frame = $('skill-frame');
   if (!frame?.contentWindow || event.source !== frame.contentWindow) return;
   const msg = event.data;
@@ -15927,7 +16063,20 @@ function bindSessionEvents() {
           if (!Object.hasOwn(calc.inputs, id)) calc.inputs[id] = $(id).defaultValue;
         }
       }
-      await loadSnapshot(data, 'ファイル');
+      if (historyBusy || fullBuildApplying) return;
+      const wasSuppressed = suppressAutosave;
+      const pending = autosaveTimer != null;
+      clearTimeout(autosaveTimer);
+      autosaveTimer = null;
+      suppressAutosave = true;
+      let loaded = false;
+      try {
+        await recalcAll({ settleOnly: true });
+        loaded = await loadSnapshot(data, 'ファイル') !== false;
+      } finally {
+        suppressAutosave = wasSuppressed;
+        if (loaded || pending) scheduleAutosave();
+      }
     });
   });
   $('btn-save-local').addEventListener('click', async () => {
@@ -15960,7 +16109,10 @@ function bindSessionEvents() {
     }
   });
   $('btn-clear-session').addEventListener('click', async () => {
-    if (!confirm('職業を保持したまま Lv・基礎ステータスを初期化し、インベントリ等の全設定とブラウザの保存データを削除します。本当によろしいですか?')) return;
+    if (!confirm('職業を保持したまま Lv・基礎ステータスを初期化し、インベントリ等の全設定とブラウザの保存データを削除します。画面の構成は再読み込みまで履歴に残ります。本当によろしいですか?')) return;
+    clearTimeout(recalcDebounce);
+    recalcDebounce = null;
+    recordHistory();
     clearTimeout(autosaveTimer);
     autosaveTimer = null;
     suppressAutosave = true;
@@ -16051,6 +16203,10 @@ function bindSessionEvents() {
       await recalcAll();
       await refreshItemList();
       setSessionStatus('全消去完了');
+      if (sessionHistory) {
+        sessionHistory.record(buildSnapshot(), null, DamageCalc.getAutomaticInputs());
+        updateHistoryButtons();
+      }
       if (!$('json-text-panel').hidden) refreshJsonText();
     } catch (error) {
       setSessionStatus('全消去に失敗しました。' + error.message);
@@ -16294,6 +16450,7 @@ function bindFullBuildEvents() {
     } finally {
       suppressAutosave = wasSuppressed;
       fullBuildApplying = false;
+      if (committed) recordHistory();
       for (const button of [apply, cancel, backup]) button.disabled = false;
       if (!committed && hadPendingSave) scheduleAutosave();
       if (!$('json-text-panel').hidden) refreshJsonText();
@@ -23353,6 +23510,7 @@ async function main() {
 
   marketShopUI = mountMarketShop({ root: $('market-shop'), shop: marketShop, getRecord: id => Item.get(id), loader, inventory });
   bindFullBuildEvents();
+  bindSessionHistory();
   document.documentElement.classList.remove('restoring');
 }
 
