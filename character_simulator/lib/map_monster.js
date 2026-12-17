@@ -3,7 +3,7 @@ const BASE_REPO_DB  = 'https://sokomin.github.io/sokomin_repository/db/';
 const URL_NAME_LIST       = './lib/data/map_name_list.json';
 const URL_MAP_SUB_INFO    = './lib/data/map_sub_info.json';
 const URL_MAP_MOB_TABLE   = BASE_REPO_DB + 'map2_2023.csv';
-const URL_MONSTER_TABLE   = BASE_REPO_DB + 'monster.csv';
+const URL_MONSTER_TABLE   = 'https://sokomin.github.io/sokomin_repository2025/db/monster.csv';
 
 const EXCLUDED_MAP_IDS = new Set([9999, 27, 28, 438, 799]);
 
