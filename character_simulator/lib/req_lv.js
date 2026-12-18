@@ -30,9 +30,10 @@ function resolveOpRequiredLvUp(op) {
   if (!tier && op.divisor != null && op.addValue != null) {
     
     tier = family.tiers.find((t) => {
-      const m = String(t.effect || '').match(/\+?(\d+)\s*\/\s*Lv\s*(\d+)/);
+      const m = String(t.effect || '').match(/\+?(\d+)\s*\/\s*(?:Lv|レベル)\s*\[?(\d+)(?:~(\d+))?/);
       if (!m) return false;
-      return Number(m[1]) === Number(op.addValue) && Number(m[2]) === Number(op.divisor);
+      return Number(m[1]) === Number(op.addValue) && Number(m[2]) <= Number(op.divisor)
+        && Number(op.divisor) <= Number(m[3] ?? m[2]);
     }) || null;
   }
   
@@ -88,6 +89,9 @@ function computeNxLvReduction(item, inv) {
     
     if (slot.familyId === LV_REDUCTION_FAMILY) {
       red += Number(slot.value || 0);
+    } else if (slot.familyId == null && slot.opId === LV_REDUCTION_FAMILY) {
+      const reduction = Number(slot.vals?.[0]);
+      if (Number.isFinite(reduction) && reduction > 0) red += reduction;
     }
   }
   return red;

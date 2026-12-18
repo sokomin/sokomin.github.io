@@ -10,6 +10,21 @@
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta http-equiv="Content-Security-Policy"
     content="default-src 'self'; script-src 'self' 'unsafe-inline' https://sokomin.github.io; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://sokomin.github.io; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://sokomin.github.io https://raw.githubusercontent.com/sokomin/sokomin_repository2026/main/market_info/; frame-src 'self' https://sokomin.github.io; object-src 'none'; base-uri 'self' https://sokomin.github.io; form-action 'self' https://www.google.com" />
+  <script>
+    (() => {
+      const mode = new URLSearchParams(location.search).get('mode');
+      let view = 'simple';
+      if (mode === 'simple' || mode === 'full') view = mode;
+      else {
+        try {
+          const startup = localStorage.getItem('rs-character-simulator.startup-view');
+          if (startup === 'simple' || startup === 'full') view = startup;
+          else if (localStorage.getItem('rs-character-simulator.view') === 'full') view = 'full';
+        } catch {}
+      }
+      document.documentElement.dataset.view = view;
+    })();
+  </script>
   <link rel="preload" as="fetch" crossorigin href="./lib/data/items_search.json" fetchpriority="high">
   <link rel="icon" href="https://sokomin.github.io/design/RedStoneLogo.png" sizes="32x32" />
   <link rel="icon" href="https://sokomin.github.io/design/RedStoneLogo.png" sizes="192x192" />
@@ -339,7 +354,7 @@
     @media (max-width: 900px) {
       .session-history button { padding: 3px 5px; min-height: 36px; font-size: 12px; }
     }
-    .sim-title { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 12px 0 16px; }
+    .sim-title { display: flex; justify-content: center; align-items: center; gap: clamp(16px, 5.5vw, 44px); margin: 12px 0 16px; }
     .sim-title h1 { margin: 0; font-size: min(32px, 6.5vw); line-height: 1.3; }
     .sim-title .sim-help {
       flex: none; display: grid; place-items: center;
@@ -488,6 +503,8 @@
     .light-panel { margin-top: 6px; }
     [data-tab="settings"] #session-panel { box-sizing: border-box; max-width: 736px; margin: 0 0 6px; }
     [data-tab="settings"] #session-panel button { padding: 5px 8px; }
+    #startup-view { max-width:230px; min-height:34px; margin:3px 0 6px; }
+    #startup-view-error:not(:empty) { display:block; color:#ffb097; }
     #supplies h4 { display:flex; gap:8px; align-items:center; }
     #supply-count { color:#fff1ac; font-size:11px; }
     #supply-clear { margin-left:auto; background:#321b07; border:1px solid #ca954c; color:#ffe3a1; padding:3px 8px; cursor:pointer; font:inherit; }
@@ -2729,6 +2746,73 @@
     .sim-main-content { margin-left: 0; }
     [data-tab="item"] .item-tab-layout { grid-template-columns: minmax(0, 1fr); }
   }
+  .view-switch { display:inline-flex; background:#2c2015; border:1px solid #95672b; border-radius:7px; padding:3px; gap:2px; }
+  .view-switch button, .quick-build button, .quick-build select {
+    font:inherit; color:#fff3d4; background:#39291b; border:1px solid #98703b;
+    border-radius:5px; padding:7px 14px; cursor:pointer; min-height:38px;
+  }
+  .view-switch button { background:transparent; border:0; font:bold 14px sans-serif; }
+  [data-view="simple"] #view-simple, [data-view="full"] #view-full {
+    color:#311c07; background:linear-gradient(#ffeab4,#dbac60);
+  }
+  [data-view="full"] .quick-build, [data-view="simple"] :is(.sim-main-content,.full-build-controls,.sim-extra) { display:none; }
+  [data-view="simple"] .sim-frame-shell:not([hidden]) {
+    display:grid; grid-template-columns:333px minmax(0,1fr); gap:16px;
+    align-items:start; max-width:960px; margin:auto; min-height:0;
+  }
+  [data-view="simple"] .sim-character-proxy { position:static; min-height:0; width:100%; }
+  .quick-build, [data-view="simple"] .sim-character-proxy {
+    box-sizing:border-box; border:1px solid #90672b; border-radius:8px; box-shadow:0 3px 12px #27180624;
+  }
+  .quick-build { background:linear-gradient(145deg,#291d13,#100d09); color:#fff3d4; padding:20px; font:15px/1.5 sans-serif; }
+  .quick-line { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; }
+  .quick-build h2 { font:bold 20px/1.4 sans-serif; margin:0; color:#ffda88; }
+  .quick-build select { max-width:100%; color:#382709; background:#fff5dc; }
+  .quick-build [hidden], .sim-frame-shell:has(#quick-review:not([hidden])) .sim-character-proxy { display:none; }
+  #quick-progress { width:100%; height:6px; accent-color:#f4c679; margin:5px 0 14px; }
+  #quick-step { color:#ffda88; font-size:13px; }
+  #quick-review { background:#21170e; color:#fff3d4; border:1px solid #90672b; border-radius:8px; padding:16px; }
+  #quick-review h3 { margin:0 0 4px; font:bold 17px/1.5 sans-serif; color:#ffda88; }
+  #quick-review button { display:flex; justify-content:space-between; gap:8px; width:100%; padding:10px 0;
+    border:0; border-top:1px solid #644928; background:none; color:inherit; cursor:pointer; font:14px/1.5 sans-serif; }
+  #quick-review button:hover { background:#39291b; }
+  #quick-review span { color:#ffda88; text-align:right; }
+  #quick-review div { margin-bottom:12px; font-size:14px; }
+  #quick-summary { margin:10px 0; font-size:14px; line-height:1.6; }
+  #quick-summary:not(:empty) { padding:8px; background:#f5e8c9; border-radius:4px; }
+  #quick-summary:empty { display:none; }
+  #quick-choices { display:grid; gap:8px; margin:16px 0; }
+  #quick-choices button { display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; text-align:left; padding:12px 30px 12px 12px; position:relative; }
+  #quick-choices :is(#quick-start,.recommended) { background:linear-gradient(110deg,#67421c,#422d17); border-color:#ecba61; }
+  #quick-choices :is(#quick-start,.recommended):hover { background:#775029; }
+  #quick-choices button:disabled { opacity:.6; cursor:wait; }
+  #quick-choices strong { flex:1 1 auto; }
+  #quick-choices small { flex-basis:100%; color:#ead4b4; font:13px/1.45 sans-serif; }
+  #quick-choices span { color:#ffdb91; font-size:14px; }
+  #quick-choices button::after { content:'›'; position:absolute; right:10px; color:#f0bc65; font-size:21px; line-height:1; }
+  #quick-choices .book-rates { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; }
+  #quick-choices .book-rates button { flex-direction:column; gap:0; padding:8px 0; }
+  #quick-choices .book-rates button::after { content:none; }
+  #quick-choices .book-rates span { font-size:12px; }
+  #quick-choices .book-rate-title { margin:6px 0 0; font:inherit; color:#ffda88; }
+  .quick-build button:hover, .view-switch button:hover { background-color:#594129; border-color:#edbd65; }
+  :is(.quick-build,.view-switch) :focus-visible { outline:2px solid #ffa92d; outline-offset:2px; }
+  .quick-footer { padding-top:12px; border-top:1px solid #755634; }
+  #quick-items { display:flex; flex-wrap:wrap; gap:4px; }
+  #quick-items:not(:empty) { margin-top:12px; }
+  #quick-items img { width:32px; height:32px; border:1px solid #785734; background:#080705; }
+  #quick-items img.invalid { border-color:#ff6655; }
+  #quick-status:not(:empty) { margin:8px 0; color:#ffdf93; }
+  @media (max-width:700px) {
+    .sim-title { flex-wrap:wrap; gap:6px; margin:6px 0 10px; }
+    .sim-title h1 { flex-basis:100%; text-align:center; font-size:min(22px,5.7vw); }
+    [data-view="simple"] .sim-frame-shell:not([hidden]) { grid-template-columns:minmax(0,1fr); gap:8px; }
+    .quick-build { grid-row:1; padding:10px; font-size:14px; }
+    .quick-build h2 { font-size:17px; }
+    #quick-choices { gap:5px; margin:8px 0; }
+    #quick-choices button { min-height:44px; padding:6px 26px 6px 9px; }
+    .quick-footer { padding-top:7px; }
+  }
   #full-build-dialog {
     box-sizing: border-box;
     width: min(28rem, calc(100% - 24px));
@@ -2742,6 +2826,12 @@
   #full-build-dialog::backdrop { background: rgb(0 0 0 / 55%); }
   #full-build-dialog h3 { margin: 0; font-size: 1rem; }
   #full-build-dialog button { min-height: 44px; }
+  #full-build-dialog .enhance-choice { display:flex; align-items:baseline; gap:6px; margin:10px 0; font-weight:bold; }
+  .enhance-choice small { display:block; font-size:12px; font-weight:normal; }
+  #full-build-dialog:has(#quick-summary:not(:empty)) .full-build-actions { margin-top:12px; }
+  #quick-summary:not(:empty) ~ .full-build-actions #full-build-apply {
+    order:-1; flex-basis:100%; font-weight:bold; color:#fff3d4; background:#523518; border:1px solid #ac772c; border-radius:5px;
+  }
   #full-build-dialog-status:empty { display: none; }
 </style>
 </head>
@@ -2832,6 +2922,10 @@
     <div class="main-background korea-content sim-stage">
       <div class="sim-title">
         <h1>キャラクターシミュレーター</h1>
+        <div class="view-switch" role="group" aria-label="表示モード">
+          <button type="button" id="view-simple" disabled>簡易</button>
+          <button type="button" id="view-full" disabled>詳細</button>
+        </div>
         <a class="sim-help" id="sim-help" href="manual.html#tab-item" target="_blank" rel="noopener"
            aria-label="アイテムの使い方（新しいタブで開く）">[?]</a>
       </div>
@@ -2957,7 +3051,7 @@
             </div>
           </section>
 
-          <section class="sim-character-row">
+          <section class="sim-character-row sim-extra">
             <div class="sim-character-rail">詳細</div>
             <div class="sim-character-section">
               <div class="sim-detail-grid">
@@ -3066,6 +3160,23 @@
 
 
         
+        <aside id="quick-review" aria-label="選んだ構成" hidden></aside>
+        <section class="quick-build" aria-labelledby="quick-title">
+          <div class="quick-line" id="quick-step" hidden></div>
+          <progress id="quick-progress" aria-label="ビルドの進み具合" hidden></progress>
+          <div class="quick-line">
+            <h2 id="quick-title" tabindex="-1">キャラビルド</h2>
+            <select id="quick-job" aria-label="候補の職業" hidden></select>
+          </div>
+          <div id="quick-choices"></div>
+          <div id="quick-status" role="status"></div>
+          <div class="quick-line quick-footer" hidden>
+            <button type="button" id="quick-back">戻る</button>
+            <button type="button" id="quick-save">保存・読込</button>
+            <button type="button" id="quick-reset">最初に戻る</button>
+          </div>
+          <div id="quick-items"></div>
+        </section>
         <div class="sim-main-content">
 
           
@@ -3742,6 +3853,7 @@
                     </select>
                     <button id="btn-preset-load" title="装備一式をインベントリへ配布。補正値・OP・強化状態まで同じ装備は所持品を利用します">📤 装備を配布</button>
                     <button id="btn-preset-equip" title="梅セットを配布し、現在の装備を外して要求を満たす装備を装着。元の装備はインベントリに残ります">⚔ 配布＋装着</button>
+                    <label hidden><input type="checkbox" id="preset-enhance"> 強化する</label>
                     <button id="btn-preset-save" title="現在のインベントリ全件を選択プリセットに上書き保存">💾 上書き保存</button>
                     <button id="btn-preset-delete" style="background:linear-gradient(#a02020,#5e0808)" title="選択プリセットを削除">🗑</button>
                     <span id="preset-status" role="status" aria-live="polite" style="margin-left:auto; font-size:11px; color:#a08858"></span>
@@ -3749,9 +3861,86 @@
                   <div id="preset-description" style="font-size:11px; margin-top:6px; color:#a08858;"></div>
                   <div class="full-build-controls">
                     <select id="full-build-select" aria-label="フルビルド">
+                      <option value="archer-physical" data-job="2">アーチャー／シャープシューター（物理強打）</option>
+                      <option value="knight-phantom-20261118" data-job="0">剣士／幻影の剣士（物理強打）</option>
+                      <option value="knight-storm-20261118" data-job="0">剣士／嵐の剣士（風属性）</option>
+                      <option value="knight-steel-20261118" data-job="0">剣士／鋼の剣士（盾攻撃・耐久）</option>
+                      <option value="warrior-gale-20261119" data-job="1">戦士／疾風の戦士（単体連打・物理強打）</option>
+                      <option value="warrior-arcane-20261119" data-job="1">戦士／魔性の戦士（水属性・持続攻撃）</option>
+                      <option value="warrior-mighty-20261119" data-job="1">戦士／無双の戦士（移動攻撃・物理強打）</option>
+                      <option value="archer-sharp-20261118" data-job="2">アーチャー／シャープシューター（物理強打・耐久）</option>
+                      <option value="archer-arcane-20261118" data-job="2">アーチャー／アケインスナイパー（知識・火水）</option>
+                      <option value="archer-ambusher-20261118" data-job="2">アーチャー／ローチングアンブッシャ（近距離物理）</option>
+                      <option value="lancer-vanguard-20261119" data-job="3">ランサー／ヴァンガードキャバリエ（単体連打・物理強打）</option>
+                      <option value="lancer-elemental-20261119" data-job="3">ランサー／エレメンタルランサー（風・光）</option>
+                      <option value="lancer-valkyrie-20261119" data-job="3">ランサー／ロージングヴァルキリー（範囲物理・耐久）</option>
+                      <option value="wizard-meteor" data-job="4">ウィザード／爆炎の大魔導師（知識メテオ）</option>
+                      <option value="wizard-fire-20261118" data-job="4">ウィザード／爆炎の大魔導師（火・耐久）</option>
+                      <option value="wizard-ice-20261118" data-job="4">ウィザード／氷嵐の大魔導師（水キャノン）</option>
+                      <option value="wizard-strike-20261118" data-job="4">ウィザード／猛撃の大魔導師（物理強打）</option>
+                      <option value="wolf-bloody-20261119" data-job="5">ウルフマン／ブラッディバーサーカー（単体・物理強打）</option>
+                      <option value="wolf-flame-20261119" data-job="5">ウルフマン／フレイムバーサーカー（火属性・連続攻撃）</option>
+                      <option value="wolf-lunatic-20261119" data-job="5">ウルフマン／ルナティックバーサーカー（反射・最大HP）</option>
+                      <option value="bishop-exorcist-20261119" data-job="6">ビショップ／ディバインエクソシスト（物理強打）</option>
+                      <option value="bishop-defender-20261119" data-job="6">ビショップ／セイクリッドディフェンダー（盾反撃・耐久）</option>
+                      <option value="bishop-aider-20261119" data-job="6">ビショップ／グロリアスエイダー（PT支援・光）</option>
+                      <option value="angel-missionary-20261119" data-job="7">追放天使／ホーリーミッショナリー（物理強打）</option>
+                      <option value="angel-punisher-20261119" data-job="7">追放天使／セイントパニッシャー（光魔法）</option>
+                      <option value="angel-guide-20261119" data-job="7">追放天使／スピリットガイド（PT支援・移動）</option>
+                      <option value="beasttamer-jiai-20261119" data-job="8">ビーストテイマー／慈愛の民（魔法ペット・風合奏）</option>
+                      <option value="beasttamer-shinbou-20261119" data-job="8">ビーストテイマー／信望の民（物理ペット・強打）</option>
+                      <option value="beasttamer-magokoro-20261119" data-job="8">ビーストテイマー／真心の民（ペット3体・耐久）</option>
+                      <option value="summoner-michibiki-20261119" data-job="9">サマナー／導きの楽士（召喚獣3体・ボス戦）</option>
+                      <option value="summoner-sun-wind-20261119" data-job="9">サマナー／太陽と風の楽士（火風・騎乗）</option>
+                      <option value="summoner-sea-earth-20261119" data-job="9">サマナー／海と大地の楽士（水土・持続攻撃）</option>
+                      <option value="thief-venom-20261119" data-job="10">シーフ／ヴェノムスローアー（遠距離・物理強打）</option>
+                      <option value="thief-trapper-20261119" data-job="10">シーフ／サイレントトラッパー（火罠・魔法抵抗低下）</option>
+                      <option value="thief-shadow-20261119" data-job="10">シーフ／シャドウインフェルノ（近接・耐久）</option>
+                      <option value="budou-diamond-20261119" data-job="11">武道家／ダイヤモンドアームズ（猛連撃・物理強打）</option>
+                      <option value="budou-lightning-20261119" data-job="11">武道家／ライトニングストライカー（爆裂回転脚・火属性）</option>
+                      <option value="budou-aura-20261119" data-job="11">武道家／オーラマスター（無双拳・感電）</option>
+                      <option value="princess-force-20261120" data-job="12">プリンセス／フォースクイーン（遠距離・物理強打）</option>
+                      <option value="princess-chaos-20261120" data-job="12">プリンセス／ケイオスクイーン（火ボトル）</option>
+                      <option value="princess-trans-20261120" data-job="12">プリンセス／トランスクイーン（健康バルーン・PT支援）</option>
+                      <option value="witch-action-20261120" data-job="13">リトルウィッチ／アクションスター（物理強打）</option>
+                      <option value="witch-entertainer-20261120" data-job="13">リトルウィッチ／エンターテイナー（光属性）</option>
+                      <option value="witch-idol-20261120" data-job="13">リトルウィッチ／スーパーアイドル（PT支援）</option>
                       <option value="necro-conjurer-20261201" data-job="14">ネクロマンサー／ストレンジコンジュラー（物理強打・召喚）</option>
                       <option value="necro-psychologist-20261201" data-job="14">ネクロマンサー／ウィキッドサイコロジスト（闇呪い）</option>
                       <option value="necro-tuner-20261201" data-job="14">ネクロマンサー／デモニックチューナー（幻影・耐久）</option>
+                      <option value="devil-bondage-20261120" data-job="15">悪魔／アンタッチャブルボンテージ（火鞭）</option>
+                      <option value="devil-contract-20261120" data-job="15">悪魔／アンジャストラバー（闇契約）</option>
+                      <option value="devil-arachno-20261120" data-job="15">悪魔／アラクノエンプレス（大地毒）</option>
+              <option value="soulbringer-wind-20261120" data-job="16">霊術師／シャーマンオブウィンド（大嵐・物理強打）</option>
+              <option value="soulbringer-controller-20261120" data-job="16">霊術師／ソウルコントローラー（乱切り・物理強打）</option>
+              <option value="soulbringer-spirit-20261120" data-job="16">霊術師／スピリットインプリケイショナ（火・PT支援）</option>
+                      <option value="champion-force-20261120" data-job="17">闘士／フォースグラップラー（鳳凰連破・範囲物理）</option>
+                      <option value="champion-rage-20261120" data-job="17">闘士／ダンシングレイジス（プラズマブラスト・物理強打）</option>
+                      <option value="champion-absorber-20261120" data-job="17">闘士／ファーストアブソーバ（ラストダンス・物理＋風）</option>
+                      <option value="opticalist-luminous-20261120" data-job="18">光奏師／ルミナスモナーク（光属性）</option>
+                      <option value="opticalist-crystal-20261120" data-job="18">光奏師／クリスタルオペレータ（物理強打）</option>
+                      <option value="opticalist-radiance-20261120" data-job="18">光奏師／ラディアンスコーディネーター（PT支援）</option>
+                      <option value="maid-majestic-20261120" data-job="19">メイド／マジェスティックサーバント（火属性）</option>
+                      <option value="maid-lunatic-20261120" data-job="19">メイド／ルナティックサーバント（範囲物理強打）</option>
+                      <option value="maid-argent-20261120" data-job="19">メイド／アージェントサーバント（単体物理強打）</option>
+                      <option value="demonsorceress-marshal-20261120" data-job="20">黒魔術師／ディアボリックレディ（兵器召喚）</option>
+                      <option value="demonsorceress-calamity-20261120" data-job="20">黒魔術師／オブセッショナルチェイサー（黒星・烙印）</option>
+                      <option value="demonsorceress-disk-20261120" data-job="20">黒魔術師／ラプチュラスエンチャントレス（円盤・魔力フィールド）</option>
+                       <option value="musket-rapid-20261120" data-job="21">マスケッティア／ラピッドデスペラード（キングメイト・物理強打）</option>
+                       <option value="musket-heater-20261120" data-job="21">マスケッティア／アブソリュートヒーター（火・武器ダメージ）</option>
+                       <option value="musket-enforcer-20261120" data-job="21">マスケッティア／アルティメットインフォサー（長銃・物理強打）</option>
+                       <option value="alchemist-burst-20261121" data-job="22">アルケミスト／バーストマニアック（火・爆破）</option>
+                       <option value="alchemist-homunculus-20261121" data-job="22">アルケミスト／ホムンクルスマイスター（大地・融合）</option>
+                       <option value="alchemist-chronicle-20261121" data-job="22">アルケミスト／クロニクルスカラー（水・疾病）</option>
+                       <option value="captain-whirlwind-20261121" data-job="23">キャプテン／ワールウィンド（範囲物理強打）</option>
+                       <option value="captain-raging-wave-20261121" data-job="23">キャプテン／レイジングウェーブ（水属性）</option>
+                       <option value="captain-chase-striker-20261121" data-job="23">キャプテン／チェイスストライカー（単体物理強打）</option>
+                       <option value="beastman-illusionary-20261121" data-job="24">獣人／イリュージョナリーアサルター（単体物理強打）</option>
+                       <option value="beastman-slashing-20261121" data-job="24">獣人／スラッシングスプリッター（光属性）</option>
+                       <option value="beastman-lustrous-20261121" data-job="24">獣人／ラストラスピアサー（反撃・耐久）</option>
+                       <option value="canonner-demise-20261121" data-job="25">キャノニア／デマイズモンガー（砲弾強化・物理強打）</option>
+                       <option value="canonner-solitary-20261121" data-job="25">キャノニア／ソリタリィフォース（火・光ターレット）</option>
+                       <option value="canonner-siege-20261121" data-job="25">キャノニア／スィージブロッサム（反動砲撃・物理強打）</option>
                     </select>
                     <button type="button" id="full-build-open" disabled>このビルドをセット</button>
                     <span id="full-build-status" role="status"></span>
@@ -5368,6 +5557,17 @@
               <h4>表示設定</h4>
               <table class="form-table"><tbody>
                 <tr>
+                  <td class="tdtext"><label for="startup-view">起動時の表示</label></td>
+                  <td>
+                    <select id="startup-view" aria-describedby="startup-view-error">
+                      <option value="last">前回の表示</option>
+                      <option value="simple">はじめから（簡易）</option>
+                      <option value="full">つづきから（詳細）</option>
+                    </select>
+                    <span id="startup-view-error" role="alert"></span>
+                  </td>
+                </tr>
+                <tr>
                   <td class="tdtext" style="width:140px;">オプション表記名</td>
                   <td>
                     <label class="tdtext" style="display:inline-flex; align-items:center; gap:4px; margin-right:16px; cursor:pointer;">
@@ -5392,6 +5592,16 @@
       </div>
 
       <br><br>
+        <br>
+        <br>
+        <br>
+        <br>
+        <br>
+        <br>
+        <br>
+        <br>
+        <br>
+        <br>
         <br>
         <br>
         <br>
@@ -5441,6 +5651,10 @@
 
 <dialog id="full-build-dialog" aria-labelledby="full-build-title" aria-describedby="full-build-warning">
   <h3 id="full-build-title"></h3>
+  <div id="quick-summary"></div>
+  <label class="enhance-choice"><input id="full-build-enhance" type="checkbox">
+    <span>装備を強化する<small>追加OP・Nx化・封印解放・解放変換・図案書・製錬</small></span>
+  </label>
   <p id="full-build-warning">職業・能力値・装着中の装備・スキル・装備外設定・計算設定・ブラウザーの保存を上書きします。適用前に現在の設定のダウンロードをおすすめします。</p>
   <label>インベントリ
     <select id="full-build-inventory">
@@ -5471,7 +5685,10 @@
     "./lib/inventory.js": "./lib/inventory.js?v=224cc3516bc2",
     "./lib/inventory_view.js": "./lib/inventory_view.js?v=5dc4b027ea89",
     "./lib/persistence.js": "./lib/persistence.js?v=f336d5a352db",
-    "./lib/stat_aggregator.js": "./lib/stat_aggregator.js?v=7239d80c5d57"
+    "./lib/stat_aggregator.js": "./lib/stat_aggregator.js?v=7239d80c5d57",
+    "./lib/op_convert.js": "./lib/op_convert.js?v=e105e92c675d",
+    "./lib/req_lv.js": "./lib/req_lv.js?v=c19b1b4ef840",
+    "./lib/native_option_defs.js": "./lib/native_option_defs.js?v=c626126d98a2"
   }
 }
 </script>
@@ -5579,6 +5796,7 @@ import {
   CONVERTER_LABELS as OC_CONVERTER_LABELS,
   CONVERTER_GRADE_REQUIRED as OC_GRADE_REQUIRED,
   loadOpConvertData,
+  loadNormalConverter,
   resolveItemCategory as ocResolveItemCategory,
   resolveItemGradeForConvert as ocResolveItemGrade,
   listOptionsForSlot as ocListOptionsForSlot,
@@ -5803,6 +6021,25 @@ async function refreshOptionNameDependentControls() {
 
 function bindSettingsEvents() {
   renderSettingsTab();
+  const startup = $('startup-view');
+  const key = 'rs-character-simulator.startup-view';
+  let saved = 'last';
+  try {
+    const value = localStorage.getItem(key);
+    if (value === 'simple' || value === 'full') saved = value;
+  } catch {}
+  startup.value = saved;
+  startup.addEventListener('change', () => {
+    const error = $('startup-view-error');
+    try {
+      localStorage.setItem(key, startup.value);
+      saved = startup.value;
+      error.textContent = '';
+    } catch {
+      startup.value = saved;
+      error.textContent = '起動時の表示を保存できませんでした。';
+    }
+  });
   document.querySelectorAll('input[name="setting-option-name-mode"]').forEach((el) => {
     el.addEventListener('change', () => {
       if (el.checked) applyOptionNameModeChange(el.value).catch((e) => console.warn('[settings] apply failed:', e));
@@ -5859,7 +6096,7 @@ const JOB_SKILL_SIMULATOR_MAP = {
   21: { file: 'musket',     isBack: false }, 
   22: { file: 'musket',     isBack: true  }, 
   23: { file: 'captain',    isBack: false }, 
-  25: { file: 'captain',    isBack: true  }, 
+  25: { file: 'captain',    isBack: true, stateKey: 'canonner' }, 
 };
 function skillSimUrlForJob(jobId) {
   const m = JOB_SKILL_SIMULATOR_MAP[Number(jobId)];
@@ -6584,7 +6821,7 @@ function getSeirenFamilyUnit(familyId) {
   const statId = fam.stat?.id || (Array.isArray(fam.stat?.stats) ? fam.stat.stats[0] : null);
   if (!statId) return '';
   const stat = loader.master?.statTypes?.stats?.[statId];
-  return (stat && stat.unit) ? String(stat.unit) : '';
+  return stat?.unit || (/[％%]/.test(fam.firstTierEffect) ? '%' : '');
 }
 
 function buildSeirenOptionList(pool, stage) {
@@ -7717,6 +7954,7 @@ function findFreeRingSlot() {
 }
 
 
+const LOTTO_RING_IDS = new Set([14407, 14408, 14409, 14481, 14482, 14483]);
 function enforceSoloRingLimit(items = [...inventory.items()]) {
   const maxAllowed = (Titles.computeBonus().soloRingMaxAllowed) || 1;
   const ancientEquipped = [];
@@ -7734,20 +7972,22 @@ function enforceSoloRingLimit(items = [...inventory.items()]) {
   const byId = new Map();
   for (const inv of items) {
     if (!inv.equippedSlot) continue;
-    if (!isSoloEquipRing(inv.itemId)) continue;
-    const arr = byId.get(inv.itemId) || [];
+    const id = Number(inv.itemId);
+    if (!LOTTO_RING_IDS.has(id) && !isSoloEquipRing(id)) continue;
+    const arr = byId.get(id) || [];
     arr.push(inv);
-    byId.set(inv.itemId, arr);
+    byId.set(id, arr);
   }
-  for (const [, arr] of byId) {
-    if (arr.length <= maxAllowed) continue;
+  for (const [id, arr] of byId) {
+    const limit = LOTTO_RING_IDS.has(id) ? 1 : maxAllowed;
+    if (arr.length <= limit) continue;
 
     arr.sort((a, b) => {
       const na = Number(String(a.equippedSlot || 'ring_0').replace(/[^0-9]/g, '')) || 0;
       const nb = Number(String(b.equippedSlot || 'ring_0').replace(/[^0-9]/g, '')) || 0;
       return nb - na;
     });
-    const toRemove = arr.length - maxAllowed;
+    const toRemove = arr.length - limit;
     for (let i = 0; i < toRemove; i++) arr[i].equippedSlot = null;
   }
 }
@@ -7782,13 +8022,16 @@ async function equipInvItem(inv) {
       setSessionStatus('指スロット 10 個すべて埋まっています');
       return;
     }
-  } else if (isSoloEquipRing(inv.itemId)) {
-    
+  } else if (LOTTO_RING_IDS.has(Number(inv.itemId)) || isSoloEquipRing(inv.itemId)) {
     const maxAllowed = (Titles.computeBonus().soloRingMaxAllowed) || 1;
     const sameIdEquipped = [];
     for (const other of inventory.items()) {
       if (other === inv) continue;
       if (other.equippedSlot && Number(other.itemId) === Number(inv.itemId)) sameIdEquipped.push(other);
+    }
+    if (sameIdEquipped.length && LOTTO_RING_IDS.has(Number(inv.itemId))) {
+      setSessionStatus('同じ種類のロト指は1個まで装備できます');
+      return;
     }
     if (sameIdEquipped.length >= maxAllowed) {
       const msg = maxAllowed === 1
@@ -7887,6 +8130,23 @@ async function renderEquipSlots() {
       icon.onerror = () => { icon.style.display = 'none'; };
     }
   }
+  if (document.documentElement?.dataset?.view === 'simple') renderQuickItems();
+}
+
+function renderQuickItems() {
+  const items = $('quick-items');
+  const sources = document.querySelectorAll('.equip-slot[data-inv-slot] .slot-icon[src]');
+  const icons = Array.from(sources, (icon, index) => {
+    const slot = icon.closest('.equip-slot');
+    const img = items.children[index] || document.createElement('img');
+    const label = slot.getAttribute('aria-label').replace(/を外す$/, '');
+    if (img.alt !== label) img.alt = img.title = label;
+    if (img.src !== icon.src) img.src = icon.src;
+    img.classList.toggle('invalid', slot.classList.contains('is-ng'));
+    return img;
+  });
+  if (items.childElementCount === icons.length) return;
+  items.replaceChildren(...icons);
 }
 
 
@@ -8128,6 +8388,15 @@ function buildItemDetailHtml(inv, rec, character) {
     
     const nativeHtml = renderShopGameNative(slot, inv, loader, rec.id);
     if (nativeHtml != null) { html += nativeHtml; continue; }
+    if (slot.familyId == null && slot.opId != null && Array.isArray(slot.vals)) {
+      const tpl = optionTemplateDisplayText(slot.opId, isNx ? 'item.nxoption' : 'item.option');
+      if (!tpl) continue;
+      const opHtml = formatOpText(tpl, slot.vals, nativeOptionExtra(slot.opId));
+      const sealed = isNx && nxPos >= unlockedCount;
+      const label = isNx ? ` <span class="idp-nx-label">${sealed ? '[封印中]' : '[Nx]'}</span>` : '';
+      html += `<span class="idp-op${isNx ? ' is-nx' : ''}${sealed ? ' is-sealed' : ''}">- ${opHtml}${label}</span>`;
+      continue;
+    }
     if (isNx && nxPos >= unlockedCount) {
       const info0 = resolveOpDisplayInfo(slot.familyId, slot.value);
       html += `<span class="idp-op is-nx is-sealed">- ${esc(info0.name)} <span style="font-size:10.5px">[封印中]</span></span>`;
@@ -8700,7 +8969,7 @@ function sumOpsByCode(equippedList, LvTemp, character) {
     const vals = Array.isArray(op.vals) ? op.vals : (Array.isArray(op.revisions) ? op.revisions : []);
     const raw = vals[idx];
     if (Array.isArray(raw)) return Number(raw[0]) || 0;
-    const template = Op.getDisplayTemplate(op.opId, 'item.option') || '';
+    const template = (Op.getDisplayTemplate(op.opId, 'item.option') || '').replaceAll('[+', '[');
     const divided = template.includes(`[${idx}.1%]`) || template.includes(`[${idx}.1％]`);
     return (Number(raw) || 0) / (divided ? 10 : 1);
   };
@@ -13596,8 +13865,11 @@ let skillFramePending = null;
 const SKILL_TRANS_TYPE_IDS  = [900, 1000, 1100, 1200, 1300];
 const SKILL_TRANS_LEVEL_IDS = [901, 1001, 1101, 1201, 1301];
 const SKILL_BRIDGE_CHANNEL = 'rs-character-simulator.skill.v1';
-const NECRO_SKILL_LAYOUT = 'necro-awakenings-2024';
-const SKILL_VALID_FILES = new Set(Object.values(JOB_SKILL_SIMULATOR_MAP).map((m) => m.file));
+const SKILL_LAYOUTS = new Map([
+  ['musket', 'musket-awakenings-2026'],
+  ['necro', 'necro-awakenings-2024'],
+]);
+const SKILL_VALID_FILES = new Set(Object.values(JOB_SKILL_SIMULATOR_MAP).map((m) => m.stateKey ?? m.file));
 
 function clampSkillIndex(value) {
   const n = Math.floor(Number(value) || 0);
@@ -13607,7 +13879,7 @@ function clampSkillIndex(value) {
 function normalizeSkillState(raw, file) {
   const state = { rebirth: 0, mq1: 0, mq2: 0, questBonus: '', ids: {}, trans: {} };
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return state;
-  if (file === 'necro' && raw.layout === NECRO_SKILL_LAYOUT) state.layout = raw.layout;
+  if (raw.layout && raw.layout === SKILL_LAYOUTS.get(file)) state.layout = raw.layout;
   state.rebirth = clampSkillIndex(raw.rebirth);
   state.mq1 = clampSkillIndex(raw.mq1);
   state.mq2 = clampSkillIndex(raw.mq2);
@@ -13648,9 +13920,9 @@ function handleSkillFrameMessage(event) {
   const msg = event.data;
   if (!msg || msg.channel !== SKILL_BRIDGE_CHANNEL || !SKILL_VALID_FILES.has(msg.file)) return;
   const job = JOB_SKILL_SIMULATOR_MAP[readSelectedJobId()];
-  if (msg.file !== job?.file) return;
+  if (msg.file !== (job?.stateKey ?? job?.file)) return;
   if (msg.file !== skillFrameLoaded && msg.file !== skillFrameExpected) return;
-  if (msg.file === 'necro' && msg.state?.layout !== skillStates[msg.file]?.layout) return;
+  if (SKILL_LAYOUTS.has(msg.file) && msg.state?.layout !== skillStates[msg.file]?.layout) return;
   if (msg.type === 'ready') {
     if (skillStates[msg.file]) postSkillRestore(frame, msg.file, skillStates[msg.file]);
     return;
@@ -13670,9 +13942,9 @@ async function refreshSkillFrame() {
   const jobId = Number($('ch-job').value) || 0;
   const m = JOB_SKILL_SIMULATOR_MAP[jobId];
   if (!m) return;
-
+  
   const fullUrl = `${SKILL_SIM_BASE}skill_${m.file}2023.html${m.isBack ? '?' : ''}`;
-  const stateKey = m.file;
+  const stateKey = m.stateKey ?? m.file;
   const layout = skillStates[stateKey]?.layout;
   const frameKey = layout ? fullUrl + '#' + layout : fullUrl;
   if (stateKey === skillFrameLoaded && frameKey === skillFrameLoadedUrl) return;
@@ -13681,7 +13953,7 @@ async function refreshSkillFrame() {
   skillFramePending = (async () => {
     try {
       const srcdoc = await buildSkillSrcdoc(m, layout);
-
+      
       await new Promise((resolve) => {
         frame.addEventListener('load', resolve, { once: true });
         frame.removeAttribute('src');
@@ -13692,7 +13964,7 @@ async function refreshSkillFrame() {
       const saved = skillStates[stateKey];
       if (saved) postSkillRestore(frame, stateKey, saved);
     } catch (err) {
-      if (layout) {
+      if (stateKey === 'canonner') {
         console.warn('skill simulator fetch failed:', err);
         frame.removeAttribute('src');
         frame.srcdoc = '<p lang="ja">スキルを読み込めませんでした。</p>';
@@ -13712,6 +13984,37 @@ async function refreshSkillFrame() {
 }
 
 const SOKOMIN_BASE = 'https://sokomin.github.io/';
+const KNIGHT_SKILL_NAMES = `
+<script>
+  if (typeof SS !== 'undefined') {
+    if (SS[5]?.[0] === 'ストレートクラッカー') SS[5][0] = 'ミラージュストライク';
+    if (SS[58]?.[0] === 'クロスクラッカー') SS[58][0] = 'ミラージュバースト';
+  }
+<\/script>`;
+const MAID_SKILL_NAMES = `
+<script>
+  if (typeof SS !== 'undefined') {
+    if (SS[14]?.[0] === 'ブルームスパイラル') SS[14][0] = '燃える心';
+    if (SS[52]?.[0] === 'サイクロンブルーム') SS[52][0] = '燃え上がる心';
+  }
+<\/script>`;
+const MUSKET_AWAKENING_ROWS = `
+<script>
+  JN[5] = 'アルティメットインフォサー';
+  SS[6][0] = 'ロープアクション';
+  SS[14][0] = 'チップフォーユー';
+  Object.assign(SS, {
+    51: ["フォーカシングアラウンド", 6, 5, 50, 0, 50, 0, 1, 0, 1, 0, 1, 627],
+    52: ["キングメイト", 6, 11, 50, 0, 50, 0, 1, 0, 1, 0, 1, 608],
+    53: ["クロスレンジ", 6, 12, 50, 0, 50, 0, 1, 0, 1, 0, 1, 609],
+    54: ["エクスプローシブデバイス", 6, 15, 50, 0, 50, 0, 1, 0, 1, 0, 1, 885],
+    55: ["カーテンタイム", 6, 7, 50, 0, 50, 0, 1, 0, 1, 0, 1, 765],
+    56: ["ヘビーバミングオプレス", 6, 9, 50, 0, 50, 0, 1, 0, 1, 0, 1, 886],
+    57: ["ターゲットマーク", 6, 3, 50, 0, 50, 0, 1, 0, 1, 0, 1, 624],
+    58: ["グラインディングポイント", 6, 18, 50, 0, 50, 0, 1, 0, 1, 0, 1, 615],
+    59: ["ドゥームズデー", 6, 20, 50, 0, 50, 0, 1, 0, 1, 0, 1, 618]
+  });
+<\/script>`;
 const NECRO_AWAKENING_ROWS = `
 <script>
   Object.assign(SS, {
@@ -13741,12 +14044,55 @@ const NECRO_AWAKENING_ROWS = `
     59: ["闇よりの使徒", 6, 8, 50, 0, 50, 0, 1, 0, 1, 0, 1]
   });
 <\/script>`;
+const CANONNER_AWAKENINGS = [
+  { name: 'デマイズモンガー', ids: [2074, 2075, 2076] },
+  { name: 'ソリタリィフォース', ids: [2078, 2079, 2080] },
+  { name: 'スィージブロッサム', ids: [2082, 2083, 2084] },
+];
+const CANONNER_AWAKENING_START = 60;
+const CANONNER_NORMAL_START = 26;
+
+async function buildCannonerSkillRows() {
+  const current = DamageCalc.getSkillDb();
+  const db = current?.jobId === 25 && current.normal && current.awake
+    ? current : await DamageCalc.fetchSkillDb(25);
+  const normal = new Map(db?.normal?.skills.map((skill) => [skill.id, skill]));
+  const awake = new Map(db?.awake?.skills.map((skill) => [skill.id, skill]));
+  const normalRows = Array.from({ length: 25 }, (_, index) => normal.get(2048 + index));
+  const awakeRows = CANONNER_AWAKENINGS.flatMap(({ ids }) => ids.map((id) => awake.get(id)));
+  if ([...normalRows, ...awakeRows].some((skill) => !skill)) throw Error('スキルデータを読み込めません');
+  const indices = new Map(normalRows.map(({ name }, index) => [name, CANONNER_NORMAL_START + index]));
+  const makeRow = (skill, isAwake) => {
+    const row = [skill.name, isAwake ? 6 : skill.difficulty, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const requirements = [...skill.prerequisites.matchAll(/([^\[\]]+)\[(\d+)\]/g)];
+    requirements.forEach(([, name, level], index) => {
+      const prerequisite = indices.get(name.trim());
+      if (prerequisite == null || index > 4) throw Error('スキルの前提を読み込めません');
+      row[2 + index * 2] = prerequisite;
+      row[3 + index * 2] = Number(level);
+    });
+    return row;
+  };
+  const rows = Object.fromEntries([
+    ...normalRows.map((skill, index) => [CANONNER_NORMAL_START + index, makeRow(skill, false)]),
+    ...awakeRows.map((skill, index) => [CANONNER_AWAKENING_START + index, makeRow(skill, true)]),
+  ]);
+  const names = CANONNER_AWAKENINGS.map(({ name }) => name);
+  return `<script>Object.assign(SS, ${JSON.stringify(rows).replaceAll('<', '\\u003c')});
+    JN.splice(6, 3, ...${JSON.stringify(names)});<\/script>`;
+}
+
 async function buildSkillSrcdoc(m, layout) {
-  const necro = layout === NECRO_SKILL_LAYOUT;
 
   const baseUrl = `${SKILL_SIM_BASE}skill_${m.file}2023.html`;
   const fullUrl = baseUrl + (m.isBack ? '?' : '');
-  const res = await fetch(fullUrl);
+  const canonner = m.stateKey === 'canonner';
+  const necro = layout === SKILL_LAYOUTS.get('necro');
+  const layoutRows = necro ? NECRO_AWAKENING_ROWS : layout ? MUSKET_AWAKENING_ROWS : '';
+  const [res, canonnerRows] = await Promise.all([
+    fetch(fullUrl),
+    canonner ? buildCannonerSkillRows() : '',
+  ]);
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${fullUrl}`);
   const html = await res.text();
   const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -13757,8 +14103,6 @@ async function buildSkillSrcdoc(m, layout) {
     if (label?.nodeType === Node.TEXT_NODE) label.textContent = label.textContent.replace('レベル:', '必要Lv:');
   }
 
-
-  
   const backFix = m.isBack ? `
 <script>
   (function () {
@@ -13774,10 +14118,15 @@ async function buildSkillSrcdoc(m, layout) {
 <script>
   (function () {
     var CHANNEL = ${JSON.stringify(SKILL_BRIDGE_CHANNEL)};
-    var FILE = ${JSON.stringify(m.file)};
+    var FILE = ${JSON.stringify(m.stateKey ?? m.file)};
     var LAYOUT = ${JSON.stringify(layout)};
     var TRANS_TYPES = ${JSON.stringify(SKILL_TRANS_TYPE_IDS)};
     var TRANS_LEVELS = ${JSON.stringify(SKILL_TRANS_LEVEL_IDS)};
+    var awakeningIds = ${JSON.stringify(canonner
+      ? CANONNER_AWAKENINGS.map((_, index) => CANONNER_AWAKENING_START + 3 * index)
+      : necro ? [51, 54, 57, 60, 63, 66]
+      : m.file === 'opticalist' && m.isBack ? [60, 63, 66]
+      : m.file === 'captain' && !m.isBack ? [51, 54, 57, 60, 63, 66] : [])};
     var sendTimer = null;
     var initialState;
     var lastState;
@@ -13814,15 +14163,17 @@ async function buildSkillSrcdoc(m, layout) {
     }
     function restore(state) {
       state = state && typeof state === 'object' ? state : {};
-      if (LAYOUT && typeof SkillReset === 'function') SkillReset();
+      if (awakeningIds.length && typeof SkillReset === 'function') SkillReset();
       setIndex('Rebirth', state.rebirth);
       setIndex('MQ1Skill', state.mq1);
       setIndex('MQ2Skill', state.mq2);
       var a21 = document.querySelector('input[name="a21"]');
       if (a21) a21.value = String(state.questBonus || '').slice(0, 64);
       for (var n = 1; n <= 68; n++) setIndex('id' + n, state.ids && state.ids[n]);
-      if (LAYOUT && typeof Awake === 'function') {
-        var exclusiveSkills = [51, 54, 57, 60, 63, 66].filter(function (id) { return selectedIndex('id' + id) === 1; });
+      if (awakeningIds.length && typeof Awake === 'function') {
+        var exclusiveSkills = awakeningIds.filter(function (id) {
+          return selectedIndex('id' + id) === 1;
+        });
         if (exclusiveSkills.length === 1) Awake(exclusiveSkills[0]);
       }
       TRANS_TYPES.forEach(function (id) {
@@ -13889,7 +14240,7 @@ async function buildSkillSrcdoc(m, layout) {
 <link rel="stylesheet" href="${SOKOMIN_BASE}styles.css">
 <script src="${SOKOMIN_BASE}design/jquery-3.4.1.min.js"><\/script>
 <script>var rswitch = true;<\/script>
-<script src="js2023/skill_${m.file}.js"><\/script>${necro ? NECRO_AWAKENING_ROWS : ''}
+<script src="js2023/skill_${m.file}.js"><\/script>${m.isBack ? '' : ({ knight: KNIGHT_SKILL_NAMES, maid: MAID_SKILL_NAMES })[m.file] ?? ''}${layoutRows}${canonnerRows}
 <style>
   html, body { margin: 0; padding: 0; background: #f7f3ea; }
   .main-background {
@@ -16414,11 +16765,125 @@ function validateFullBuild(data, job) {
   }
 }
 
-async function applyFullBuild(option, keepInventory) {
+async function loadFullBuild(option) {
   const response = await fetch(`./data/full-builds/${option.value}.json`);
   if (!response.ok) throw Error('ビルドを取得できません');
   const data = await response.json();
   validateFullBuild(data, Number(option.dataset.job));
+  return data;
+}
+
+function fillTemplateOptions(entry, rec, level, magic) {
+  const kind = ({55:'爪武器', 80:'チェインアンカー'})[rec.kind] || kindName(rec.kind);
+  const main = magic ? 18 : 14;
+  const candidates = [
+    ...(entry.equippedSlot === 'weapon' ? [magic ? [145,45] : [21,135]] : []),
+    [main], [41,30], [104,3], [26,50], [16], [15], [20], [26,20], [41,15], [26,8], [magic ? 4 : 0,10], [2,3],
+  ];
+  const options = [];
+  for (const [familyId, value] of candidates) {
+    const tier = value == null
+      ? OpPrefix.getFamily(familyId)?.tiers.find(t => t.effect.includes('+1/レベル [2~3]'))
+      : OpPrefix.findTier(familyId, value);
+    if (!tier?.equipKinds.includes(kind) || tier.gradeClass !== 'normal') continue;
+    options.push(value == null ? {familyId, rowId:tier.id, addValue:1, divisor:3} : {familyId, rowId:tier.id, value});
+  }
+  for (let i = 0; i < 3; i++) {
+    if (entry.ops[i]) continue;
+    const used = new Set(entry.ops.map(op => op?.familyId));
+    for (const op of [...options.filter(o => !used.has(o.familyId)), ...options.filter(o => used.has(o.familyId))]) {
+      entry.ops[i] = {...op};
+      if (computeItemRequiredLv(rec, entry) <= level) break;
+      entry.ops[i] = null;
+    }
+  }
+}
+
+function templateSeiren(slot, stage, magic, element) {
+  const attack = magic ? 145 : 21;
+  const weaken = {fire:132, water:133, wind:134, earth:135, light:136, dark:137};
+  const picks = {weapon:[attack,41], neck:[magic ? 4 : 0,weaken[element] ?? 132], head:[27,69], back_ear:[2,68],
+    waist:[27,26], hand:[attack,41], body:[27,26], foot:[1,40]};
+  return picks[slot].map((familyId, index) => {
+    const pool = SEIREN_DATA.parts[slot][index ? 5 : 1];
+    const ei = pool.findIndex(row => row.names.some(n => n.familyId === familyId));
+    const row = pool[ei];
+    const ni = row.names.findIndex(n => n.familyId === familyId);
+    const nm = row.names[ni];
+    const value = (nm.tiers || row.tiers).middle[stage - 1];
+    if (!Number.isFinite(value)) throw Error('製錬の補正値が見つかりません');
+    return {familyId, value, name:nm.name, seirenName:nm.name, seirenTier:'middle',
+      seirenSel:`ent:${ei}:nm:${ni}:tier:middle`};
+  });
+}
+
+async function enhancedEquipment(source, level, magic) {
+  await Promise.all([loadNormalConverter(), loadScrollDb(), loadSeirenData(), ...source.map(e => Item.get(e.itemId))]);
+  if (!SEIREN_DATA?.parts?.weapon) throw Error('製錬データを取得できません');
+  const entries = structuredClone(source);
+  const element = entries.find(e => e.equippedSlot === 'sub_weapon')?.arcana?.key?.split('_')[0];
+  const pairs = new Map();
+  const normalize = name => name.replace(/[\s・]/g, '');
+  for (const entry of entries) {
+    const slot = entry.equippedSlot;
+    if (!slot || slot === 'sub_weapon') continue;
+    let rec = await Item.get(entry.itemId);
+    if (!rec) throw Error('装備が見つかりません');
+    if (!rec.nxAvailable && !pairs.has(rec.id)) {
+      const chunk = await loader.getItemChunk(rec.kind);
+      const name = normalize(rec.name) + '[Nx]';
+      const matches = Object.values(chunk.items).filter(r =>
+        r.kind === rec.kind && r.nxAvailable && normalize(r.name) === name);
+      pairs.set(rec.id, matches.length === 1 ? matches[0] : null);
+    }
+    const nx = pairs.get(rec.id);
+    if (nx && computeItemRequiredLv(nx, {...entry, nxUnlockedCount:4}) <= level) {
+      rec = nx;
+      entry.itemId = nx.id;
+      entry.revisions = [0,1,2].map(i => {
+        const range = nx.revisions?.[i];
+        return range ? Math.min(range[1], Math.max(range[0], entry.revisions[i])) : 0;
+      });
+    }
+    if (rec.nxAvailable) {
+      const slots = rec.opSlots.filter(s => s.slotKind === 'nxop' || s.slotKind === 'long_nxop');
+      entry.nxActive = true;
+      entry.nxUnlockedCount = Math.max(0, ...slots.map(s => s.pos + 1));
+      
+      const second = slots.find(s => s.pos === 1);
+      if (second && second.opId >= 0 && second.opId <= 6 && !entry.nxUnlockedOps?.[1]) {
+        const cat = ocResolveItemCategory(rec, 'normal');
+        const grade = ocResolveItemGrade(rec);
+        const name = magic ? '知識比率上昇' : '力比率上昇';
+        const option = ocListOptionsForSlot('normal', cat, grade, 2).find(o => o.prob > 0 && o.name === name);
+        const op = option && buildOpConvertSlot(option, 'normal');
+        if (op?.familyId === (magic ? 18 : 14) && Math.floor(level / op.divisor) > second.vals[0]) {
+          entry.nxUnlockedOps ??= [null,null,null,null];
+          entry.nxUnlockedOps[1] = {name, value:option.value, converter:'normal'};
+        }
+      }
+    }
+    fillTemplateOptions(entry, rec, level, magic);
+    if (isSeirenTarget(rec) && !entry.seirenStage) {
+      entry.seirenStage = level >= 2000 ? 8 : level >= 1500 ? 7 : 5;
+      entry.seirenOps = templateSeiren(slot, entry.seirenStage, magic, element);
+    }
+    if (isScrollableForItem(rec) && !entry.scroll) {
+      const id = ['waist','body'].includes(slot) ? 'nintaiseshimono' : magic ? 'shousatsuseshimono' : 'kitaeshimono';
+      const def = scrollById(id);
+      if (!def) throw Error('図案書が見つかりません');
+      if (scrollAllowedForItem(def, rec)) entry.scroll = {type:def.type, id, stage:3};
+    }
+  }
+  return entries;
+}
+
+async function applyFullBuild(option, keepInventory, draft, magic) {
+  let data = draft || await loadFullBuild(option);
+  if (draft) validateFullBuild(data, Number(option.dataset.job));
+  if ($('full-build-enhance').checked) {
+    data = {...data, inventory:await enhancedEquipment(data.inventory, data.character.realLv, magic ?? isMagicBuild(data))};
+  }
   const prepared = await prepareSnapshot(data);
   if (prepared.calculationDataFailures.length) throw Error('装備外のデータを取得できません');
   for (const entry of data.inventory) {
@@ -16441,8 +16906,9 @@ async function applyFullBuild(option, keepInventory) {
   for (const slot of data.minipet?.slots || []) {
     if (!slot?.petId) continue;
     const pet = getMinipetById(slot.petId);
+    const skills = getMinipetAllSkillsForPet(pet);
     if (!pet || Object.entries(slot.skillLevels || {}).some(([name, level]) =>
-      !pet.skills.some((skill) => skill.name === name && Number.isInteger(level) && level >= 0 && level <= skill.maxLv))) {
+      !skills.some((skill) => skill.name === name && Number.isInteger(level) && level >= 0 && level <= skill.maxLv))) {
       throw Error('ミニペットまたはスキルが見つかりません');
     }
   }
@@ -16500,6 +16966,490 @@ async function applyFullBuild(option, keepInventory) {
   }
 }
 
+async function fitQuickLevel(data, level) {
+  const {job, rebirth, base} = data.character;
+  const floor = computeBaseStatFloor(job, level, loader);
+  const records = await Promise.all(data.inventory.map(entry => Item.get(entry.itemId)));
+  let removed = 0;
+  for (const [i, entry] of data.inventory.entries()) {
+    if (!entry.equippedSlot) continue;
+    const record = records[i];
+    if (!record) throw Error('装備が見つかりません');
+    for (const key of STAT_KEYS) floor[key] = Math.max(floor[key], record.req?.st?.[key] || 0);
+    
+    for (let j = (entry.ops?.length || 0) - 1; j >= 0 && computeItemRequiredLv(record, entry) > level; j--) {
+      if (!entry.ops[j]) continue;
+      entry.ops[j] = null;
+      removed++;
+    }
+    if (computeItemRequiredLv(record, entry) > level) throw Error('装備の必要レベルを満たしていません');
+  }
+  const target = clampBaseStatsToFloor(base, floor);
+  let available = computeAvailablePoints(job, level, rebirth).total - statTotal(floor);
+  if (available < 0) throw Error('装備の必要能力値を満たしていません');
+  let weight = statTotal(target) - statTotal(floor);
+  if (weight > available) {
+    for (const key of STAT_KEYS) {
+      const extra = target[key] - floor[key];
+      const points = weight ? Math.round(available * extra / weight) : 0;
+      target[key] = floor[key] + points;
+      available -= points;
+      weight -= extra;
+    }
+  }
+  data.character = {...data.character, realLv:level, base:target};
+  return removed;
+}
+
+function quickStonePlan(magic, stage) {
+  const stones = newStones();
+  const picks = {
+    neural: [magic ? 10 : 9, 13],
+    plane: [magic ? 1 : 0, 11],
+    phase: [magic ? 6 : 5, magic ? 1 : 0],
+  };
+  for (const cat of STONE_CATEGORIES) {
+    if (!stoneIsUnlocked(stones, cat)) continue;
+    const row = stones[cat.key];
+    row.stage = stage;
+    
+    const [primary, secondary] = picks[cat.key];
+    row.skills[primary] = 3;
+    if (stage === 10) row.skills[secondary] = 2;
+  }
+  return stones;
+}
+
+function isMagicBuild({character, titles}) {
+  return titles.limitBreakMagicLv === titles.limitBreakPhysLv
+    ? character.base.int > character.base.str : titles.limitBreakMagicLv > titles.limitBreakPhysLv;
+}
+
+function quickMinipetOptions(slot) {
+  const mutant = getMinipetById(slot.petId);
+  if (!mutant?.category) throw Error('突然変異ミニペットが見つかりません');
+  
+  const element = mutant.id === 'mutant-yang' ? 'light' : mutant.element;
+  const family = {fire:'nature', dark:'nature', light:'divine', illusion:'divine'}[element] || 'spirit';
+  function evolved(form, level, rank, label) {
+    const pet = minipetDb.pets.find(p => p.element === element && p.form === form);
+    if (!pet || level > getMinipetMaxLevel(pet)) throw Error('進化形が見つかりません');
+    const skills = getMinipetAllSkillsForPet(pet);
+    const skillLevels = {};
+    
+    for (const skill of skills) {
+      if (!MINIPET_SKILL_EFFECTS[skill.name] && !(form !== family && pet.skills.includes(skill))) continue;
+      skillLevels[skill.name] = Math.min(rank, skill.maxLv);
+    }
+    for (const skill of skills) {
+      if (!skillLevels[skill.name] || !skill.prereq) continue;
+      const {name, lv} = skill.prereq;
+      skillLevels[name] = Math.max(skillLevels[name] || 0, lv);
+    }
+    const companion = {petId:pet.id, pickElement:element, pickForm:form, level, skillLevels};
+    if (minipetUsedSp(companion) > minipetMaxSp(level)) throw Error('ミニペットのSPが不足しています');
+    return [pet.name, 'Lv' + level + '（' + label + '）', {slots:[companion]}];
+  }
+  return [
+    evolved(family, 100, 3, '1次進化'),
+    evolved(family + '2', 150, 5, '2次進化'),
+    [mutant.name, 'Lv150（突然変異）', {slots:[{...slot, level:150}]}],
+  ];
+}
+
+function quickCreatureSets(creature, magic) {
+  
+  const passives = {
+    '0134':['sub1','8','77'],   '0180':['sub2','78','9'],
+    '0218':['sub1','77','8'],   '0258':['sub2','73','58'],
+    '0260':['sub1','42','40'],  '0133':['sub2','40','41'],
+    '0204':['sub2','41','80'],  '0122':['sub1','77','1'],
+    '0261':['sub2','77','75'],  '0235':['sub2','66','73'],
+    '0274':['sub2','77','75'],  '0222':['sub1','72','71'],
+    '0101':['sub1','87','46'],  '0216':['sub2','66','71'],
+  };
+  
+  const preset = creature?.equipped?.map(i => creature.inventory?.[i]);
+  const members = preset?.length === 4 && preset.every(s => passives[s?.id] && CREATURE_AWAKEN_MAX[s.baseRank])
+    ? preset
+    : (magic
+      ? [['0134','LR'], ['0180','SR'], ['0218','LR'], ['0258','SR']]
+      : [['0260','LR'], ['0133','LR'], ['0204','LR'], ['0122','SR']]
+    ).map(([id, baseRank]) => ({id, baseRank, level:CREATURE_MAX_LEVEL_BY_RANK[baseRank]}));
+  function formation(convert, unlocked = 0) {
+    const inventory = members.map(({id, baseRank, level}, i) => {
+      const slot = {id, baseRank, level};
+      if (!convert) return slot;
+      const [role, target, third] = passives[id];
+      slot.override = {[role]:target};
+      if (i < unlocked) {
+        const cap = CREATURE_AWAKEN_MAX[baseRank];
+        slot.awaken = {main:cap.main, sub1:cap.sub, sub2:cap.sub};
+        slot.override.sub3 = third;
+      }
+      return slot;
+    });
+    return {inventory, equipped:[0,1,2,3]};
+  }
+  return {native:formation(false), converted:formation(true), main:formation(true, 1), all:formation(true, 4)};
+}
+
+const QUICK_BOOK_RATES = [10, 20, 40, 80, 100];
+
+function quickCreatureBookOptions() {
+  const entries = getCreatureBookEntries();
+  const rank = name => entries.filter(c => c.rank === name);
+  function alternate(a, b) {
+    const pair = [];
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      if (a[i]) pair.push(a[i]);
+      if (b[i]) pair.push(b[i]);
+    }
+    return pair;
+  }
+  const sr = rank('SR'), hr = rank('HR'), normal = rank('N');
+  const order = [...alternate(sr, hr), ...alternate(rank('R'), normal), ...rank('LR'), ...rank('GR')];
+  if (sr.length < 5 || hr.length < 5 || normal.length < 10 || order.length !== CREATURE_BOOK_ELIGIBLE_IDS.size) {
+    throw Error('クリーチャー図鑑の登録対象を取得できません');
+  }
+  const book = (count, source = order) => ({
+    registered:Object.fromEntries(source.slice(0, count).map(c => [c.id, true])),
+  });
+  return [
+    ['SR・HR 10体', '各5体', book(10)],
+    ['N 10体', '', book(10, normal)],
+    ['混合30体', 'SR・HR・R・N', book(30)],
+    ...QUICK_BOOK_RATES.map(rate => {
+      const count = Math.round(entries.length * rate / 100);
+      return [rate + '%', count + '体', book(count)];
+    }),
+  ];
+}
+
+function quickQuestions(data) {
+  const {character, pet, minipet, titles} = data;
+  const magic = isMagicBuild(data);
+  const [file, skill] = Object.entries(data.skills)[0];
+  const skillCount = Object.values(skill.ids).filter(level => level > 0).length;
+  const steps = [];
+  function tiers(title, key, emptyLabel, options, empty = null, recommended = 2) {
+    steps.push({title, key, recommended, choices:[
+      [emptyLabel, '', {[key]:empty}],
+      ...options.map(([label, hint, value, note]) => [label, hint, {[key]:value}, note]),
+    ]});
+  }
+  steps.push({title:'スキルを自動で振る', recommended:0, choices:[
+    ['おすすめの配分', skillCount + 'スキル'],
+    ['あとで自分で振る', '未振り', {skills:{[file]:{...skill, ids:{}, trans:{}}}}],
+  ]});
+  tiers('フェーズストーン', 'character', '錬成せずに旅立つ', [
+    ['ニュートラルストーンを錬成', '7-0-0', {...character, stones:quickStonePlan(magic, 7)}, '無課金で第7段階を目指す'],
+    ['三種のストーンを錬成', '10-10-10', {...character, stones:quickStonePlan(magic, 10)}, '各10段階まで。まとまった課金を想定'],
+  ], {...character, stones:null}, 1);
+  tiers('ギルド補正', 'guild', '補正を受けない', [
+    ['ギルドLv10', '新入・HPとCP', {guildLv:10, position:'new', skills:{bodybuilding:1, mental:1}}],
+    ['ギルドLv100', '一般・HPとCP、能力値', {guildLv:100, position:'regular', skills:{
+      bodybuilding:3, mental:3, 'attack-training':2, 'warrior-eye':2,
+      ...Object.fromEntries(STAT_KEYS.map(key => ['stat-' + key, 2])),
+    }}],
+  ]);
+  const pets = pet?.slots.filter(Boolean) || [];
+  if (pets.length >= 2) tiers('ペット', 'pet', '連れていかない', [
+    ['一体と旅をする', '1体', {slots:pets.slice(0, 1)}], ['二体と旅をする', '2体', {slots:pets.slice(0, 2)}],
+  ]);
+  const mini = minipet?.slots.find(slot => slot?.petId);
+  if (mini) tiers('ミニペット', 'minipet', '連れていかない', quickMinipetOptions(mini));
+  
+  const middleCrests = [magic ? 6524 : 6491, 6518, 6554, 6557, magic ? 6608 : 6599, 6605];
+  const highCrests = [magic ? 6525 : 6492, 6519, 6555, 6558, magic ? 6609 : 6600, 6606];
+  tiers('コスチューム', 'costume', '着用しない', [
+    ['6枠・強化+3', '中級クレスト×6', {enabled:true, stage:3, crests:middleCrests}],
+    ['6枠・強化+5', '上級クレスト×6', {enabled:true, stage:5, crests:highCrests}],
+    ['7枠・攻撃重視', '上級×6＋紫×1', {enabled:true, stage:10, crests:[...highCrests, 13202]},
+      '強化+10　紫クレストで最終攻撃力を上げる'],
+    ['7枠・攻守重視', '上級×5＋紫×2', {enabled:true, stage:10, crests:[...highCrests.slice(0, 5), 13202, 13210]},
+      '強化+10　紫クレストで最終攻撃力を上げ、被ダメージを減らす'],
+  ]);
+  const party = quickCreatureSets(data.creature, magic);
+  tiers('クリーチャー', 'creature', '4体セット（変換なし）', [
+    ['4体セット（変換あり）', '', party.converted, 'サブパッシブを1体につき1つ変換'],
+    ['4体セット（メインのサブ3解放）', '', party.main, '4体とも変換し、メインだけ3枠目を追加'],
+    ['4体セット（全員のサブ3解放）', '', party.all, '4体とも変換し、全員に3枠目を追加'],
+  ], party.native, 1);
+  tiers('クリーチャー図鑑', 'book', '未登録', quickCreatureBookOptions(), null, 1);
+  tiers('古龍の祝福', 'dragon', '祝福を受けない', DragonBlessing.quickOptions(magic ? 3 : 0));
+  const limit = lv => ({titles:{...titles, limitBreakPhysLv:titles.limitBreakPhysLv ? lv : 0,
+    limitBreakMagicLv:titles.limitBreakMagicLv ? lv : 0}});
+  const maxTitles = {...titles, limitBreakPhysLv:5, limitBreakMagicLv:5,
+    alchemyLv:10, esotericLv:10, berserkLv:10, berserkOn:true,
+    fifthRebirthOn:character.rebirth === 5, mqOn:true, skillMasterOn:true};
+  const type = magic ? '魔法' : '物理';
+  const ring = magic ? '知性の栄誉' : '力の栄誉';
+  const honor = magic ? 14482 : 14481;
+  function honorRings(ids) {
+    const inventory = data.inventory.map(entry => {
+      const slot = /^ring_(\d+)$/.exec(entry.equippedSlot);
+      const itemId = slot && ids[Number(slot[1])];
+      return itemId ? {...entry, itemId, revisions:[0,0,0]} : entry;
+    });
+    return {titles:maxTitles, inventory};
+  }
+  steps.push({title:'限界突破称号', recommended:2, choices:[
+    ['未取得', '', limit(0)],
+    ['限界突破を習得', 'Lv3', limit(3)],
+    ['限界突破を極める', 'Lv5', limit(5)],
+    ['他の称号も最大にする', '全称号MAX', {titles:maxTitles},
+      '物理・魔法Lv5、錬金術・密教・ベルセルクLv10'],
+    [ring, '全称号MAX＋指輪1個', honorRings([honor]), type + '限界突破 +1%'],
+    [type + '火力指4種', '全称号MAX＋指輪4種', honorRings([honor, 14408, 14409, 14483]),
+      ring + '・鎖の果て・ハロウレジーム・神の栄誉'],
+  ]});
+  const {mb1, mb2, mb3} = MissionBook.DATA;
+  const firstBook = {mb1:mb1.chapters.length, mb2:0, mb3:0};
+  const firstTwoBooks = {...firstBook, mb2:mb2.chapters.length};
+  tiers('ミッションブック', 'missionBook', '未着手', [
+    [mb1.chapters[0].name, '1巻の第1章クリア', {mb1:1, mb2:0, mb3:0}],
+    [mb1.name, '1巻クリア', firstBook],
+    [mb2.name, '2巻までクリア', firstTwoBooks],
+    [mb3.name, '3巻までクリア', {...firstTwoBooks, mb3:mb3.chapters.length}],
+  ]);
+  tiers('潜在能力', 'potential', 'まだ眠っている', [
+    ['力が目覚めた', '第1段階', {stage:1}], ['力を磨いてきた', '第13段階', {stage:13}],
+  ]);
+  return steps;
+}
+
+function bindBuildViews(showBuild) {
+  const root = document.documentElement;
+  const picker = $('quick-job');
+  const builds = $('full-build-select');
+  const jobs = new Set(Array.from(builds.options, option => option.dataset.job));
+  for (const {id, name} of JOB_OPTIONS) {
+    if (jobs.has(String(id))) picker.add(new Option(name, id));
+  }
+  const title = $('quick-title');
+  const choices = $('quick-choices');
+  const review = $('quick-review');
+  const progress = $('quick-progress');
+  const step = $('quick-step');
+  let request = 0;
+  let draft = null;
+  let level;
+
+  function button(label, hint, action) {
+    const node = document.createElement('button');
+    node.type = 'button';
+    const name = document.createElement('strong');
+    name.textContent = label;
+    const detail = document.createElement('span');
+    detail.textContent = hint;
+    node.append(name, detail);
+    node.addEventListener('click', action);
+    return node;
+  }
+
+  function screen(label, buttons, page, focus = true) {
+    title.textContent = label;
+    choices.replaceChildren(...buttons);
+    picker.hidden = page !== 'build';
+    picker.disabled = false;
+    $('quick-back').parentElement.hidden = page === 'start';
+    $('quick-save').hidden = page !== 'build' && page !== 'level';
+    $('quick-reset').hidden = page !== 'question';
+    review.hidden = step.hidden = progress.hidden = page !== 'question';
+    $('quick-items').hidden = page !== 'start';
+    $('quick-status').textContent = '';
+    if (focus) title.focus({preventScroll:true});
+  }
+
+  function start(focus = true) {
+    request++;
+    draft = null;
+    const create = button('はじめから', 'おすすめで組む', showLevels);
+    create.id = 'quick-start';
+    const resume = button('つづきから', '装備を編集', () => {
+      openTab('item');
+      document.querySelector('.equip-grid-frame').scrollIntoView({block:'nearest'});
+    });
+    resume.id = 'quick-edit';
+    screen('キャラビルド', [create, resume], 'start', focus);
+    renderQuickItems();
+  }
+
+  function showLevels() {
+    request++;
+    level = null;
+    draft = null;
+    screen('レベルを選ぶ', [1250, 1500, 2000].map(lv => button('Lv' + lv, '', () => {
+      level = lv;
+      showChoices();
+    })), 'level');
+  }
+
+  function showChoices(focus = true) {
+    request++;
+    draft = null;
+    const buttons = [];
+    for (const option of builds.options) {
+      if (option.dataset.job !== picker.value) continue;
+      const label = option.textContent.split('／').pop();
+      buttons.push(button(label.replace(/（.*$/, ''), label.match(/（(.*)）$/)?.[1] || '',
+        () => begin(option)));
+    }
+    screen('ビルドを選ぶ', buttons, 'build', focus);
+    $('quick-status').textContent = 'Lv' + level;
+  }
+
+  async function begin(option) {
+    const token = ++request;
+    picker.disabled = true;
+    for (const node of choices.children) node.disabled = true;
+    $('quick-status').textContent = '読み込み中…';
+    try {
+      const data = await loadFullBuild(option);
+      if (token !== request) return;
+      const [removed] = await Promise.all([
+        fitQuickLevel(data, level),
+        data.minipet?.slots.some(slot => slot?.petId) && loadMinipetDataOnce(),
+        loadCreatureDataOnce(),
+      ]);
+      if (token !== request) return;
+      draft = {option, data, removed, steps:quickQuestions(data), answers:[]};
+      ask(0);
+    } catch (error) {
+      if (token !== request) return;
+      showChoices();
+      $('quick-status').textContent = 'ビルドを読み込めませんでした。もう一度選んでください。';
+      console.warn('[QuickBuild]', error);
+    }
+  }
+
+  function answerText(step, [label, hint]) {
+    if (step.key === 'book') return label.endsWith('%') ? label + '（' + hint + '）' : label;
+    if (step.key === 'dragon' && hint) return label + '（' + hint + '）';
+    return hint || label;
+  }
+
+  function confirmAnswers(answers) {
+    const {option, data, steps} = draft;
+    const defaults = steps.map(step => step.choices[step.recommended]);
+    const isRecommended = answers.every((answer, i) => answer === defaults[i]);
+    const {book, ...build} = Object.assign({}, data, ...answers.map(answer => answer[2]));
+    build.creature = {...build.creature, book};
+    const levelLabel = 'Lv' + level + (draft.removed ? ' ／ 必要Lvを超えるOPを' + draft.removed + '個除外' : '');
+    showBuild(option, {
+      
+      data: build, magic:isMagicBuild(data),
+      summary: [levelLabel, ...answers.map((answer, i) => steps[i].title + '　' + (i === 0 ? answer[0] : answerText(steps[i], answer)))],
+      retry: isRecommended ? null : () => confirmAnswers(defaults),
+      finish: () => {
+        openTab('item');
+        document.querySelector('.sim-title').scrollIntoView({block:'start'});
+      },
+    });
+  }
+
+  function ask(index, resume = null) {
+    if (index < 0) return showChoices();
+    const {option, data, steps, answers} = draft;
+    draft.resume = resume;
+    if (resume === null) answers.length = index;
+    const current = steps[index];
+    const buttons = current.choices.map((choice, i) => {
+      const node = button(choice[0], choice[1], () => {
+        if (index + 1 === steps.length) return confirmAnswers([...answers, choice]);
+        answers[index] = choice;
+        ask(resume ?? index + 1);
+      });
+      if (choice[3]) {
+        const note = document.createElement('small');
+        note.textContent = choice[3];
+        node.append(note);
+      }
+      node.classList.toggle('recommended', resume === null ? i === current.recommended : answers[index] === choice);
+      if (index + 1 === steps.length) node.setAttribute('aria-haspopup', 'dialog');
+      return node;
+    });
+    if (current.key === 'book') {
+      const heading = document.createElement('h3');
+      heading.className = 'book-rate-title';
+      heading.textContent = '解放率で選ぶ（SR・HR優先）';
+      const rates = document.createElement('div');
+      rates.className = 'book-rates';
+      rates.append(...buttons.splice(-QUICK_BOOK_RATES.length));
+      buttons.push(heading, rates);
+    }
+    const name = document.createElement('h3');
+    name.textContent = option.textContent.split('（')[0];
+    const gear = document.createElement('div');
+    gear.textContent = 'Lv' + data.character.realLv + ' ／ ' + data.character.rebirth + '転生 ／ 装備' +
+      data.inventory.filter(item => item.equippedSlot).length + '点';
+    review.replaceChildren(name, gear, ...answers.map((answer, i) =>
+      button(steps[i].title, answerText(steps[i], answer), () => ask(i, answers.length))));
+    const counter = document.createElement('span');
+    counter.textContent = (index + 1) + ' / ' + steps.length;
+    step.replaceChildren(name.textContent, counter);
+    progress.max = steps.length;
+    progress.value = index + 1;
+    screen(current.title, buttons, 'question');
+    if (resume !== null) title.scrollIntoView({block:'nearest'});
+  }
+
+  $('quick-back').addEventListener('click', () => {
+    if (draft) ask(draft.resume ?? draft.answers.length - 1);
+    else if (level) showLevels();
+    else start();
+  });
+  $('quick-reset').addEventListener('click', () => start());
+  $('quick-save').addEventListener('click', () => openTab('settings'));
+  picker.addEventListener('change', () => showChoices(false));
+  $('ch-job').addEventListener('change', () => {
+    if (root.dataset.view === 'simple' && jobs.has($('ch-job').value)) {
+      picker.value = $('ch-job').value;
+      if (!picker.hidden) showChoices(false);
+    }
+  });
+  function openTab(tab) {
+    switchView('full', true);
+    const target = $('sim-tab-' + tab);
+    target.click();
+    target.focus({preventScroll:tab === 'item'});
+  }
+  function switchView(view, manual = false) {
+    const simple = view === 'simple';
+    root.dataset.view = view;
+    $('quick-status').textContent = '';
+    for (const mode of ['simple', 'full']) {
+      $('view-' + mode).setAttribute('aria-pressed', String(mode === view));
+    }
+    if (simple) {
+      const job = String(readSelectedJobId());
+      if (jobs.has(job)) picker.value = job;
+      start(false);
+    } else {
+      request++;
+      draft = null;
+      review.hidden = true;
+    }
+    try { localStorage.setItem('rs-character-simulator.view', view); } catch {}
+    if (manual) {
+      const url = new URL(location.href);
+      if (url.searchParams.has('mode')) {
+        url.searchParams.set('mode', view);
+        history.replaceState(history.state, '', url);
+      }
+    }
+  }
+  for (const mode of ['simple', 'full']) {
+    const button = $('view-' + mode);
+    button.disabled = false;
+    button.addEventListener('click', () => {
+      if (root.dataset.view !== mode) switchView(mode, true);
+    });
+  }
+  switchView(root.dataset.view);
+}
+
 function bindFullBuildEvents() {
   const dialog = $('full-build-dialog');
   const open = $('full-build-open');
@@ -16507,17 +17457,37 @@ function bindFullBuildEvents() {
   const cancel = $('full-build-cancel');
   const backup = $('full-build-backup');
   const status = $('full-build-dialog-status');
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.id = 'quick-retry';
+  retry.textContent = 'おすすめ構成を確認';
+  retry.addEventListener('click', () => {
+    if (fullBuildApplying || !guide?.retry) return;
+    dialog.close();
+    guide.retry();
+  });
   let option;
+  let guide;
   open.disabled = false;
-  open.addEventListener('click', () => {
+  open.addEventListener('click', () => showBuild($('full-build-select').selectedOptions[0]));
+  function showBuild(selected, draft) {
     if (presetBusy || fullBuildApplying || dialog.open) return;
-    option = $('full-build-select').selectedOptions[0];
+    option = selected;
+    guide = draft;
+    $('quick-summary').replaceChildren(...(guide?.summary || []).map(text => {
+      const row = document.createElement('div');
+      row.textContent = text;
+      return row;
+    }));
+    apply.textContent = guide ? '完成して詳細表示' : '適用';
+    $('full-build-enhance').checked = !!guide;
     $('full-build-title').textContent = option.textContent;
     $('full-build-inventory').value = 'add';
     status.textContent = '';
     $('full-build-status').textContent = '';
+    $('quick-status').textContent = '';
     dialog.showModal();
-  });
+  }
   cancel.addEventListener('click', () => dialog.close());
   dialog.addEventListener('cancel', (event) => {
     if (fullBuildApplying) event.preventDefault();
@@ -16535,7 +17505,7 @@ function bindFullBuildEvents() {
   apply.addEventListener('click', async () => {
     if (fullBuildApplying || !dialog.open) return;
     fullBuildApplying = true;
-    for (const button of [apply, cancel, backup]) button.disabled = true;
+    for (const button of [apply, cancel, backup, $('full-build-enhance')]) button.disabled = true;
     const hadPendingSave = autosaveTimer != null;
     clearTimeout(autosaveTimer);
     autosaveTimer = null;
@@ -16544,23 +17514,29 @@ function bindFullBuildEvents() {
     status.textContent = '適用中…';
     let committed = false;
     try {
-      await applyFullBuild(option, $('full-build-inventory').value !== 'replace');
+      await applyFullBuild(option, $('full-build-inventory').value !== 'replace', guide?.data, guide?.magic);
       committed = true;
       dialog.close();
       $('full-build-status').textContent = 'ビルドを適用しました。';
     } catch (error) {
       status.textContent = /^(空き枠不足|装備セットは)/.test(error.message) ? error.message : 'ビルドを適用できませんでした。';
+      if (guide && error.message.includes('を装着できません')) {
+        status.textContent = '装備条件を満たしていません。構成を選び直してください。';
+        if (guide.retry) status.append(retry);
+      }
       console.warn('[FullBuild] apply failed:', error);
     } finally {
       suppressAutosave = wasSuppressed;
       fullBuildApplying = false;
       if (committed) recordHistory();
-      for (const button of [apply, cancel, backup]) button.disabled = false;
+      for (const button of [apply, cancel, backup, $('full-build-enhance')]) button.disabled = false;
       if (!committed && hadPendingSave) scheduleAutosave();
       if (!$('json-text-panel').hidden) refreshJsonText();
-      if (dialog.open) apply.focus();
+      if (dialog.open) (retry.isConnected ? retry : apply).focus();
     }
+    if (committed && guide) guide.finish();
   });
+  return showBuild;
 }
 
 async function ensureJobPresetData() {
@@ -16641,10 +17617,12 @@ function refreshPresetControls() {
   sel.disabled = presetBusy;
   $('btn-preset-load').disabled = presetBusy;
   $('btn-preset-equip').disabled = presetBusy || !jobSet;
+  $('preset-enhance').parentElement.hidden = !jobSet;
+  $('preset-enhance').disabled = presetBusy;
   save.title = locked ? '固定プリセットは上書きできません' : '現在のインベントリ全件を選択プリセットに上書き保存';
   del.title = locked ? '固定プリセットは削除できません' : '選択プリセットを削除';
   $('preset-description').textContent = jobSet
-    ? data.jobName + '：' + data.label + '。19枠の比較用装備。追加OP・Nx化・解放・製錬なし。Lv・素ステータス・スキルは変更しません。'
+    ? data.jobName + '：' + data.label + '。19枠の比較用装備。「強化する」でOP・Nx化・封印解放・解放変換・図案書・製錬を適用。Lv・素ステータス・スキルは変更しません。'
     : '松・竹と旧梅の保存済みセットも利用できます。';
 }
 
@@ -16709,7 +17687,10 @@ async function runSelectedPreset(equip = false) {
     if (!data?.inventory?.length) { setPresetStatus('プリセット未保存'); return; }
     if (data.job != null && data.job !== readSelectedJobId()) throw Error('現在の職業に合うセットを選択してください');
     const tabName = $('preset-select').selectedOptions[0].textContent.replace(/\s*\[\d+件\]$/, '');
-    await loadInventoryPreset(data.inventory, { equip, tabName });
+    const enhance = jobPresetData?.presets.includes(data) && $('preset-enhance').checked;
+    const entries = enhance ? await enhancedEquipment(data.inventory, readSelectedRealLv(),
+      /知識|魔法|召喚|ホムンクルス/.test(data.label)) : data.inventory;
+    await loadInventoryPreset(entries, { equip, tabName });
   } catch (error) {
     setPresetStatus('配布失敗: ' + error.message);
     console.error('[Preset]', error);
@@ -16852,6 +17833,18 @@ const DragonBlessing = (() => {
 
 
   
+  function quickOptions(pureStat) {
+    return RANKS.slice(1).map(({key:main}, i) => {
+      const sub = RANKS[i].key;
+      const slots = Array.from({length:SLOT_COUNT}, (_, index) => ({
+        rank:index === 0 ? main : sub, pureStat, refining:1,
+      }));
+      const total = slots.reduce((sum, slot) => sum + pureStatBase(slot.rank, slot.refining), 0);
+      return [main + '×1 ＋ ' + sub + '×' + (SLOT_COUNT - 1),
+        STAT_LABELS[pureStat] + ' +' + total.toLocaleString('ja-JP'), {version:2, slots}];
+    });
+  }
+
   const newSlot = () => ({ rank: 'N', pureStat: -1, refining: 1, abilities: [] });
   const state = {
     slots: Array.from({ length: SLOT_COUNT }, newSlot),
@@ -17307,7 +18300,7 @@ const DragonBlessing = (() => {
     }
   }
 
-  return { init, getState, setState, reset, computeSummary, computeBonus, applyToSTTemp, OPTIONS };
+  return { init, getState, setState, reset, computeSummary, computeBonus, applyToSTTemp, quickOptions, OPTIONS };
 })();
 
 
@@ -23618,7 +24611,8 @@ async function main() {
   }
 
   marketShopUI = mountMarketShop({ root: $('market-shop'), shop: marketShop, getRecord: id => Item.get(id), loader, inventory });
-  bindFullBuildEvents();
+  const showBuild = bindFullBuildEvents();
+  bindBuildViews(showBuild);
   bindSessionHistory();
   document.documentElement.classList.remove('restoring');
 }

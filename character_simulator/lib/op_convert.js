@@ -36,6 +36,21 @@ export const CONVERTER_GRADE_REQUIRED = {
 
 let _data = null;     
 let _nameMap = null;  
+let _nameMapLoad = null;
+let normalLoad = null;
+
+export async function loadNormalConverter() {
+  if (!_data?.normal && !normalLoad) {
+    normalLoad = fetch(SOURCES.normal).then(async response => {
+      if (!response.ok) throw Error('normal.json');
+      const normal = await response.json();
+      if (!Array.isArray(normal?.tables) || !normal.tables.length) throw Error('normal.json');
+      _data = {..._data, normal};
+    }).finally(() => { normalLoad = null; });
+  }
+  await Promise.all([normalLoad, loadOpConvertNameMap()]);
+  return _data.normal;
+}
 
 const _KIND_TO_COLLEGE_CATEGORY = {
   4: 'college_weapon', 18: 'college_weapon', 20: 'college_weapon', 21: 'college_weapon',
@@ -55,18 +70,34 @@ const _KIND_TO_COLLEGE_CATEGORY = {
   8:  'college_necklace',
 };
 
+export async function loadOpConvertNameMap() {
+  if (_nameMap) return _nameMap;
+  if (!_nameMapLoad) {
+    _nameMapLoad = (async () => {
+      const response = await fetch(NAME_MAP_URL);
+      if (!response.ok) throw new Error('解放OP変換データを取得できません');
+      const nameMap = await response.json();
+      if (!nameMap?.mapping || typeof nameMap.mapping !== 'object' || Array.isArray(nameMap.mapping)) {
+        throw new Error('解放OP変換データの形式が正しくありません');
+      }
+      _nameMap = nameMap;
+      return nameMap;
+    })().finally(() => { _nameMapLoad = null; });
+  }
+  return _nameMapLoad;
+}
+
 export async function loadOpConvertData() {
-  if (_data && _nameMap) return { ..._data, nameMap: _nameMap };
+  if (_data?.replica && _nameMap) return { ..._data, nameMap: _nameMap };
   const [replica, normal, burning, college, nameMap] = await Promise.all([
     fetch(SOURCES.replica).then((r) => r.ok ? r.json() : Promise.reject(new Error('replica.json'))),
-    fetch(SOURCES.normal).then((r) => r.ok ? r.json() : Promise.reject(new Error('normal.json'))),
+    loadNormalConverter(),
     fetch(SOURCES.burning).then((r) => r.ok ? r.json() : Promise.reject(new Error('burning.json'))),
     fetch(SOURCES.college).then((r) => r.ok ? r.json() : Promise.reject(new Error('college.json'))),
-    fetch(NAME_MAP_URL).then((r) => r.ok ? r.json() : Promise.reject(new Error('op_name_mapping.json'))),
+    loadOpConvertNameMap(),
   ]);
   _data = { replica, normal, burning, college };
-  _nameMap = nameMap;
-  return { ..._data, nameMap: _nameMap };
+  return { ..._data, nameMap };
 }
 
 const _KIND_TO_NORMAL_CATEGORY = {
@@ -117,8 +148,8 @@ export function resolveItemCategory(itemRec, converter) {
 export function resolveItemGradeForConvert(itemRec) {
   if (!itemRec) return null;
   const g = Number(itemRec.grade);
-  if (g === 9) return 'ULT';
-  if (g === 8) return 'DXU';
+  if (g === 9 || (itemRec.nxAvailable && g === 6)) return 'ULT';
+  if (g === 8 || (itemRec.nxAvailable && g === 5)) return 'DXU';
   if (g === 7) return 'normalU';
   
   const name = String(itemRec.name || '');

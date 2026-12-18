@@ -36,6 +36,7 @@ export const NATIVE_OPTION_STATS = {
   175: { id: 'finalAttackPercent' },
   732: { stats: ['attrFire', 'attrWater', 'attrWind', 'attrEarth', 'attrLight', 'attrDark'] },
   752: { id: 'magicCritDamage' },
+  753: { stats: ['attrFireWeaken','attrWaterWeaken','attrWindWeaken','attrEarthWeaken','attrLightWeaken','attrDarkWeaken'] },
   756: { id: 'targetFinalDefenseIgnorePercent' },
   941: { id: 'physStrongCapAmplify' },
   1035: { id: 'finalDamagePercent' },
