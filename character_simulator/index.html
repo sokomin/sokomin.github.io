@@ -2291,6 +2291,34 @@
     }
 
     
+    .skill-switch, .buff-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:6px 8px; color:#f4e7a2; font-size:12px; }
+    .skill-switch button, .buff-toolbar button, .buff-toolbar select, .buff-level input {
+      background:#20180e; color:#f4e7a2; border:1px solid #805b24; border-radius:3px; padding:4px 7px; font:inherit;
+    }
+    .skill-switch button, .buff-toolbar button { cursor:pointer; min-height:30px; }
+    .skill-switch button[aria-pressed=true] { background:#654619; border-color:#ecbf65; color:#fff4cb; font-weight:bold; }
+    .buff-toolbar { padding:6px; background:#261b0f; border:1px solid #805b24; }
+    #support-extra:not([hidden]) { display:block; margin:6px 8px; padding:6px 8px; background:#1a1610; color:#94eeb2; font-size:12px; }
+    #show-support { scroll-margin-top:104px; }
+    #skill-load-error { color:#822; }
+    #support-count { margin-left:auto; color:#95e9ab; font-weight:bold; }
+    .buff-row label:has(input[type=checkbox]) { min-height:36px; }
+    .buff-row input:focus-visible, .skill-switch button:focus-visible { outline:2px solid #ecbf65; }
+    @media(max-width:520px) {
+      .buff-toolbar { gap:4px; }
+      .buff-toolbar select, .buff-toolbar button { padding:4px; }
+    }
+    #support-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:6px; padding:2px 8px; }
+    .buff-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px; border:1px solid #5b3d12; padding:7px; background:#1a1610; color:#f4e7a2; font-size:12px; line-height:1.4; }
+    .buff-row label { display:flex; gap:5px; align-items:center; margin:0; font-size:inherit; cursor:pointer; }
+    .buff-row img { flex:none; object-fit:contain; }
+    .buff-row small { display:block; font-size:11px; color:#d2ad70; }
+    .buff-row input[type=checkbox] { accent-color:#efc05a; flex:none; width:16px; height:16px; }
+    .buff-level input { box-sizing:border-box; width:68px; padding:4px; }
+    .buff-row output { grid-column:1/-1; color:#c2b397; font-size:11px; }
+    .buff-row:has(:checked) { border-color:#ac893c; background:#282313; }
+    .buff-row:has(:checked) output { color:#8be9a2; }
+    #trans-panel[hidden], .buff-row[hidden] { display:none; }
     .trans-tab-layout {
       display: grid; grid-template-columns: 1fr; gap: 8px; padding: 6px 8px;
     }
@@ -3047,7 +3075,7 @@
             <button type="button" class="sim-tab-btn" data-tab-btn="shop" role="tab">露店</button>
             <button type="button" class="sim-tab-btn"           data-tab-btn="enhance"  role="tab">アイテム強化</button>
             <button type="button" class="sim-tab-btn"           data-tab-btn="stone"    role="tab">フェーズストーン</button>
-            <button type="button" class="sim-tab-btn"           data-tab-btn="skill"    role="tab">スキル育成</button>
+            <button type="button" class="sim-tab-btn"           data-tab-btn="skill"    role="tab">スキルシミュレーター</button>
             <button type="button" class="sim-tab-btn"           data-tab-btn="guild"    role="tab">ギルド</button>
             <button type="button" class="sim-tab-btn"           data-tab-btn="pet"      role="tab">ペット</button>
             <button type="button" class="sim-tab-btn"           data-tab-btn="minipet"  role="tab">ミニペット</button>
@@ -3058,7 +3086,7 @@
             <button type="button" class="sim-tab-btn"           data-tab-btn="title"    role="tab">称号</button>
             <button type="button" class="sim-tab-btn"           data-tab-btn="mbook"    role="tab">ミッションブック</button>
             <button type="button" class="sim-tab-btn"           data-tab-btn="potential" role="tab">潜在能力</button>
-            <button type="button" class="sim-tab-btn"           data-tab-btn="trans"    role="tab">超越スキル</button>
+            <button type="button" class="sim-tab-btn"           data-tab-btn="trans"    role="tab">スキル</button>
             <button type="button" class="sim-tab-btn"           data-tab-btn="blood"    role="tab">ブラッドレコード</button>
             <button type="button" class="sim-tab-btn"           data-tab-btn="damage"   role="tab">ダメージ計算</button>
             <button type="button" class="sim-tab-btn"           data-tab-btn="incoming" role="tab">被ダメージ計算</button>
@@ -4295,7 +4323,7 @@
           
           
           <div class="tab-pane" data-tab="skill">
-            <iframe class="skill-frame" id="skill-frame" title="スキル育成計画" loading="lazy"
+            <iframe class="skill-frame" id="skill-frame" title="スキルシミュレーター" loading="lazy"
               sandbox="allow-scripts" referrerpolicy="strict-origin-when-cross-origin"></iframe>
           </div>
 
@@ -4835,7 +4863,22 @@
           
           
           <div class="tab-pane" data-tab="trans">
-            <div class="trans-tab-layout">
+            <div class="skill-switch">
+              <button type="button" id="show-trans" aria-controls="trans-panel" aria-pressed="true">超越スキル</button>
+              <button type="button" id="show-support" aria-controls="support-panel" aria-pressed="false">支援スキル</button>
+              <span id="skill-load-error" role="alert"></span>
+            </div>
+            <div id="support-panel" hidden>
+              <div class="buff-toolbar">
+                <select id="support-filter" aria-label="支援する職業"><option value="">すべての職業</option><option value="active">ONのみ</option></select>
+                <label>PT人数 <select id="support-party"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+                <span id="support-count" aria-live="polite"></span>
+                <button id="support-clear" type="button">全てOFF</button>
+              </div>
+              <output id="support-extra" hidden></output>
+              <div id="support-list"></div>
+            </div>
+            <div class="trans-tab-layout" id="trans-panel">
               <div class="trans-tab-header">
                 <div class="trans-tab-summary" id="trans-tab-summary">
                   <span class="trans-summary-label">累計補正</span>
@@ -5630,17 +5673,20 @@ function optionTemplateDisplayText(opId, source) {
   return entry?.new && isLosslessDisplayTemplate(entry.old, entry.new) ? entry.new : tpl;
 }
 
-let supplySettings;
+let supplySettings, supportSettings;
 function getSettingsState() {
   const supplies = supplySettings?.snapshot() || {};
+  const support = supportSettings?.snapshot();
   return {
     ...(Object.keys(supplies).length ? { supplies } : {}),
+    ...(support ? { support } : {}),
     optionNameMode: normalizeOptionNameMode(appSettings.optionNameMode),
   };
 }
 
 function setSettingsState(state) {
   supplySettings?.restore(state?.supplies);
+  supportSettings?.restore(state?.support);
   appSettings.optionNameMode = normalizeOptionNameMode(state && state.optionNameMode);
   renderSettingsTab();
 }
@@ -6770,6 +6816,7 @@ function readCharacter() {
     computeBaseStatFloor(jobId, realLv, loader),
   );
   return newCharacter({
+    lvRevision: supportSettings?.level() || 0,
     realLv,
     job: jobId,
     gender,
@@ -6832,7 +6879,7 @@ const MAX_LIST = 300;
 const MAX_FEASIBLE_CHECK = 600;
 
 function characterSignature(c) {
-  return [c.realLv, c.job, c.gender,
+  return [c.realLv, c.lvRevision, c.job, c.gender,
           JSON.stringify(c.stats.base), JSON.stringify(c.stats.equipped)].join('|');
 }
 
@@ -8900,6 +8947,49 @@ function renderPotionRecovery(equipped, lifeSpeedPercent) {
   return potionSpeed;
 }
 
+let supportLoading;
+async function loadSupport() {
+  if (!supportSettings) {
+    supportLoading ??= import('./lib/support_skills.js?v=04f96a68ed24').catch(error => {
+      supportLoading = null;
+      throw error;
+    });
+    const module = await supportLoading;
+    supportSettings ??= module.createSupport(() => {
+      invalidateFeasibleCache();
+      recalcAll().catch(console.error);
+      scheduleAutosave();
+    });
+  }
+  DamageCalc.setSupport(supportSettings);
+  return supportSettings;
+}
+function bindSkillPanels() {
+  const trans = $('show-trans'), support = $('show-support');
+  let revision = 0;
+  async function select(active) {
+    const run = ++revision;
+    $('skill-load-error').textContent = '';
+    if (active) {
+      try {
+        const settings = await loadSupport();
+        if (run !== revision) return;
+        settings.mount($('support-panel'));
+      } catch (error) {
+        if (run === revision) $('skill-load-error').textContent = '支援スキルを読み込めません。再度お試しください。';
+        console.error(error);
+        return;
+      }
+    }
+    $('trans-panel').hidden = active;
+    $('support-panel').hidden = !active;
+    trans.setAttribute('aria-pressed', String(!active));
+    support.setAttribute('aria-pressed', String(active));
+  }
+  trans.onclick = () => select(false);
+  support.onclick = () => select(true);
+}
+
 const Supplies = (() => {
   const items = [
     ['oil', '刃油', '攻撃%', 'physDamagePercent', 30, 250, '0046'],
@@ -9154,6 +9244,7 @@ async function recalcAllNow({ strict = false, preview, validateSet, statsOnly, v
   
   applyJobPassivesToSTTemp(T, ch);
   supplyWarning = Supplies.apply(T);
+  supportSettings?.apply(T);
   if (barrelAttackPct) T.sum.physDamagePercent = (T.sum.physDamagePercent || 0) + barrelAttackPct;
   }, (T, ch) => {
   const f = finalizeStats(T);
@@ -9613,8 +9704,9 @@ async function recalcAllNow({ strict = false, preview, validateSet, statsOnly, v
   lastFinalStats = f.equipped;
   lastAbilitySummary = { ...ab };
   const neutralStats = { ...f.equipped, ...preMapFinalStats };
+  const pvpStats = supportSettings?.pvpStats(neutralStats) ?? neutralStats;
   const neutralAbilities_sokomin = computeAbilitiesWithOmni(ch, { ...f, equipped: neutralStats }, equipped, loader);
-  lastPvpProfile = buildPvpProfile({ ...ch, realLv: getEffectiveLv(ch) }, neutralStats, neutralAbilities_sokomin);
+  lastPvpProfile = buildPvpProfile({ ...ch, realLv: getEffectiveLv(ch) }, pvpStats, neutralAbilities_sokomin);
 
   IncomingDamageCalc.syncFromCharacter(f.equipped, wisdomBonus, ATTR_RESIST_CAP);
   FirstAidCalc.syncFromCharacter(f.equipped, ab.hpMax);
@@ -10142,7 +10234,7 @@ function readGraceRebirth() {
 
 function buildSnapshot() {
   const character = readCharacter();
-  const snap = serializeSession(character, inventory, readGraceRebirth());
+  const snap = serializeSession({ ...character, lvRevision: 0 }, inventory, readGraceRebirth());
   snap.inventoryGroups = inventory.snapshotGroups();
   snap.settings = getSettingsState();
   snap.settings.marketShop = marketShop.snapshot();
@@ -10536,6 +10628,7 @@ async function buildBonusReportRows(character) {
     pushReportRow(rows, '血の記録', '記録', '血の記録', `Lv ${blood.lv}`, alloc, field ? `現在のフィールド: ${field}` : '');
   }
 
+  if (supportSettings) rows.push(...supportSettings.report());
   try { rows.push(...await OmniSkill.getReportRows()); } catch (_) {
     if (Object.keys(OmniSkill.getState().levels || {}).length) pushReportRow(rows, 'オムニスキル', '読込状態', '名称データ読込失敗', '', '', '再度ページを読み込んでから出力してください');
   }
@@ -10820,6 +10913,10 @@ async function prepareSnapshot(data) {
   const hasConvertedNx = parsed.inventory?.some((item) => Array.isArray(item?.nxUnlockedOps)
     && item.nxUnlockedOps.some((op) => op?.name && op.value != null && !String(op.converter || '').startsWith('nonstandard-')));
   if (hasConvertedNx) await loadOpConvertData();
+  if (data.settings?.support) {
+    const support = await loadSupport();
+    support.validate(data.settings.support);
+  }
   const calculationDataFailures = await loadSnapshotCalculationData(data);
   const restoredInventory = new Inventory(INVENTORY_MAX);
   let bodyOccupied = parsed.inventory.some((entry) => entry.equippedSlot === 'body');
@@ -21264,7 +21361,7 @@ const OmniSkill = (() => {
 
 
 const DamageCalc = (() => {
-  let supplies;
+  let supplies, support;
 
   const JOB_SKILL_DB = {
     0:  'knight',         1:  'warrior',
@@ -22367,8 +22464,10 @@ const DamageCalc = (() => {
     const siegeResult = $('damage-siege-result');
     const siegeHtml = r?.rotation ? damageBreakdownTable(siegeRotationRows(r.rotation, r.effectiveLv)) : '';
     if (siegeResult.innerHTML !== siegeHtml) siegeResult.innerHTML = siegeHtml;
+    const mainDamage = r && !r.na ? r : null;
+    if (support && $('damage-auto-sync')?.checked) r = support.damage(r);
     lastResult = (r && !r.na) ? r : null;
-    renderScrollEffects(lastResult);
+    renderScrollEffects(mainDamage);
     const drainBox = $('damage-hp-drain');
     if (drainBox) {
       const drain = lastResult?.magicHpDrainExpected;
@@ -22410,6 +22509,7 @@ const DamageCalc = (() => {
           rows.push(['風刃の舞', `命中後、${dance.tickIntervalSec}秒ごとに${dance.durationSec}秒間`]);
         }
         $('damage-warnings').textContent = '';
+        if (mixed.enchantRows) rows.unshift(...mixed.enchantRows);
         $('damage-breakdown').innerHTML = damageBreakdownTable(rows);
         updatePvpCalculator();
         return;
@@ -22535,6 +22635,7 @@ const DamageCalc = (() => {
         ]),
       ];
     }
+    if (r.enchantRows) rows.unshift(...r.enchantRows);
     if (r.transFinalMultiplier > 1) rows.push(['乱斬り改 最終ダメージ', fmtSignedPercent((r.transFinalMultiplier - 1) * 100)]);
     if (r.attackRangeM != null) rows.push(['オーサムフォートレス改 攻撃範囲', fmt(r.attackRangeM) + ' m']);
     if (r.barrelAttackPct) rows.push(['バレルチューニング', fmtSignedPercent(r.barrelAttackPct)]);
@@ -22878,7 +22979,7 @@ const DamageCalc = (() => {
   }
 
   let skillLoadRevision = 0;
-  return { init, compare, setSupplies: value => { supplies = value; }, syncFromCharacter, loadForJob, getLastResult, refresh, getState, setState,
+  return { init, compare, setSupport: value => { support = value; }, setSupplies: value => { supplies = value; }, syncFromCharacter, loadForJob, getLastResult, refresh, getState, setState,
     getAutomaticInputs: () => [...automaticInputs].filter(id => $(id)?.classList.contains('is-auto')),
     prepareState, fetchSkillDb, getSkillDb: () => skillDb, barrelAttackPct, resetCannonInputs, resetRanzanDistance, resetScrollInputs };
   }
@@ -23418,6 +23519,7 @@ async function main() {
   bindEvents();
   bindStatPopups();
   Supplies.init();
+  bindSkillPanels();
   bindSessionEvents();
   bindSettingsEvents();
   bindPresetEvents();
