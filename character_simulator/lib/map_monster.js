@@ -5,15 +5,21 @@ const URL_MAP_SUB_INFO    = './lib/data/map_sub_info.json';
 const URL_MAP_MOB_TABLE   = BASE_REPO_DB + 'map2_2023.csv';
 const URL_MONSTER_TABLE   = 'https://sokomin.github.io/sokomin_repository2025/db/monster.csv';
 
+
+
+
 const EXCLUDED_MAP_IDS = new Set([9999, 27, 28, 438, 799]);
 
+
 const MONSTER_IMG_BASE = 'https://sokomin.github.io/monster/design/image/monster/';
+
 
 let _initPromise = null;       
 let _nameList    = {};         
 let _mapSubInfo  = {};         
 let _mapMobRows  = [];         
 let _mobById     = new Map();  
+
 
 export async function loadMapMonsterIndex() {
   if (_initPromise) return _initPromise;
@@ -41,7 +47,8 @@ export async function loadMapMonsterIndex() {
 }
 
 export function getMapList() {
-
+  
+  
   const ids = new Set();
   for (const k of Object.keys(_nameList   || {})) ids.add(Number(k));
   for (const k of Object.keys(_mapSubInfo || {})) ids.add(Number(k));
@@ -122,6 +129,9 @@ export function getMonsterById(mobid) {
   return _mobById.get(Number(mobid)) || null;
 }
 
+
+
+
 export function getTameableMonsters() {
   const list = [];
   for (const mob of _mobById.values()) {
@@ -142,7 +152,8 @@ export function searchMaps(query) {
 
 export function getMonsterImageUrl(mob) {
   if (!mob) return '';
-
+  
+  
   
   
   let hex = Number(mob.effectId).toString(16);
@@ -171,6 +182,8 @@ async function fetchJson(url) {
   return data;
 }
 
+
+
 function parseCsv(text) {
   const out = [];
   if (text == null) return out;
@@ -197,14 +210,38 @@ function splitCsvLine(line) {
   return line.split(',').map((s) => s.replace(/^"|"$/g, ''));
 }
 
+const elements = ['Fire', 'Water', 'Wind', 'Earth', 'Light', 'Dark'];
+
+export function monsterTarget(raw, final) {
+  const read = key => raw.transferFields?.includes(key) && Number.isFinite(final[key]) ? final[key] : null;
+  return Object.freeze({
+    def: read('def'),
+    resist: Object.freeze(Object.fromEntries(elements.map(name => {
+      const attr = name.toLowerCase();
+      return [attr, read(attr + 'Res')];
+    }))),
+  });
+}
+
+
 function normalizeMonster(row) {
   if (!row) return null;
   const idRaw = row['id'];
   if (idRaw === '' || idRaw == null) return null;
   const id = Number(idRaw);
   if (!Number.isFinite(id)) return null;
+  const present = key => !!row[key]?.trim() && Number.isFinite(Number(row[key]));
+  const transferFields = [];
+  if (present('StatusFactor')) {
+    if (['DefenseValue', 'DefenseValueBonus', 'CON'].every(present)) transferFields.push('def');
+    if (present('WIS')) {
+      for (const name of elements) {
+        if (present(name + 'Resistance')) transferFields.push(name.toLowerCase() + 'Res');
+      }
+    }
+  }
   return {
-    id,
+    id, transferFields,
     name:        row['name'] || '',
     effectId:    Number(row['EffectId'])    || 0,
     effectId1:   Number(row['EffectId_1'])  || 0,
@@ -223,7 +260,8 @@ function normalizeMonster(row) {
     atcMin:      Number(row['AtcMinValue']) || 0,
     atcMax:      Number(row['AtcMaxValue']) || 0,
     def:         Number(row['DefenseValue']) || 0,
-
+    
+    
     str: Number(row['STR']) || 0,
     agi: Number(row['AGI']) || 0,
     con: Number(row['CON']) || 0,
@@ -252,19 +290,23 @@ function normalizeMonster(row) {
     resistance11: Number(row['Resistance11']) || 0,
     resistance12: Number(row['Resistance12']) || 0,
     resistance13: Number(row['Resistance13']) || 0,
-
+    
+    
     resistance14: Number(row['Resistance14']) || 0,
     
     defaultExp:  Number(row['DefaultExp']) || 0,
-
     
-
+    
+    
+    
+    
     levelUpBonus:    Number(row['LevelUpBonus'])    || 0,
     conditionBonus:  Number(row['ConditionBonus'])  || 0,
     unknown_109:     Number(row['unknown_109'])     || 0,
     unknown_112:     Number(row['unknown_112'])     || 0,
   };
 }
+
 
 export const MOB_SPEC_LABEL = {
   0: 'アンデット型',

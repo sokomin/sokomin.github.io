@@ -3,6 +3,7 @@ export const INCOMING_ELEMENTS = ['Fire', 'Water', 'Wind', 'Earth', 'Light', 'Da
 const finite = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const percent = (value) => Math.max(0, Math.min(100, finite(value)));
 
+
 export function calculateIncomingMagicDamage(input) {
   const rawMin = finite(input.rawMin, NaN);
   const rawMax = finite(input.rawMax, NaN);
@@ -41,7 +42,7 @@ const DEFAULT_STATE = Object.freeze({
 const NUMERIC_FIELDS = ['rawMin', 'rawMax', 'weaken', 'resist', 'elementAbsorb', 'magicAbsorb', 'reduction'];
 const DEFENSE_FIELDS = ['resist', 'elementAbsorb', 'magicAbsorb', 'reduction'];
 
-export function createIncomingDamageCalculator({ document, onChange, firstAid }) {
+export function createIncomingDamageCalculator({ document, onChange, firstAid, showTarget }) {
   const node = (key) => document.getElementById('incoming-' + key);
   let defense = null;
   let initialized = false;
@@ -50,14 +51,15 @@ export function createIncomingDamageCalculator({ document, onChange, firstAid })
     return {
       auto: node('auto').checked,
       element: node('element').value,
-      ...Object.fromEntries(NUMERIC_FIELDS.map((key) => [key, finite(node(key).value, DEFAULT_STATE[key])])),
+      ...Object.fromEntries(NUMERIC_FIELDS.map((key) => [key, (key === 'rawMin' || key === 'rawMax') && node(key).value === ''
+        ? '' : finite(node(key).value, DEFAULT_STATE[key])])),
       ...(firstAid ? { firstAid: firstAid.getState() } : {}),
     };
   }
 
   function syncInputs() {
     const auto = node('auto').checked;
-    if (auto && defense) {
+    if (auto && defense && node('element').value) {
       const values = { ...defense.elements[node('element').value], magicAbsorb: defense.magicAbsorb, reduction: defense.reduction };
       for (const key of DEFENSE_FIELDS) node(key).value = String(values[key]);
     }
@@ -72,7 +74,7 @@ export function createIncomingDamageCalculator({ document, onChange, firstAid })
     const input = getState();
     
     const invalid = NUMERIC_FIELDS.some((key) => node(key).value.trim() === '' || !Number.isFinite(Number(node(key).value)));
-    const error = invalid ? '計算条件に数値を入力してください。'
+    const error = !input.element ? '攻撃属性を選択し、素ダメージを入力してください。' : invalid ? '計算条件に数値を入力してください。'
       : input.rawMin < 0 || input.rawMax < input.rawMin ? '素ダメージは 0 以上で、最大値を最小値以上にしてください。'
       : input.weaken < 0 || input.elementAbsorb < 0 || input.magicAbsorb < 0 || input.reduction < 0 || input.reduction > 100
         ? '弱化・吸収は 0 以上、被ダメージ減少は 0〜100% にしてください。' : '';
@@ -98,8 +100,12 @@ export function createIncomingDamageCalculator({ document, onChange, firstAid })
   function setState(raw) {
     const state = raw && typeof raw === 'object' ? raw : {};
     node('auto').checked = typeof state.auto === 'boolean' ? state.auto : DEFAULT_STATE.auto;
-    node('element').value = INCOMING_ELEMENTS.includes(state.element) ? state.element : DEFAULT_STATE.element;
-    for (const key of NUMERIC_FIELDS) node(key).value = String(finite(state[key] ?? DEFAULT_STATE[key], DEFAULT_STATE[key]));
+    showTarget?.('');
+    node('element').value = state.element === '' || INCOMING_ELEMENTS.includes(state.element) ? state.element : DEFAULT_STATE.element;
+    for (const key of NUMERIC_FIELDS) {
+      node(key).value = (key === 'rawMin' || key === 'rawMax') && state[key] === ''
+        ? '' : String(finite(state[key] ?? DEFAULT_STATE[key], DEFAULT_STATE[key]));
+    }
     firstAid?.setState(state.firstAid);
     render();
   }
@@ -120,6 +126,12 @@ export function createIncomingDamageCalculator({ document, onChange, firstAid })
 
   return {
     init, getState, setState, reset: () => setState(null),
+    selectTarget(label) {
+      
+      showTarget?.(label);
+      for (const key of ['element', 'rawMin', 'rawMax']) node(key).value = '';
+      render();
+    },
     syncFromCharacter(stats, wisdomBonus, resistCap) {
       defense = incomingDefenseFromStats(stats, wisdomBonus, resistCap);
       render();

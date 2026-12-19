@@ -1619,6 +1619,12 @@
     .damage-breakdown table { width: 100%; border-collapse: collapse; }
     .damage-breakdown th, .damage-breakdown td { padding: 1px 4px; text-align: left; vertical-align: top; }
     .damage-breakdown td.dbd-val { text-align: right; color: #f4e7a2; font-family: "Consolas", monospace; white-space: nowrap; }
+    .mapmon-transfer:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
+    .mapmon-transfer .monster-target { flex: 1 1 320px; }
+    .mapmon-transfer button { padding: 5px 14px; border: 1px solid #ab8140; border-radius: 3px; background: #39240a; color: #ffe09a; font: inherit; cursor: pointer; }
+    .mapmon-transfer button:hover, .mapmon-transfer button:focus-visible { background: #634113; color: white; }
+    .monster-target { color: #ffe09a; overflow-wrap: anywhere; font-size: 13px; }
+    .monster-target:not(:empty) { padding: 5px 0; }
     .incoming-layout { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(260px, 1fr); gap: 10px; align-items: start; }
     .tab-pane[data-tab="incoming"] > h3 { color: #5b3d12; }
     #incoming-element { width: 100%; background: #120c04; color: #00ff66; border: 1px solid #8b6a28; font: inherit; padding: 2px 4px; }
@@ -5195,6 +5201,11 @@
           
           
           <div class="tab-pane" data-tab="damage">
+            <div class="damage-panel mapmon-transfer" id="damage-transfer" hidden>
+              <div class="monster-target" id="damage-target" role="status"></div>
+              <button type="button" id="mapmon-to-damage">与ダメへ</button>
+              <button type="button" id="mapmon-to-incoming">被ダメへ</button>
+            </div>
             <div class="damage-tab-layout">
 
               <div class="damage-panel">
@@ -5391,6 +5402,7 @@
             <div class="incoming-layout">
               <div class="damage-panel">
                 <h4>敵の攻撃</h4>
+                <div class="monster-target" role="status"></div>
                 <table class="damage-input-table"><tbody>
                   <tr><th><label for="incoming-element">攻撃属性</label></th><td><select id="incoming-element"><option value="Fire">火</option><option value="Water">水</option><option value="Wind">風</option><option value="Earth">大地</option><option value="Light">光</option><option value="Dark">闇</option></select></td></tr>
                   <tr><th><label for="incoming-rawMin">素ダメージ 最小</label></th><td><input type="number" id="incoming-rawMin" value="2000" min="0" step="any"></td></tr>
@@ -5705,7 +5717,8 @@
 {
   "imports": {
     "./lib/data_loader.js": "./lib/data_loader.js?v=beaaaa860b8e",
-    "./lib/map_monster.js": "./lib/map_monster.js?v=61b8e198c0cb",
+    "./lib/map_monster.js": "./lib/map_monster.js?v=024288946610",
+    "./lib/incoming_damage.js": "./lib/incoming_damage.js?v=bdddcb8d2544",
     "./lib/map_monster_modifiers.js": "./lib/map_monster_modifiers.js?v=afa61339fbdf",
     "./lib/secret_map.js": "./lib/secret_map.js?v=85a2042d888a",
     "./lib/equipment_presets.js": "./lib/equipment_presets.js?v=e2f681a977f8",
@@ -5759,7 +5772,9 @@ import { buildPvpProfile } from './lib/pvp_profile.js';
 import { createIncomingDamageCalculator } from './lib/incoming_damage.js';
 import { createFirstAidCalculator } from './lib/first_aid.js';
 const FirstAidCalc = createFirstAidCalculator({ document, onChange: () => scheduleAutosave() });
-const IncomingDamageCalc = createIncomingDamageCalculator({ document, onChange: () => scheduleAutosave(), firstAid: FirstAidCalc });
+const IncomingDamageCalc = createIncomingDamageCalculator({ document, onChange: () => scheduleAutosave(), firstAid: FirstAidCalc,
+  showTarget: label => { document.querySelector('[data-tab="incoming"] .monster-target').textContent = label; }
+});
 import { downloadCharacterReportXlsx } from './lib/excel_report.js';
 import { compatibleSeirenSelection, skillDamageIssue, effectiveSkillAttackCount, serialTaskQueue } from './lib/ui_state_safety.js';
 import { clampBaseStatsToFloor, computeBaseStatFloor, getAutoStatId, preserveAllocatedStatsForFloorChange, statTotal } from './lib/job_stats.js';
@@ -5845,7 +5860,7 @@ import {
 } from './lib/set_op_bonus.js';
 import { magicHitChancePercent, thirstMagicBonusPercent } from './lib/set_op_bonus.js';
 import {
-  loadMapMonsterIndex,
+  loadMapMonsterIndex, monsterTarget,
   getMapList, getMapMeta,
   getMonstersForMap, searchMaps,
   getMonsterImageUrl,
@@ -11317,7 +11332,7 @@ async function loadSnapshotCalculationData(data) {
   const map = data.mapMonster;
   if (map?.source === 'gvg' && map.gvgMapId) loads.push(['GvG', loadGvgMapData()]);
   else if (map?.source === 'secret' && map.secretMapId) {
-    loads.push(['秘密', Promise.all([loadSecretMapIndex(), loadMapMonsterModifiers()]).then(() => { secretMapDataLoaded = true; })]);
+    loads.push(['秘密', Promise.all([loadSecretMapIndex(), loadMapMonsterModifiers(), map.selectedMobid != null ? loadMapMonsterIndex() : null]).then(() => { secretMapDataLoaded = true; })]);
   } else if (map?.mapId != null) {
     loads.push(['マップ', Promise.all([loadMapMonsterIndex(), loadMapMonsterModifiers()])
       .then(() => { mapMonsterDataLoaded = true; })]);
@@ -11530,26 +11545,6 @@ async function applySnapshot(data, { parsed, restoredInventory }, { damageDb, st
 
   if (data.guild) Guild.setState(data.guild);
   else Guild.reset();
-  if (mapMonsterInitialized && mapMonsterDataLoaded && gvgMapDataLoaded && secretMapDataLoaded) {
-    const source = $('mapmon-map-source');
-    if (source) source.value = mapMonsterState.source;
-    refreshMapList($('mapmon-map-search')?.value || '');
-    if (mapMonsterState.source === 'gvg' && mapMonsterState.gvgMapId) {
-      const sel = $('mapmon-map-list');
-      if (sel) sel.value = mapMonsterState.gvgMapId;
-      renderGvgMapSelection(mapMonsterState.gvgMapId);
-    } else if (mapMonsterState.source === 'secret' && mapMonsterState.secretMapId) {
-      const sel = $('mapmon-map-list');
-      if (sel) sel.value = mapMonsterState.secretMapId;
-      renderSecretMapSelection(mapMonsterState.secretMapId);
-    } else if (mapMonsterState.mapId != null) {
-      const sel = $('mapmon-map-list');
-      if (sel) sel.value = String(mapMonsterState.mapId);
-      renderMapSelection(mapMonsterState.mapId);
-    }
-  }
-
-  
   const c = parsed.character || {};
   $('ch-lv-message').textContent = '';
   if (c.realLv != null) $('ch-lv').value = characterLevel(c.realLv);
@@ -11581,9 +11576,17 @@ async function applySnapshot(data, { parsed, restoredInventory }, { damageDb, st
   invalidateFeasibleCache();
   if (data.damageCalc) await DamageCalc.setState(data.damageCalc, damageDb);
   else {
+    DamageCalc.selectTarget(null);
     DamageCalc.resetCannonInputs();
     DamageCalc.resetRanzanDistance();
     DamageCalc.resetScrollInputs();
+  }
+  if (mapMonsterInitialized && mapMonsterDataLoaded && gvgMapDataLoaded && secretMapDataLoaded) {
+    $('mapmon-map-source').value = mapMonsterState.source;
+    refreshMapList($('mapmon-map-search')?.value || '');
+    renderCurrentMapSelection();
+  } else if (mapMonsterState.selectedMobid != null) {
+    renderCurrentMapSelection();
   }
   IncomingDamageCalc.setState(data.incomingDamageCalc);
   await recalcAll({ strict });
@@ -12368,6 +12371,7 @@ function bindMapMonsterControls() {
   const mobSel  = $('mapmon-mob-list');
   if (source) {
     source.addEventListener('change', () => {
+      DamageCalc.selectTarget(null, true);
       mapMonsterState.source = ['collapsed', 'gvg', 'secret'].includes(source.value) ? source.value : 'mapdb';
       if (mapMonsterState.source === 'collapsed' && !getCollapsedMirrorMapType(mapMonsterState.mapId)) {
         mapMonsterState.mapId = null;
@@ -12389,6 +12393,7 @@ function bindMapMonsterControls() {
   if (mapSel) {
     mapSel.addEventListener('change', () => {
       if (!mapSel.value) return;
+      DamageCalc.selectTarget(null, true);
       if (mapMonsterState.source === 'gvg') {
         const gvgMapId = mapSel.value;
         if (!getGvgMap(gvgMapId)) return;
@@ -12783,6 +12788,15 @@ function renderMonsterDetailFromRow(row) {
   }
   html += buildMonsterStatTable(raw, final, lvCurrent);
   detail.innerHTML = html;
+
+  const target = Object.freeze({
+    ...monsterTarget(raw, final),
+    source: mapMonsterState.source, mapId: secretMeta?.key ?? mapMonsterState.mapId,
+    placement: mobRowKey(row), monsterId: raw.id, level: lvCurrent,
+    label: (meta?.name || $('mapmon-map-list').selectedOptions[0]?.textContent || '') + ' ／ '
+      + (row.mapMobName || raw.name) + (row.bossEstimate ? '（試算）' : '') + ' Lv' + lvCurrent,
+  });
+  DamageCalc.selectTarget(target, true);
 
   const collapsedBandSelect = $('mapmon-collapsed-band');
   if (collapsedBandSelect) {
@@ -16791,6 +16805,7 @@ function bindSessionEvents() {
     DamageCalc.resetCannonInputs();
     DamageCalc.resetRanzanDistance();
     DamageCalc.resetScrollInputs();
+    DamageCalc.selectTarget(null);
     IncomingDamageCalc.reset();
     Titles.reset();
     
@@ -22640,6 +22655,10 @@ const DamageCalc = (() => {
   return createEngine(id => $(id), globalThis.document);
 
   function createEngine($, document, seed) {
+  let target = null;
+  let applyingTarget = false;
+  let manualDef = false;
+  let manualResist = false;
   let skillDb = seed?.skillDb ?? null;
   let currentJobId = seed?.currentJobId ?? null;
   let lastResult = null;
@@ -23031,6 +23050,70 @@ const DamageCalc = (() => {
     if (skill.hasPhysDmgPct) return 'phys';
     if (skill.hasMagicDmgRange) return 'magic';
     return 'phys';
+  }
+
+  function describeTarget(next) {
+    const attr = targetAttribute(getSelectedSkill());
+    const name = Object.hasOwn(next.resist, attr) ? attrLabel(attr) : '属性';
+    return 'Mob防御力 → ' + (next.def ?? '未設定') + ' ／ 敵の' + name + '抵抗 → '
+      + (next.resist[attr] == null ? '未設定' : next.resist[attr] + '%');
+  }
+
+  function selectTarget(next, automatic = false) {
+    const previous = target;
+    target = next;
+    if (!automatic) manualDef = manualResist = false;
+    $('damage-transfer').hidden = !next;
+    $('damage-target').textContent = next?.label || '';
+    if (!next) {
+      if (automatic && previous) {
+        if (!manualDef) $('dmg-in-mobDef').value = $('dmg-in-mobDef').defaultValue;
+        if (!manualResist) $('dmg-in-mEnemyResist').value = $('dmg-in-mEnemyResist').defaultValue;
+      }
+      return;
+    }
+    if (!skillDb) return;
+    applyingTarget = true;
+    try { recalc(); } finally { applyingTarget = false; }
+  }
+
+  function transferTarget(destination) {
+    if (!target) return;
+    const outgoing = destination === 'damage';
+    if (outgoing && !skillDb) {
+      window.alert('スキルを読み込めません。ダメージ計算で職業を確認してください。');
+      return;
+    }
+    const change = outgoing ? describeTarget(target) : '攻撃属性・素ダメージの最小と最大を空欄にします。';
+    if (!window.confirm(target.label + '\n' + change + '\n適用しますか？')) return;
+    if (outgoing) selectTarget(target);
+    else {
+      IncomingDamageCalc.selectTarget(target.label);
+      $('sim-tab-incoming').click();
+    }
+    const input = outgoing ? ($('damage-input-phys').style.display === 'none'
+      ? $('dmg-in-mEnemyResist') : $('dmg-in-mobDef')) : $('incoming-element');
+    input.focus({ preventScroll: true });
+    input.scrollIntoView({ block: 'center' });
+    scheduleAutosave();
+  }
+
+  function syncTarget(skill, mode) {
+    const def = $('dmg-in-mobDef');
+    const resist = $('dmg-in-mEnemyResist');
+    if (target && skillDb) {
+      const defense = String(target.def ?? '');
+      if (!manualDef && def.value !== defense) def.value = defense;
+      const attr = targetAttribute(skill);
+      const resistance = String(target.resist[attr] ?? '');
+      if (!manualResist && resist.value !== resistance) resist.value = resistance;
+      const value = (input, manual) => input.value === '' ? '未設定' : input.value + (manual ? '（手入力）' : '（自動）');
+      const name = Object.hasOwn(target.resist, attr) ? attrLabel(attr) : '属性';
+      const summary = target.label + ' ／ 防御 ' + value(def, manualDef)
+        + (mode === 'phys' ? '' : ' ／ ' + name + '抵抗% ' + value(resist, manualResist));
+      if ($('damage-target').textContent !== summary) $('damage-target').textContent = summary;
+    }
+    return (mode !== 'magic' && def.value === '') || (mode !== 'phys' && resist.value === '');
   }
 
   function applyModeUI(mode, standalone = false) {
@@ -23675,9 +23758,15 @@ const DamageCalc = (() => {
     const standalone = !!standaloneRate(skill) || specialOnly(skill?.id);
     renderSpecial(skill, effectiveLv);
     applyModeUI(mode, standalone);
+    const missingTarget = syncTarget(skill, mode);
     if (standalone) {
       renderSkillInfo(skill, skill.id === 189 ? interpolateAtLv(skill, effectiveLv) : null);
       renderResults(null);
+      return;
+    }
+    if (missingTarget && skill) {
+      renderSkillInfo(skill, null);
+      renderResults({ na: true, msg: '敵の未設定の項目を入力してください。' });
       return;
     }
     const cannonAmmo = readCannonAmmo(skill);
@@ -23927,7 +24016,7 @@ const DamageCalc = (() => {
         $('damage-warnings').textContent = '';
         if (mixed.enchantRows) rows.unshift(...mixed.enchantRows);
         $('damage-breakdown').innerHTML = damageBreakdownTable(rows);
-        updatePvpCalculator();
+        if (!applyingTarget) updatePvpCalculator();
         return;
       }
     }
@@ -23937,7 +24026,7 @@ const DamageCalc = (() => {
       $('damage-dps-value').textContent = '-';
       $('damage-warnings').textContent = '';
       $('damage-breakdown').innerHTML = '';
-      updatePvpCalculator();
+      if (!applyingTarget) updatePvpCalculator();
       return;
     }
     if (r.na) {
@@ -23946,7 +24035,7 @@ const DamageCalc = (() => {
       $('damage-dps-value').textContent = '-';
       $('damage-warnings').textContent = r.msg || '';
       $('damage-breakdown').innerHTML = '';
-      updatePvpCalculator();
+      if (!applyingTarget) updatePvpCalculator();
       return;
     }
     set('dmg-r-normal', r.normal);
@@ -24086,7 +24175,7 @@ const DamageCalc = (() => {
     }
     $('damage-warnings').innerHTML = warns.map((w) => `・${esc(w)}`).join('<br>');
     $('damage-breakdown').innerHTML = damageBreakdownTable(rows);
-    updatePvpCalculator();
+    if (!applyingTarget) updatePvpCalculator();
   }
 
   function magicLimitBreakRow(appliedPct) {
@@ -24247,6 +24336,8 @@ const DamageCalc = (() => {
 
   function onUserEdit(ev) {
     const t = ev.target;
+    if (t?.id === 'dmg-in-mobDef') manualDef = true;
+    if (t?.id === 'dmg-in-mEnemyResist') manualResist = true;
     if (t?.id === 'dmg-in-mCurrentCp') currentCpAuto = false;
     if (t?.id === 'dmg-in-mEnemyWeaken') weakenAuto = false;
     if (t && t.classList) t.classList.remove('is-auto');
@@ -24321,6 +24412,8 @@ const DamageCalc = (() => {
       const ev = (node.tagName === 'SELECT') ? 'change' : 'input';
       node.addEventListener(ev, onUserEdit);
     }
+    $('mapmon-to-damage')?.addEventListener('click', () => transferTarget('damage'));
+    $('mapmon-to-incoming')?.addEventListener('click', () => transferTarget('incoming'));
     $('damage-skill-select')?.addEventListener('change', onSkillChange);
     $('damage-skill-lv')?.addEventListener('input', onSkillChange);
     $('damage-skill-lv')?.addEventListener('change', e => {
@@ -24349,6 +24442,7 @@ const DamageCalc = (() => {
     const inputs = {};
     for (const node of document.querySelectorAll('[id^="dmg-in-"]')) inputs[node.id] = node.value;
     return { auto: !!$('damage-auto-sync')?.checked, currentCpAuto, weakenAuto, skill: $('damage-skill-select')?.value || '',
+      ...(target ? { manualDef, manualResist } : {}),
       baseLv: readDamageSkillLevel(), inputs };
   }
 
@@ -24362,6 +24456,12 @@ const DamageCalc = (() => {
       ++skillLoadRevision;
       installSkillDb(job, preparedDb);
     }
+    selectTarget(null);
+    
+    const wasManual = (flag, id) => typeof flag === 'boolean' ? flag
+      : state.inputs?.[id] != null && String(state.inputs[id]) !== ($(id).defaultValue ?? '0');
+    manualDef = wasManual(state.manualDef, 'dmg-in-mobDef');
+    manualResist = wasManual(state.manualResist, 'dmg-in-mEnemyResist');
     if (typeof state.auto === 'boolean') $('damage-auto-sync').checked = state.auto;
     weakenAuto = typeof state.weakenAuto === 'boolean' ? state.weakenAuto : state.inputs?.['dmg-in-mEnemyWeaken'] == null;
     currentCpAuto = typeof state.currentCpAuto === 'boolean' ? state.currentCpAuto : state.inputs?.['dmg-in-mCurrentCp'] == null;
@@ -24404,7 +24504,7 @@ const DamageCalc = (() => {
   }
 
   let skillLoadRevision = 0;
-  return { init, compare, setSupport: value => { support = value; }, setSupplies: value => { supplies = value; }, syncFromCharacter, loadForJob, getLastResult, refresh, getState, setState,
+  return { init, compare, selectTarget, setSupport: value => { support = value; }, setSupplies: value => { supplies = value; }, syncFromCharacter, loadForJob, getLastResult, refresh, getState, setState,
     getAutomaticInputs: () => [...automaticInputs].filter(id => $(id)?.classList.contains('is-auto')),
     prepareState, fetchSkillDb, getSkillDb: () => skillDb, barrelAttackPct, resetCannonInputs, resetRanzanDistance, resetScrollInputs };
   }
