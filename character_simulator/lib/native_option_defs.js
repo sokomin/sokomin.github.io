@@ -2,10 +2,13 @@
 
 export const NATIVE_BASE_STATS = {
   0: { id: 'def' },
+  59: { id: 'potionHeal' },
+  1077: { id: 'potionHeal' },
   67: { id: 'agi' },
   69: { id: 'luc' },
   70: { id: 'physCritRate' },
   74: { id: 'atkspd' },
+  76: { id: 'statDownResist' },
   88: { id: 'physCritResist' },
   721: { id: 'atkMinFlat' },
   722: { id: 'atkMaxFlat' },
@@ -31,6 +34,10 @@ export function nativeItemBaseStat(itemId, opId) {
 }
 
 export const NATIVE_OPTION_STATS = {
+  160: { id: 'potionHeal' },
+  288: { id: 'magicCritRate' },
+  869: { id: 'finalStatusResist' },
+  789: { stats: ['attrFireAbsorb','attrWaterAbsorb','attrWindAbsorb','attrEarthAbsorb','attrLightAbsorb','attrDarkAbsorb','attrMagicAbsorb'] },
   172: { stats: ['str','agi','con','int','wiz','chs','luc'] },
   174: { id: 'physStrongRate' },
   175: { id: 'finalAttackPercent' },

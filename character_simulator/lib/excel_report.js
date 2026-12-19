@@ -195,6 +195,13 @@ function styled(value, style = 4, type) {
   return { v: value, style, type };
 }
 
+function detailLines(value, width) {
+  return String(value ?? '').split(/\r?\n/).reduce((lines, line) => {
+    const size = Array.from(line).reduce((n, ch) => n + (ch.charCodeAt(0) > 127 ? 2 : 1), 0);
+    return lines + Math.max(1, Math.ceil(size / width));
+  }, 0);
+}
+
 function detailHeight(values, minimum = 32) {
   const maxLines = Math.max(1, ...values.map((value) => String(value ?? '').split(/\r?\n/).length));
   return Math.min(180, Math.max(minimum, 16 + maxLines * 13));
@@ -260,8 +267,22 @@ function buildBreakdownSheet(report) {
     rows.push(row([styled('設定なし', 7), styled('', 4), styled('', 4), styled('', 4), styled('', 4), styled('', 4)], 28));
   } else {
     for (const bonus of bonuses) {
-      const values = [bonus.category, bonus.slot, bonus.name, bonus.setting, bonus.detail, bonus.memo];
-      rows.push(row(values.map((value, index) => styled(value ?? '', index === 0 ? 5 : 4)), detailHeight(values, 32)));
+      const lines = String(bonus.detail ?? '').split(/\r?\n/);
+      let part = [], height = 0;
+      const flush = () => {
+        const values = [bonus.category, bonus.slot, bonus.name, bonus.setting, part.join('\n'), bonus.memo];
+        const count = Math.max(...values.map((value, index) => detailLines(value, [19, 17, 31, 21, 52, 32][index])));
+        rows.push(row(values.map((value, index) => styled(value ?? '', index === 0 ? 5 : 4)), Math.min(409, 16 + count * 17)));
+        part = [];
+        height = 0;
+      };
+      for (const line of lines) {
+        const needed = detailLines(line, 52);
+        if (part.length && height + needed > 10) flush();
+        part.push(line);
+        height += needed;
+      }
+      flush();
     }
   }
 

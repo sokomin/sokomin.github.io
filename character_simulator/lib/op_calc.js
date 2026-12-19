@@ -1,15 +1,13 @@
 
 
-
 import { Op, OpPrefix, iterateAllOps, getLoader } from './item_api.js';
+import { resolveItemPart } from './slot_resolver.js';
 import { nativeItemBaseStat, NATIVE_OPTION_STATS, NATIVE_STAT_DEPENDENT } from './native_option_defs.js';
 import { recordSharedAbsorption } from './absorption.js';
-
-
-
 import { npcEffect } from './npcop_enhancement.js';
 
 const BRAVE_HUNTER_ITEM_IDS = new Set([12818, 12819, 14048]);
+
 const LAYER_AGG = {
   fixedCap:        'max',
   attrFixedCap:    'max',
@@ -23,17 +21,15 @@ const LAYER_AGG = {
   displayOnly:     'skip',
 };
 
-
 export function getLayerAggregation(layer, statId) {
   const loader = getLoader();
   const stat = loader && loader.master && loader.master.statTypes
     && loader.master.statTypes.stats && loader.master.statTypes.stats[statId];
+  
+  if (stat?.category === 'attr_resist' && (layer === 'sum' || layer === 'sumAll')) return 'sum';
   if (stat && stat.aggregation) return stat.aggregation;
   return LAYER_AGG[layer] || 'sum';
 }
-
-
-
 
 function nonstandardEffect(slot) {
   if (slot.isDisplayOnly || slot.opId != null) return slot;
@@ -141,9 +137,8 @@ export function calcOpValue(opOrSlot, inv, source, LvTemp, character) {
     };
   }
 
+  
 
-  
-  
   if (opOrSlot.statId && opOrSlot.familyId == null && opOrSlot.opId == null) {
     if (opOrSlot.isDisplayOnly) {
       return { value: 0, constant: 0, statId: opOrSlot.statId, layer: 'sum',
@@ -165,7 +160,7 @@ export function calcOpValue(opOrSlot, inv, source, LvTemp, character) {
              multiplier: 1, isDisplayOnly: true, source };
   }
 
-
+  
   
   if (opOrSlot.familyId === 103) {
     const targetJob = opOrSlot.jobIdx;
@@ -187,11 +182,15 @@ export function calcOpValue(opOrSlot, inv, source, LvTemp, character) {
     };
   }
 
+  
 
-  
-  
   if (opOrSlot.familyId != null) {
     const family = OpPrefix.getFamily(opOrSlot.familyId);
+    if (source === 'ui.op' && opOrSlot.familyId === 869) {
+      const value = numOrZero(opOrSlot.value);
+      return { value, constant: 0, statId: NATIVE_OPTION_STATS[869].id, layer: 'sum',
+        multiplier: 1, isDisplayOnly: false, source, displayValue: value };
+    }
     if (family && family.stat && (family.stat.id || (Array.isArray(family.stat.stats) && family.stat.stats.length))) {
       const layer = family.stat.layer || 'sum';
       let v;
@@ -234,9 +233,9 @@ export function calcOpValue(opOrSlot, inv, source, LvTemp, character) {
              multiplier: 1, isDisplayOnly: true, source };
   }
 
-
   
 
+  
   
   if (source === 'item.base' && base.baseStat) {
 
@@ -308,13 +307,13 @@ export function calcOpValue(opOrSlot, inv, source, LvTemp, character) {
     }
   }
 
-
   
 
   
 
   
 
+  
   if (base.statDependent && character && character.stats && character.stats.equipped) {
     const sd = base.statDependent;
     const stat = numOrZero(character.stats.equipped[sd.sourceStat]);
@@ -338,11 +337,10 @@ export function calcOpValue(opOrSlot, inv, source, LvTemp, character) {
     };
   }
 
-  
   const loader = getLoader();
   const resolved = loader.resolveStatTarget(base.statTargetCode);
 
-
+  
   if (resolved.layer === 'lvLinked' || resolved.layer === 'consumableLvMax') {
     const isItemSlot = typeof source === 'string' && source.startsWith('item.');
     const v = computeLvLinkedValue(base, isItemSlot ? opOrSlot : null, LvTemp);
@@ -360,9 +358,8 @@ export function calcOpValue(opOrSlot, inv, source, LvTemp, character) {
     };
   }
 
+  
 
-  
-  
   const isItemSlot = typeof source === 'string' && source.startsWith('item.');
   let r1 = 0, r2 = 0;
   if (isItemSlot) {
@@ -376,11 +373,10 @@ export function calcOpValue(opOrSlot, inv, source, LvTemp, character) {
   const baseValue = numOrZero(base.baseValue);
   const lvDivisor = base.lvDivisor || 1;
 
-
   
 
   
-  
+
   const hasExplicitValue = opOrSlot.vals && opOrSlot.vals.length > 0;
   let slotMainValue = 0;
   if (hasExplicitValue) {
@@ -423,7 +419,6 @@ export function calcOpValue(opOrSlot, inv, source, LvTemp, character) {
   };
 }
 
-
 function computeLvLinkedValue(base, slot, LvTemp) {
   let divisor = 1, mainValue = 0;
   if (slot && Array.isArray(slot.vals) && slot.vals.length >= 6) {
@@ -445,14 +440,11 @@ function computeLvLinkedValue(base, slot, LvTemp) {
   return Math.floor((LvTemp || 0) / Math.max(1, divisor)) * mainValue;
 }
 
-
-
-
 export function applyOpToSTTemp(STTemp, calc, item) {
   if (!calc || calc.isDisplayOnly) return;
+  
   if (calc.source === 'item.base' && calc.statId === 'defFlat' && Number.isFinite(item?.combat?.def)) return;
 
-  
   if (Array.isArray(calc.axisResults) && calc.axisResults.length) {
     for (const a of calc.axisResults) {
       if (a.statId == null) continue;
@@ -475,7 +467,6 @@ export function applyOpToSTTemp(STTemp, calc, item) {
 
   const v = (calc.value + calc.constant) * (calc.multiplier || 1);
 
-  
   if (layer === 'sumAll' && Array.isArray(calc.stats)) {
     for (const sid of calc.stats) accumulate(STTemp, 'sum', sid, v);
     recordSharedAbsorption(STTemp, calc.stats, v);
@@ -483,6 +474,11 @@ export function applyOpToSTTemp(STTemp, calc, item) {
   }
 
   if (calc.statId == null) return;
+  if (calc.statId === 'attrMagicWeaken') {
+    for (const attr of ['Fire','Water','Wind','Earth','Light','Dark']) {
+      accumulate(STTemp, layer, 'attr' + attr + 'Weaken', v);
+    }
+  }
   accumulate(STTemp, layer, calc.statId, v);
 }
 
@@ -498,15 +494,16 @@ function accumulate(STTemp, layer, statId, v) {
   }
 }
 
-
-
-
 export function aggregateAllOpsForItem(STTemp, inv, item, LvTemp, character) {
+  const part = resolveItemPart(item);
+  if (part != null && part !== 0 && part !== 13 && item.combat && inv.equippedSlot !== 'weapon') {
+    if (item.combat.atkMin) accumulate(STTemp, 'sum', 'atkMinFlat', item.combat.atkMin);
+    if (item.combat.atkMax) accumulate(STTemp, 'sum', 'atkMaxFlat', item.combat.atkMax);
+  }
   const enhanceOps = [];
   
   const localStatTotals = Object.create(null);
 
-  
   for (const { op, source } of iterateAllOps(inv, item)) {
     if (source === 'item.option' && op.opId === 939 && BRAVE_HUNTER_ITEM_IDS.has(item.id)) {
       const [requiredCritDamage, bonusPerStep, bonusCap] = op.vals || [];
@@ -534,7 +531,6 @@ export function aggregateAllOpsForItem(STTemp, inv, item, LvTemp, character) {
     const calc = calcOpValue(op, inv, source, LvTemp, character);
     applyOpToSTTemp(STTemp, calc, item);
 
-    
     if (source === 'ui.op' && calc && !calc.isDisplayOnly) {
       const v = (numOrZero(calc.value) + numOrZero(calc.constant)) * (calc.multiplier || 1);
       if (Array.isArray(calc.axisResults) && calc.axisResults.length) {
@@ -549,7 +545,7 @@ export function aggregateAllOpsForItem(STTemp, inv, item, LvTemp, character) {
     }
   }
 
-
+  
   for (const { enhance, percent, familyId } of enhanceOps) {
 
     const target = ({886:'physDamagePercent',887:'defPercent',888:'hpPercent',889:'cpPercent'})[familyId] || enhance.targetStat;
@@ -560,8 +556,6 @@ export function aggregateAllOpsForItem(STTemp, inv, item, LvTemp, character) {
     STTemp.sum[target] = (STTemp.sum[target] || 0) + v;
   }
 }
-
-
 
 function numOrZero(v) {
   if (v == null || Number.isNaN(Number(v))) return 0;

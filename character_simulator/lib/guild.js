@@ -394,6 +394,16 @@ export function createGuildSystem({ onChange } = {}) {
     return JSON.parse(JSON.stringify(state));
   }
 
+  function skillReport(skill, level, position) {
+    const factor = { ranked: position.statFactor, hp: position.hpFactor, cp: position.cpFactor, rate: position.rateFactor }[skill.kind];
+    return skill.effect
+      .replace('[Lv × 職位補正]', String(level * factor))
+      .replace('[Lv ÷ 職位係数]', String(Math.floor(level / position.skillDivisor)))
+      .replace('[0.5 + Lv × 0.5]', String(0.5 + level * 0.5))
+      .replace(/\[Lv × (\d+)\]/g, (_, scale) => String(level * Number(scale)))
+      .replace('+Lv', '+' + level);
+  }
+
   function getReportRows() {
     const position = positionFor(state.position);
     const rows = [{
@@ -412,7 +422,7 @@ export function createGuildSystem({ onChange } = {}) {
         slot: 'スキル',
         name: skill.name,
         setting: `Lv ${level} / ${skill.max}`,
-        detail: skill.effect,
+        detail: skillReport(skill, level, position),
         memo: '',
       });
     }
@@ -426,7 +436,7 @@ export function createGuildSystem({ onChange } = {}) {
           slot: statue.name,
           name: part[0],
           setting: `完成Lv ${level}`,
-          detail: part[1],
+          detail: part[1].replace(/\[.*?\]|Lv/g, () => String(part[3] === 'table' ? part[4][level - 1] : level * part[4])),
           memo: active ? '有効' : '未発動（完成部位3つ以上で有効）',
         });
       });

@@ -1,6 +1,12 @@
 
 
+export function isBlackFireUnique(itemId) {
+  const id = Number(itemId);
+  return (id >= 8285 && id <= 8301) || (id >= 8775 && id <= 8808);
+}
+
 export const SOLO_EQUIP_RING_IDS = new Set([
+  6020, 6038, 7138, 8957, 9573, 9879, 10610, 11492,
   
   2550,  
   4406,  
