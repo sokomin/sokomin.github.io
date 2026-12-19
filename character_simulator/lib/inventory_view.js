@@ -67,6 +67,159 @@ function comparisonRow(body, headings, a, b, key, label, unit) {
   return { row, cells, suffix, format };
 }
 
+export function bindTryOn(grid, inventory, prepare) {
+  let press, active = false;
+  function candidate(target) {
+    const action = target.closest('.inv-action');
+    if (!action) return;
+    const inv = inventory.get(Number(action.parentElement.dataset.slotIndex));
+    if (inv && !inv.equippedSlot) return { action, inv };
+  }
+  async function open({action, inv}) {
+    if (active || candidate(action)?.inv !== inv) return;
+    active = true;
+    try {
+      await trialDialog(action, () => prepare(inv));
+    } finally {
+      active = false;
+    }
+  }
+  function cancel() {
+    clearTimeout(press?.timer);
+    press = null;
+  }
+  grid.addEventListener('contextmenu', e => {
+    const item = candidate(e.target);
+    if (!item) return;
+    e.preventDefault();
+    if (!press && e.pointerType !== 'touch') open(item);
+  });
+  grid.addEventListener('keydown', e => {
+    if (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey)) return;
+    const item = candidate(e.target);
+    if (item) { e.preventDefault(); open(item); }
+  });
+  grid.addEventListener('touchstart', e => {
+    cancel();
+    const item = candidate(e.target);
+    if (!item || e.touches.length !== 1) return;
+    const {clientX:x, clientY:y} = e.touches[0];
+    press = { x, y, timer:setTimeout(() => {
+      press.fired = true;
+      open(item);
+    }, 500) };
+  }, {passive:true});
+  document.addEventListener('touchstart', e => {
+    if (e.touches.length > 1) cancel();
+  }, {capture:true, passive:true});
+  grid.addEventListener('touchmove', e => {
+    if (!press || press.fired) return;
+    const t = e.touches[0];
+    if (Math.hypot(t.clientX - press.x, t.clientY - press.y) > 10) cancel();
+  }, {passive:true});
+  grid.addEventListener('touchend', e => {
+    if (press?.fired && e.cancelable) e.preventDefault();
+    cancel();
+  }, {passive:false});
+  grid.addEventListener('touchcancel', cancel);
+  window.addEventListener('blur', cancel);
+  document.addEventListener('scroll', () => { if (press && !press.fired) cancel(); }, true);
+}
+
+async function trialDialog(opener, prepare) {
+  const modal = document.createElement('dialog');
+  modal.className = 'inv-compare inv-trial';
+  modal.setAttribute('aria-label', '装備の試着');
+  modal.innerHTML = `<header><span>試着</span><button type="button">閉じる</button></header>
+    <section><fieldset hidden><legend>交換先</legend><div></div></fieldset>
+    <article><strong></strong><p role="status">読込中…</p>
+    <table hidden><thead><tr><th>項目</th><th>現在</th><th>試着後</th><th>差</th></tr></thead><tbody class="inv-trial-body"></tbody></table>
+    <button type="button" data-more hidden>全項目を表示</button></article></section>
+    <footer><button type="button">取消</button><button type="button" data-apply disabled>装着</button></footer>`;
+  const find = s => modal.querySelector(s);
+  const status = find('p'), table = find('table'), body = table.tBodies[0];
+  const apply = find('[data-apply]'), more = find('[data-more]'), choices = find('fieldset');
+  let revision = 0, busy = false, result;
+  const done = new Promise(resolve => modal.addEventListener('close', () => {
+    revision++;
+    modal.remove();
+    opener.focus({preventScroll:true});
+    resolve();
+  }, {once:true}));
+  modal.oncancel = e => { if (busy) e.preventDefault(); };
+  find('header button').onclick = find('footer button').onclick = () => { if (!busy) modal.close(); };
+  document.body.append(modal);
+  modal.showModal();
+  function fail(error) {
+    status.textContent = error.message || '試着できませんでした';
+    apply.disabled = table.hidden = more.hidden = true;
+  }
+  async function select(option) {
+    const run = ++revision;
+    apply.disabled = table.hidden = more.hidden = true;
+    apply.textContent = option.label + 'に装着';
+    find('strong').textContent = option.label + '　' + option.name;
+    status.textContent = '計算中…';
+    body.replaceChildren();
+    try {
+      const pair = await option.preview(() => modal.open && run === revision);
+      if (!modal.open || run !== revision) return;
+      result = pair;
+      const {current, after} = pair;
+      const rows = comparisonFields.map(([key,label,unit = '']) =>
+        comparisonRow(body, table.rows[0].cells, current, after, key, label, unit));
+      const unchanged = rows.filter(({cells}) => !cells[2].className);
+      const count = rows.length - unchanged.length;
+      for (const {row} of unchanged) { body.append(row); row.hidden = !!count; }
+      more.hidden = !count || !unchanged.length;
+      more.textContent = '全項目を表示';
+      more.onclick = () => {
+        const hide = !unchanged[0].row.hidden;
+        for (const {row} of unchanged) row.hidden = hide;
+        more.textContent = hide ? '全項目を表示' : '変化した項目のみ';
+      };
+      status.textContent = count ? '' : '変化なし';
+      if (!current.context || current.context !== after.context)
+        status.textContent += current.context ? ' スキル・対象の条件が異なります' : ' ' + (current.skill || 'スキル未選択（期待値・DPSなし）');
+      table.hidden = apply.disabled = false;
+    } catch (e) {
+      if (modal.open && run === revision) fail(e);
+    }
+  }
+  apply.onclick = async () => {
+    if (busy || apply.disabled) return;
+    busy = choices.disabled = apply.disabled = true;
+    status.textContent = '装着中…';
+    try {
+      await result.commit();
+      modal.close();
+    } catch (e) { fail(e); }
+    finally { busy = choices.disabled = false; }
+  };
+  try {
+    const {name, options} = await prepare();
+    if (!modal.open) return done;
+    find('header span').textContent = '試着　' + name;
+    if (options.length === 1) select(options[0]);
+    else {
+      choices.hidden = false;
+      status.textContent = '交換する指を選んでください';
+      for (const option of options) {
+        const label = document.createElement('label'), input = document.createElement('input');
+        input.type = 'radio';
+        input.name = 'trial-slot';
+        input.value = option.slot;
+        input.disabled = option.disabled;
+        input.onchange = () => select(option);
+        label.append(input, option.label + '　' + (option.disabled ? '指10専用' : option.name));
+        find('fieldset div').append(label);
+      }
+      find('input:enabled')?.focus({preventScroll:true});
+    }
+  } catch (e) { if (modal.open) fail(e); }
+  return done;
+}
+
 function enhancementDialog(enhance, opener) {
   const modal = document.createElement('dialog');
   modal.className = 'inv-compare inv-enhance';

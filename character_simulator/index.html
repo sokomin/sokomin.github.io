@@ -769,6 +769,35 @@
     }
     .inv-enhance td:last-child { grid-column:1/-1; display:flex; align-items:center; justify-content:flex-end; gap:8px; }
     }
+    #inv-grid .inv-cell:not(.is-equipped) .inv-action { -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+    #inv-grid .inv-action img { -webkit-user-drag:none; }
+    .inv-trial[open] { width:min(820px,96vw); display:flex; flex-direction:column; gap:10px; overflow:hidden; }
+    .inv-trial header span,.inv-trial strong,.inv-trial label { overflow-wrap:anywhere; }
+    .inv-trial header button { flex:none; }
+    .inv-trial section { overflow:auto; overscroll-behavior:contain; }
+    .inv-trial fieldset { border:0; padding:0; margin:0 0 8px; min-width:0; }
+    .inv-trial fieldset div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
+    .inv-trial label { display:flex; align-items:center; padding:5px; border:1px solid #775433; border-radius:4px; background:#322318; font-size:13px; cursor:pointer; }
+    .inv-trial label:has(:checked),.inv-trial [data-apply]:enabled { background:#65441e; border-color:#ffd784; color:#fff1cd; }
+    .inv-trial input { accent-color:#e9b757; margin:0 5px 0 0; }
+    .inv-trial button:disabled,.inv-trial label:has(:disabled) { opacity:.55; }
+    .inv-trial footer { display:flex; justify-content:flex-end; gap:8px; }
+    .inv-trial footer button { min-width:6em; min-height:38px; }
+    .inv-trial [data-more] { margin-top:6px; width:100%; }
+    .inv-trial tr[hidden] { display:none!important; }
+    .inv-trial .inv-trial-body td { overflow-wrap:anywhere; }
+    @media(min-width:740px) {
+      .inv-trial section:has(fieldset:not([hidden])) { display:grid; grid-template-columns:40% 1fr; gap:14px; }
+      .inv-trial fieldset div { grid-template-columns:1fr; }
+    }
+    @media(max-width:739px) {
+      .inv-trial table:not([hidden]),.inv-trial .inv-trial-body { display:block; }
+      .inv-trial thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
+      .inv-trial .inv-trial-body tr:not([hidden]) { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:6px; border-top:1px solid #886634; }
+      .inv-trial .inv-trial-body td:first-child { grid-column:1/-1; color:#ffd784; font-weight:bold; }
+      .inv-trial .inv-trial-body td[data-label]::before { content:attr(data-label); display:block; color:#dbbc82; font-size:12px; }
+      .inv-trial .inv-trial-body td:last-child { display:table-cell; grid-column:auto; }
+    }
     .inv-compare::backdrop { background:#0009; }
     .inv-compare header,.inv-compare > div { display:flex; align-items:center; gap:6px; justify-content:space-between; font-weight:bold; }
     .inv-compare button { padding:5px; background:#392617; color:inherit; border:1px solid #956f3b; border-radius:3px; }
@@ -3870,6 +3899,7 @@
                     </div>
                   </div>
                   
+                  <small>試着　右クリック・長押し</small>
                   <div id="inv-grid" class="inventory-grid"></div>
                   
                 </div>
@@ -5727,7 +5757,7 @@
     "./lib/market_shop_search.js": "./lib/market_shop_search.js?v=b5196a3aac87",
     "./lib/market_shop_search_ui.js": "./lib/market_shop_search_ui.js?v=40c73e31005d",
     "./lib/inventory.js": "./lib/inventory.js?v=224cc3516bc2",
-    "./lib/inventory_view.js": "./lib/inventory_view.js?v=0fb9038da6fb",
+    "./lib/inventory_view.js": "./lib/inventory_view.js?v=b3467fffef8d",
     "./lib/persistence.js": "./lib/persistence.js?v=f336d5a352db",
     "./lib/stat_aggregator.js": "./lib/stat_aggregator.js?v=7239d80c5d57",
     "./lib/op_convert.js": "./lib/op_convert.js?v=e105e92c675d",
@@ -5746,7 +5776,7 @@ import { mountMarketShop } from './lib/market_shop_search_ui.js';
 
 import { DataLoader } from './lib/data_loader.js';
 import { setLoader, Item, Op, OpPrefix, iterateAllOps } from './lib/item_api.js';
-import { inventoryView } from './lib/inventory_view.js';
+import { inventoryView, bindTryOn } from './lib/inventory_view.js';
 import { Inventory, newInventoryItem } from './lib/inventory.js';
 import { planEquipmentSet, presetsForJob, defaultPresetForJob, validateEquipmentPresets, distributeEquipmentPreset, equipEquipmentPreset } from './lib/equipment_presets.js';
 import { SLOT_DEFINITIONS } from './lib/preset_codec.js';
@@ -8876,9 +8906,111 @@ async function renderInventoryGrid() {
   }
 }
 
+async function prepareTryOn(candidate) {
+  hideItemDetailPopup();
+  if (recalcDebounce != null) {
+    clearTimeout(recalcDebounce);
+    recalcDebounce = null;
+    await recalcAll();
+  } else await recalcAll({ settleOnly:true });
+  const signature = () => JSON.stringify({ ...buildSnapshot(), saved:undefined });
+  const initial = signature();
+  const character = readCharacter();
+  const original = new Map([...inventory.items()].map(inv => [inv, inv.equippedSlot]));
+  function check() {
+    if (inventory.get(candidate.slotIndex) !== candidate || candidate.equippedSlot ||
+        initial !== signature() || [...original].some(([inv, slot]) =>
+          inventory.get(inv.slotIndex) !== inv || inv.equippedSlot !== slot))
+      throw Error('装備や条件が変更されました。もう一度試着してください');
+  }
+  const item = await Item.get(candidate.itemId);
+  if (!item) throw Error('装備が見つかりません');
+  const ring = resolveItemPart(item) === 9;
+  const slot = resolveEquipSlot(item, character);
+  if (!ring && !slot) throw Error('この職業では装着できません');
+  const base = await planEquipmentSet(inventory, null, character, id => Item.get(id), isAreaBossRing);
+  check();
+  const describe = (inv, record) => {
+    const name = stripGameTags(record.name);
+    const effects = (inv.ops || []).filter(Boolean).map(op =>
+      reportPrefixName(op) + (op.value != null ? ' ' + op.value : '')).filter(Boolean);
+    const rolls = ring ? (inv.revisions || []).filter(v => v != null && v !== 0) : [];
+    const detail = effects.length ? effects.join(' ') : rolls.length ? '補正 ' + rolls.join('/') : '';
+    return name + (detail ? '　' + detail : '') + ' ・所持枠' + (inv.slotIndex + 1);
+  };
+  async function commit(id, old, trial, after) {
+    check();
+    if (suppressAutosave || historyBusy) throw Error('ほかの操作が終わってから試着してください');
+    const expected = new Map(trial.map(e => [e.inv.slotIndex, e.inv.equippedSlot]));
+    const pending = autosaveTimer != null;
+    clearTimeout(autosaveTimer);
+    autosaveTimer = null;
+    suppressAutosave = true;
+    let success = false, restored = false;
+    try {
+      if (old) inventory.get(old.inv.slotIndex).equippedSlot = null;
+      candidate.equippedSlot = id;
+      invalidateFeasibleCache();
+      await recalcAllNow({strict:true});
+      for (const [inv] of original) {
+        if (inventory.get(inv.slotIndex) !== inv ||
+            (inv.equippedSlot ?? null) !== (expected.get(inv.slotIndex) ?? null) ||
+            (inv.equippedSlot && !inv.canEquip)) throw Error('装着条件を満たしていません');
+      }
+      const actual = await planEquipmentSet(inventory, null, character, key => Item.get(key), isAreaBossRing);
+      const verified = await recalcAllNow({trialValues:true, preview:actual, validateSet:true});
+      if (JSON.stringify(verified.values) !== JSON.stringify(after.values))
+        throw Error('試着時と計算結果が変わりました。もう一度試着してください');
+      success = true;
+    } catch (error) {
+      for (const [inv, previous] of original) inv.equippedSlot = previous;
+      invalidateFeasibleCache();
+      await recalcAllNow({strict:true});
+      restored = true;
+      throw error;
+    } finally {
+      suppressAutosave = false;
+      if (success) historyGroup = null;
+      if (success || (pending && restored)) scheduleAutosave();
+    }
+  }
+  let current;
+  const options = reportEquipmentSlotEntries(character)
+    .filter(([id]) => ring ? id.startsWith('ring_') : id === slot)
+    .map(([id, label]) => {
+      const old = base.find(e => e.inv.equippedSlot === id);
+      const disabled = isAreaBossRing(candidate.itemId) && id !== 'ring_9';
+      async function calculate(entries) {
+        const expected = entries.map(e => e.inv.equippedSlot);
+        const result = await recalcAllNow({trialValues:true, preview:entries, validateSet:true});
+        if (entries.some((e,i) => e.inv.equippedSlot !== expected[i]))
+          throw Error('ほかの装備枠が変わるため装着できません');
+        return result;
+      }
+      async function preview(live) {
+        return recalcAll({ tryOn:async () => {
+          if (!live()) return;
+          check();
+          if (disabled) throw Error('指10専用です');
+          current ??= await calculate(structuredClone(base));
+          if (!live()) return;
+          const trial = structuredClone(base.filter(e => e !== old));
+          trial.push({inv:{...structuredClone(candidate), equippedSlot:id}, item});
+          trial.sort((a,b) => a.inv.slotIndex - b.inv.slotIndex);
+          const after = await calculate(trial);
+          check();
+          return {current, after, commit:() => recalcAll({tryOn:() => commit(id, old, trial, after)})};
+        }});
+      }
+      return {slot:id, label, disabled, name:old ? describe(old.inv,old.item) : '空き', preview};
+    });
+  return {name:describe(candidate,item), options};
+}
+
 function bindInventoryGridEvents() {
   const grid = $('inv-grid');
   if (!grid) return;
+  bindTryOn(grid, inventory, prepareTryOn);
   grid.addEventListener('click', async (e) => {
     const cell = e.target.closest('.inv-cell');
     if (!cell || cell.classList.contains('is-empty')) return;
@@ -9311,6 +9443,7 @@ async function previewEnhancement({ stage, count }) {
 }
 
 const recalcAll = serialTaskQueue(options => {
+  if (options?.tryOn) return options.tryOn();
   if (options?.enhancement) return previewEnhancement(options.enhancement);
   if (options?.inventorySet) return processInventorySet(options.inventorySet);
   if (!options?.settleOnly) return recalcAllNow(options);
