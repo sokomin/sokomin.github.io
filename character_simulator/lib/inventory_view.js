@@ -30,6 +30,103 @@ function revealSelectedTab(tabs) {
   else if (box.left < area.left) tabs.scrollLeft += box.left - area.left;
 }
 
+function comparisonValues(a, b, key, unit, goal) {
+  const damage = key === 'expected' || key === 'dps';
+  const mismatch = damage && (!a?.context || a.context !== b?.context);
+  const [x, y] = [a, b].map(side => {
+    const value = side?.values?.[key];
+    return mismatch || !Number.isFinite(value) ? null : unit === '%' ? value : Math.round(value);
+  });
+  const gap = value => value == null || !Number.isFinite(goal) ? null : value - goal;
+  return [x, y, x == null || y == null ? null : y - x, gap(x), gap(y)];
+}
+
+const comparisonFields = [
+  ['hpMax', 'HP', '', true], ['hit', '命中率', '%', true],
+  ...['Fire','Water','Wind','Earth','Light','Dark'].map((attr, i) =>
+    ['attr' + attr + 'Resist', '火水風土光闇'[i] + '抵抗', '%', true]),
+  ['atkspd', '攻撃速度', '%'], ['frame', '攻撃フレーム', 'F'],
+  ['expected', '期待値'], ['dps', 'DPS'], ['cpMax', 'CP'], ['atkMin', '最小攻撃'],
+  ['atkMax', '最大攻撃'], ['def', '防御'], ['skillLv', 'スキル＋'],
+  ['str','力'], ['agi','敏捷'], ['con','健康'], ['int','知識'], ['wiz','知恵'], ['chs','カリスマ'], ['luc','運'],
+];
+
+function comparisonRow(body, headings, a, b, key, label, unit) {
+  const row = body.insertRow();
+  row.dataset.stat = key;
+  row.insertCell().textContent = label;
+  const cells = [row.insertCell(), row.insertCell(), row.insertCell()];
+  cells.forEach((cell, i) => { cell.dataset.label = headings[i + 1].textContent; });
+  const [x, y, delta] = comparisonValues(a, b, key, unit);
+  const suffix = unit === '%' ? 'pt' : unit;
+  const format = n => Number(n.toFixed(6)).toLocaleString('ja-JP', { maximumFractionDigits: 6 });
+  cells[0].textContent = x == null ? '—' : format(x) + unit;
+  cells[1].textContent = y == null ? '—' : format(y) + unit;
+  cells[2].textContent = delta == null ? '—' : (delta > 0 ? '+' : '') + format(delta) + suffix;
+  if (delta) cells[2].className = (key === 'frame' ? delta < 0 : delta > 0) ? 'gain' : 'loss';
+  return { row, cells, suffix, format };
+}
+
+function enhancementDialog(enhance, opener) {
+  const modal = document.createElement('dialog');
+  modal.className = 'inv-compare inv-enhance';
+  modal.setAttribute('aria-label', '装着中の装備の一括試算');
+  modal.innerHTML = `<header>装着中の装備の一括試算<button type="button">閉じる</button></header>
+    <div><label><span></span><select autofocus aria-label="製錬段階"></select></label>
+    <label><span></span><select aria-label="封印解放数"></select></label></div>
+    <p role="status"></p><table hidden><thead><tr><th>項目</th><th>現状</th><th>試算後</th><th>差</th></tr></thead><tbody></tbody></table>`;
+  const [stage, count] = modal.querySelectorAll('select');
+  const status = modal.querySelector('p'), table = modal.querySelector('table');
+  const body = table.tBodies[0];
+  let revision = 0;
+  async function update() {
+    const run = ++revision;
+    for (const select of [stage, count]) {
+      select.previousElementSibling.textContent = select.getAttribute('aria-label') + ' ' + select.selectedOptions[0].text;
+    }
+    table.hidden = true;
+    body.replaceChildren();
+    if (!stage.value && !count.value) {
+      status.textContent = '製錬段階か封印解放数を選択してください';
+      return;
+    }
+    status.textContent = '計算中…';
+    try {
+      const { current, after, notes, empty } = await enhance({
+        stage: stage.value ? Number(stage.value) : null,
+        count: count.value ? Number(count.value) : null,
+      });
+      if (run !== revision || !modal.open) return;
+      if (empty) {
+        status.textContent = '装着中の装備がありません';
+        return;
+      }
+      status.textContent = [...notes, current.skill || 'ダメージ計算でスキルを選択してください'].join('\n');
+      const priority = ['expected', 'dps', 'hpMax', 'atkMin', 'atkMax', 'def'];
+      const rank = ([key]) => priority.includes(key) ? priority.indexOf(key) : priority.length;
+      for (const [key, label, unit = ''] of [...comparisonFields].sort((a,b) => rank(a) - rank(b))) {
+        comparisonRow(body, table.tHead.rows[0].cells, current, after, key, label, unit);
+      }
+      table.hidden = false;
+    } catch {
+      if (run === revision) status.textContent = '試算できませんでした。装着中の装備と指定値を確認してください';
+    }
+  }
+  for (const [select, limit] of [[stage, 15], [count, 4]]) {
+    select.add(new Option('変更なし', ''));
+    for (let i = 0; i <= limit; i++) select.add(new Option(String(i), String(i)));
+    select.onchange = update;
+  }
+  modal.querySelector('button').onclick = () => modal.close();
+  modal.onclose = () => {
+    modal.remove();
+    if (opener.isConnected) opener.focus();
+  };
+  document.body.append(modal);
+  modal.showModal();
+  update();
+}
+
 function comparisonDialog(sets, active, compare) {
   const modal = document.createElement('dialog');
   modal.className = 'inv-compare';
@@ -94,7 +191,7 @@ function comparisonDialog(sets, active, compare) {
 }
 
 export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, save, target, status,
-  getJob, equip, compare }) {
+  getJob, equip, compare, enhance }) {
   let busy = false;
   let page = 0, all = false, query = '', part = '', starred = false, revision = 0;
   const cache = new WeakMap();
@@ -116,7 +213,7 @@ export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, sa
     bar.className = 'inv-tools';
     bar.innerHTML = `
       <div><button data-mode="usual">よく使う装備</button><button data-mode="all">すべて</button>
-        <button data-set="equip">一括装着</button><button data-set="compare">比較</button>
+        <button data-set="equip">一括装着</button><button data-set="compare">比較</button><button type="button" data-enhance>強化試算</button>
         <span class="inv-total"></span><span class="inv-pages"><button aria-label="前のページ">‹</button>
         <select aria-label="ページ"></select><button aria-label="次のページ">›</button></span></div>
       <div class="inv-tabs" role="group" aria-label="装備セット切替"></div>
@@ -157,6 +254,8 @@ export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, sa
       save();
       mode(false);
     };
+    const trial = find('[data-enhance]');
+    trial.onclick = () => enhancementDialog(enhance, trial);
     find('[data-set=compare]').onclick = () => {
       const { sets, active } = inventory.groups;
       comparisonDialog(sets, active, compare);

@@ -753,6 +753,22 @@
     .inv-tools output:not(:empty) { display:block; margin-top:4px; color:#ffe4a6; overflow-wrap:anywhere; }
     .inv-tools [data-set=equip]:enabled { border-color:#dba65a; background:#654019; }
     .inv-compare { box-sizing:border-box; width:min(480px,96vw); max-height:92dvh; padding:12px; border:1px solid #ad843f; border-radius:6px; background:#20170f; color:#fff1cd; font:14px/1.45 sans-serif; }
+    .inv-enhance { width:min(610px,96vw); }
+    @media (max-width:700px) {
+    .inv-enhance { font-size:14px; }
+    .inv-enhance button, .inv-enhance input[type=number] { min-height:36px; }
+    .inv-enhance table:not([hidden]), .inv-enhance tbody { display:block; }
+    .inv-enhance thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
+    .inv-enhance tbody tr {
+      display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:6px;
+      border-top:1px solid #886634; overflow-wrap:anywhere;
+    }
+    .inv-enhance td:first-child { grid-column:1/-1; color:#ffd784; font-weight:bold; }
+    .inv-enhance td[data-label]::before {
+      content:attr(data-label); display:block; color:#dbbc82; font-size:12px;
+    }
+    .inv-enhance td:last-child { grid-column:1/-1; display:flex; align-items:center; justify-content:flex-end; gap:8px; }
+    }
     .inv-compare::backdrop { background:#0009; }
     .inv-compare header,.inv-compare > div { display:flex; align-items:center; gap:6px; justify-content:space-between; font-weight:bold; }
     .inv-compare button { padding:5px; background:#392617; color:inherit; border:1px solid #956f3b; border-radius:3px; }
@@ -5698,7 +5714,7 @@
     "./lib/market_shop_search.js": "./lib/market_shop_search.js?v=b5196a3aac87",
     "./lib/market_shop_search_ui.js": "./lib/market_shop_search_ui.js?v=40c73e31005d",
     "./lib/inventory.js": "./lib/inventory.js?v=224cc3516bc2",
-    "./lib/inventory_view.js": "./lib/inventory_view.js?v=5dc4b027ea89",
+    "./lib/inventory_view.js": "./lib/inventory_view.js?v=0fb9038da6fb",
     "./lib/persistence.js": "./lib/persistence.js?v=f336d5a352db",
     "./lib/stat_aggregator.js": "./lib/stat_aggregator.js?v=7239d80c5d57",
     "./lib/op_convert.js": "./lib/op_convert.js?v=e105e92c675d",
@@ -6952,32 +6968,32 @@ function parseSeirenSelValue(value) {
   return { ei: Number(m[1]), ni: Number(m[2]), tier: m[3] };
 }
 
-function applySeirenSelection(idx, value, partKey) {
-  if (!value) { formState.seirenOps[idx] = null; return; }
+function applySeirenSelection(idx, value, partKey, state = formState) {
+  if (!value) { state.seirenOps[idx] = null; return; }
   const parsed = parseSeirenSelValue(value);
-  if (!parsed) { formState.seirenOps[idx] = null; return; }
+  if (!parsed) { state.seirenOps[idx] = null; return; }
   const thresholds = ['1', '5', '10', '15'];
   const pool = (partKey && SEIREN_DATA.parts[partKey])
     ? (SEIREN_DATA.parts[partKey][thresholds[idx]] || [])
     : [];
   const entry = pool[parsed.ei];
   const nm    = entry?.names?.[parsed.ni];
-  if (!entry || !nm) { formState.seirenOps[idx] = null; return; }
-  const stage = Math.max(1, Math.min(15, Number(formState.seirenStage) || 1));
+  if (!entry || !nm) { state.seirenOps[idx] = null; return; }
+  const stage = Math.max(1, Math.min(15, Number(state.seirenStage) || 1));
   const stageIdx = stage - 1;
   const value0 = ((nm.tiers || entry.tiers)?.[parsed.tier] || [])[stageIdx];
-  if (value0 == null) { formState.seirenOps[idx] = null; return; }
+  if (value0 == null) { state.seirenOps[idx] = null; return; }
 
   if (nm.statId || nm.stats) {
-    formState.seirenOps[idx] = { ...(nm.statId ? {statId:nm.statId} : {stats:nm.stats.slice()}), value:Number(value0), seirenSel:value, seirenName:nm.name, seirenTier:parsed.tier, name:nm.name };
+    state.seirenOps[idx] = { ...(nm.statId ? {statId:nm.statId} : {stats:nm.stats.slice()}), value:Number(value0), seirenSel:value, seirenName:nm.name, seirenTier:parsed.tier, name:nm.name };
     return;
   }
 
-  const familyId = shopSeirenFamily(nm);
+  const familyId = (nm.familyId != null) ? Number(nm.familyId) : -1;
   const isUnsupported = !(familyId >= 0);
 
   if (isUnsupported) {
-    formState.seirenOps[idx] = {
+    state.seirenOps[idx] = {
       familyId: -1,
       displayOnly: true,
       seirenSel: value,
@@ -6990,7 +7006,6 @@ function applySeirenSelection(idx, value, partKey) {
     return;
   }
 
-  
   const fam = loader.optionPrefix?.families?.[String(familyId)];
   const isRatio = fam?.stat?.layer === 'lvLinked';
   const isJobSkill = (familyId === 103);
@@ -7012,9 +7027,8 @@ function applySeirenSelection(idx, value, partKey) {
   } else {
     slot.value = Number(value0);
   }
-  formState.seirenOps[idx] = slot;
+  state.seirenOps[idx] = slot;
 }
-
 
 function reapplySeirenSelection(idx, value, partKey) {
   if (!partKey) return;
@@ -8828,6 +8842,7 @@ function bindItemDetailHovers() {
 
 const bag = inventoryView({
   getJob: readSelectedJobId,
+  enhance: enhancement => recalcAll({ enhancement }),
   compare: (set, validOnly) => recalcAll({ inventorySet: { set, validOnly } }),
   equip: set => recalcAll({ inventorySet: { set, apply: true } }),
   inventory, capacity: INVENTORY_MAX, getItem: id => Item.get(id), iconUrl: getItemIconUrl,
@@ -9246,7 +9261,43 @@ async function processInventorySet({ set, apply, validOnly = false }) {
   }
 }
 
+async function previewEnhancement({ stage, count }) {
+  for (const [value, limit] of [[stage, 15], [count, 4]]) {
+    if (value != null && (!Number.isInteger(value) || value < 0 || value > limit)) {
+      throw Error('指定範囲を超えています');
+    }
+  }
+  const entries = await planEquipmentSet(inventory, null, readCharacter(), id => Item.get(id), isAreaBossRing);
+  if (!entries.length) return { empty: true };
+  if (stage != null && !(await loadSeirenData())?.parts?.weapon) throw Error('製錬データを取得できません');
+  const trial = entries.map(({ inv, item }) => ({ inv: structuredClone(inv), item }));
+  let refined = 0, opened = 0, empty = 0;
+  for (const { inv, item } of trial) {
+    if (stage != null && isSeirenTarget(item)) {
+      refined++;
+      const state = { itemId: inv.itemId, seirenStage: stage, seirenOps: inv.seirenOps };
+      for (const [k, op] of state.seirenOps.entries()) {
+        if (op?.seirenSel) applySeirenSelection(k, op.seirenSel, resolveEquipSlot(item), state);
+      }
+      inv.seirenStage = stage;
+      inv.seirenOps = makeItem(state, item).seirenOps;
+      empty += inv.seirenOps.slice(0, seirenUnlockedCount(stage)).filter(op => !op).length;
+    }
+    if (count != null && isNxFormItem(item)) {
+      opened++;
+      inv.nxUnlockedCount = count;
+    }
+  }
+  const notes = [];
+  if (stage != null) notes.push(`製錬 ${refined}点（対象外 ${trial.length - refined}点）・OP未選択 ${empty}枠`);
+  if (count != null) notes.push(`解放 ${opened}点（対象外 ${trial.length - opened}点）`);
+  const current = await recalcAllNow({ trialValues: true, preview: entries });
+  const after = await recalcAllNow({ trialValues: true, preview: trial });
+  return { current, after, notes };
+}
+
 const recalcAll = serialTaskQueue(options => {
+  if (options?.enhancement) return previewEnhancement(options.enhancement);
   if (options?.inventorySet) return processInventorySet(options.inventorySet);
   if (!options?.settleOnly) return recalcAllNow(options);
 });
@@ -9500,7 +9551,7 @@ function collectMagicLimitBreak(equipped, nativePct, setPct, titlePct, potential
   };
 }
 
-async function recalcAllNow({ strict = false, preview, validateSet, statsOnly, validOnly = false } = {}) {
+async function recalcAllNow({ trialValues = false, strict = false, preview, validateSet, statsOnly, validOnly = false } = {}) {
   const ch = readCharacter();
   const barrelAttackPct = DamageCalc.barrelAttackPct(ch.job);
 
@@ -9641,6 +9692,25 @@ async function recalcAllNow({ strict = false, preview, validateSet, statsOnly, v
     if (validateSet && validOnly && !validEquipment.length) return { excluded, total: equipped.length };
     const ab = computeAbilitiesWithOmni(ch, f, validEquipment, loader);
     const damage = DamageCalc.compare(ch, f, ab, barrelAttackPct, summarizeActiveScrolls(validEquipment));
+    if (trialValues) {
+      const ATTR_RESIST_CAP  = Math.min(90, (Number(f.equipped.__attrResistCap) || 90) + (Number(f.equipped.fieldAttrCapResist) || 0));
+      const resistance = k => (f.equipped['attr' + k + 'Resist'] || 0) + wisdomBonus;
+      const ATKSPD_BASE = 20;
+      const aggregated = (f.equipped.atkspd || 0);
+      const atkTotal = ATKSPD_BASE + aggregated;
+      const weapon = validEquipment.find(({ inv }) => inv.equippedSlot === 'weapon')?.item;
+      const weaponSpeedCs = weapon?.combat?.speed ?? null;
+      const supported = [75, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180].includes(weaponSpeedCs);
+      const sec = weaponSpeedCs / 100;
+      const frame = supported ? (100 + atkTotal > 0 ? Math.floor(Math.floor(16 * sec) * 100 / (100 + atkTotal)) : 0) : null;
+        return { excluded, total: equipped.length, skill: damage.skill, context: damage.skill, values: {
+          expected: damage.expected, dps: damage.dps, hpMax: ab.hpMax, cpMax: ab.cpMax,
+          atkMin: ab.atkMin, atkMax: ab.atkMax, def: ab.def, skillLv: f.equipped.skillLv || 0,
+          hit: f.equipped.hit ?? 0, atkspd: atkTotal, frame,
+          ...Object.fromEntries(ATTR_KEYS.map(k => ['attr' + k + 'Resist', Math.min(ATTR_RESIST_CAP, resistance(k))])),
+          ...Object.fromEntries(STAT_KEYS.map(key => [key, f.equipped[key] || 0])),
+        } };
+    }
     return { excluded, total: equipped.length, skill: damage.skill, values: {
       '期待値': damage.expected, DPS: damage.dps, HP: ab.hpMax, CP: ab.cpMax,
       '最小攻撃': ab.atkMin, '最大攻撃': ab.atkMax, '防御': ab.def, 'スキル＋': f.equipped.skillLv || 0,
