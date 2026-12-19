@@ -1517,6 +1517,14 @@
     .damage-tab-layout:has(> #damage-input-panel[hidden]) .damage-skill-controls { grid-template-columns: minmax(0, 1fr); }
     .damage-skill-controls .lv-wrap { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
     .damage-skill-controls .lv-wrap input { width: 56px; text-align: right; }
+    #damage-special { margin-top: 8px; padding: 8px; border: 1px solid #60491f; background: #171108; color: #ddc98c; font-size: 12px; }
+    #damage-special label, #special-results > div { display: grid; grid-template-columns: 1fr minmax(0, 47%); align-items: center; gap: 6px; margin: 4px 0; }
+    #damage-special :is(input, select) { min-width: 0; padding: 4px; color: #fff0c0; background: #0e0a04; border: 1px solid #977631; }
+    #damage-special label:has(select) { display: block; }
+    #damage-special select { display: block; width: 100%; margin-top: 2px; }
+    #damage-special input:invalid { border-color: #ff8570; }
+    #special-results { border-top: 1px solid #60491f; margin: 8px 0; }
+    #special-results strong { color: #ffdf73; overflow-wrap: anywhere; }
     .damage-skill-info {
       margin-top: 4px; padding: 4px 6px;
       background: #120c04; border: 1px solid #443823;
@@ -5185,6 +5193,7 @@
                     <span id="damage-skill-lv-bonus" class="title-effect" style="color:#6cc270; font-size:11px;">補正 +0</span>
                   </div>
                 </div>
+                <div id="damage-special" hidden></div>
                 <div id="damage-skill-info" class="damage-skill-info">
                   <div class="damage-empty">スキルを選択してください。</div>
                 </div>
@@ -22601,6 +22610,7 @@ const DamageCalc = (() => {
     skillDb = db;
     if (!db) {
       populateSkillSelectEmpty(JOB_SKILL_DB[currentJobId] ? 'スキルDBの読込に失敗しました。' : '—');
+      renderSpecial(null);
       renderSkillInfo(null, null);
       applyModeUI('phys');
       renderResults(null);
@@ -22615,8 +22625,132 @@ const DamageCalc = (() => {
     const revision = ++skillLoadRevision;
     currentJobId = Number(jobId);
     skillDb = null;
+    renderSpecial(null);
     const db = await fetchSkillDb(jobId);
     if (revision === skillLoadRevision) installSkillDb(jobId, db);
+  }
+
+  const specialFields = {
+    84: ['体力比例と回復', '基準HP', '回復対象のダメージ'],
+    105: ['シールドフラッシュの感電', '感電中の対象ダメージ'],
+    1328: ['段階別の下限と上限', '段階補正前の炎ダメージ'],
+    880: ['段階別の下限と上限', '段階補正前の炎ダメージ'],
+    884: ['射程外での疾病段階', '射程を出た時の段階', '射程外の秒数'],
+    885: ['単体の疾病段階', '倍化直前の段階'],
+    130: ['反動の上限', '与えた光ダメージ', '自分の最大HP'],
+    321: ['武器変身中の属性攻撃力（PvE）'],
+    496: ['スパイラルホーン発動時', '敵の基準HP'],
+    856: ['ヘリカルホーン発動時', '敵の基準HP'],
+    893: ['同じ敵に当たった弾の合計', '1弾のダメージ', '命中弾数（0～6）'],
+    1176: ['闇ダメージと出血', '直前のダメージ', '出血の基準攻撃力'],
+    1204: ['特殊武器変身中の属性攻撃力（PvE）'],
+    1205: ['体力比例ダメージ', '基準HP'],
+    1916: ['契約中の倍率比較', '倍率を掛ける前の闇ダメージ'],
+  };
+  const specialOnly = id => [321, 496, 856].includes(id);
+  const resistanceLabels = ['火', '水', '風', '大地', '光', '闇'];
+
+  function specialValues(id, lv, inputs, boss, origin) {
+    const value = i => {
+      const raw = String(inputs[i] ?? '').trim();
+      const n = Number(raw);
+      return raw && Number.isFinite(n) && n >= 0 && n <= Number.MAX_SAFE_INTEGER ? n : null;
+    };
+    const scale = (i, factor) => value(i) == null ? null : value(i) * factor;
+    const pct = (i, rate) => value(i) == null ? null : value(i) * rate / 100;
+    switch (id) {
+      case 105:
+        return [['感電時間', origin === 'block' ? '10秒' : '発動なし'], ['追加分（10%）', origin === 'block' ? pct(0, 10) : 0]];
+      case 1328:
+      case 880:
+        return [['下限（85%）', pct(0, 85)], ['上限（125%）', pct(0, 125)]];
+      case 884:
+      case 885: {
+        const stacks = value(0);
+        const valid = Number.isInteger(stacks) && stacks <= 10;
+        if (id === 885) return [['倍化後（上限10）', valid ? Math.min(10, stacks * 2) : null]];
+        const seconds = value(1);
+        return [['残り段階', valid && seconds != null ? Math.max(0, stacks - Math.floor(seconds / 5)) : null]];
+      }
+      case 496:
+      case 856: {
+        const rate = boss ? 5 : id === 856 ? 10 : Math.min(10, (50 + lv) / 10);
+        const chance = id === 856 && ['854', '855'].includes(origin) ? 6 : 3;
+        return [['発動確率', chance + '%'], ['体力比例率', rate + '%'], ['発動時の基礎値', pct(0, rate)]];
+      }
+      case 84: {
+        const rate = Math.min(500, 130 + 4 * lv);
+        return [['体力比例率', rate + '%'], ['比例分（1回）', pct(0, rate)], ['回復量（上限適用前）', pct(1, 10 + lv / 2)]];
+      }
+      case 1205: {
+        const rate = Math.min(850, 400 + 3 * lv);
+        return [['体力比例率', rate + '%'], ['比例分（1回）', pct(0, rate)], ['同じHPで3回分', pct(0, rate * 3)]];
+      }
+      case 130: {
+        const cost = pct(0, 0.2);
+        const cap = value(1) >= 1 ? pct(1, 2) : null;
+        return [['反動（0.2%）', cost], ['最大HPの2%', cap], ['上限適用後', cost == null || cap == null ? null : Math.min(cost, cap)]];
+      }
+      case 1176: {
+        const rate = Math.min(100, (300 + lv) / 5);
+        return [['闇比例率', rate + '%'], ['闇の基礎値', pct(0, rate)], ['出血（1秒分）', pct(1, 50)], ['出血（3秒分）', pct(1, 150)]];
+      }
+      case 321:
+      case 1204: {
+        const rows = resistanceLabels.map((label, i) => [label + '属性攻撃力', scale(i, 5)]);
+        if (id === 321) rows.unshift(['物理ダメ増加', Math.min(250, 20 + lv * 4) + '%'], ['魔法ダメ増加', Math.min(100, 10 + lv) + '%']);
+        return rows;
+      }
+      case 893: {
+        const hits = value(1);
+        return [['貫通確率（最大1体）', Math.min(60, 10 + lv * 5) + '%'],
+          ['命中分の合計', Number.isInteger(hits) && hits <= 6 ? scale(0, hits) : null]];
+      }
+      case 1916:
+        return [['基本（5倍）', scale(0, 5)], ['上限（20倍）', scale(0, 20)]];
+      default: return [];
+    }
+  }
+
+  const specialNumber = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 6 });
+  function renderSpecial(skill, lv) {
+    const panel = $('damage-special');
+    if (!panel) return;
+    const id = skill?.id;
+    const fields = specialFields[id];
+    panel.hidden = !fields;
+    if (!fields) {
+      if (panel.dataset.skill) {
+        panel.dataset.skill = '';
+        panel.oninput = null;
+        panel.innerHTML = '';
+      }
+      return;
+    }
+    const labels = id === 321 || id === 1204 ? resistanceLabels.map(x => '姫の' + x + '抵抗（%）') : fields.slice(1);
+    if (panel.dataset.skill !== String(id)) {
+      panel.dataset.skill = String(id);
+      const inputs = labels.map((label, i) => {
+        const max = id === 893 && i === 1 ? 6 : (id === 884 || id === 885) && i === 0 ? 10 : null;
+        const limit = max ? `max="${max}" step="1"` : 'step="any"';
+        const min = id === 130 && i === 1 ? 1 : 0;
+        return `<label>${label}<input id="special-value-${i}" type="number" min="${min}" ${limit} placeholder="入力"></label>`;
+      });
+      if (id === 105) inputs.push('<label>発動条件<select id="special-origin"><option value="block">ON・盾ブロック成功</option><option value="miss">ON・ブロック失敗</option><option value="off">OFF</option></select></label>');
+      if (id === 496 || id === 856) inputs.push('<label>敵の等級<select id="special-grade"><option value="normal">セミボス未満</option><option value="boss">セミボス以上</option></select></label>');
+      if (id === 856) inputs.push('<label>起点スキル<select id="special-origin"><option value="">通常</option><option value="854">トレースアクロス</option><option value="855">ファイナライジングプレッシャー</option></select></label>');
+      panel.innerHTML = `<h4>${fields[0]}</h4>${inputs.join('')}<div id="special-results" aria-live="polite"></div><small>予測ダメージとは別集計（小数第6位まで）。</small>`;
+    }
+    const update = () => {
+      const values = labels.map((_, i) => $('special-value-' + i).value);
+      const rows = specialValues(id, lv, values, $('special-grade')?.value === 'boss', $('special-origin')?.value);
+      $('special-results').innerHTML = rows.map(([key, n]) => {
+        const result = n == null ? '—' : typeof n === 'number' ? specialNumber.format(n) : n;
+        return `<div><span>${key}</span><strong>${result}</strong></div>`;
+      }).join('');
+    };
+    panel.oninput = update;
+    update();
   }
 
   function standaloneRate(skill) {
@@ -22633,7 +22767,7 @@ const DamageCalc = (() => {
     const [group, id] = state.skill.split('_');
     const skills = (group === 'a' ? db?.awake : db?.normal)?.skills;
     const skill = skills?.find((entry) => String(entry.id) === id);
-    if (!skill || !(skill.hasPhysDmgPct || skill.hasMagicDmgRange || standaloneRate(skill) || musketSpecForKey(state.skill))) {
+    if (!skill || !(skill.hasPhysDmgPct || skill.hasMagicDmgRange || standaloneRate(skill) || specialOnly(skill.id) || musketSpecForKey(state.skill))) {
       throw Error('ダメージ計算のスキルを取得できません');
     }
     return db;
@@ -22654,8 +22788,9 @@ const DamageCalc = (() => {
       const calculable = sk.hasPhysDmgPct || sk.hasMagicDmgRange || !!musketSpec;
       const formulaOnly = !calculable && (sk.damageRows || []).some((r) => r.formula && r.kind !== 'modifier');
       let tag = '';
-      const standalone = standaloneRate(sk);
-      if (standalone) tag = sk.id === 189 ? ' [発動時]' : ' [補正]';
+      const standalone = standaloneRate(sk) || specialOnly(sk.id);
+      if (specialOnly(sk.id)) tag = ' [専用計算]';
+      else if (standalone) tag = sk.id === 189 ? ' [発動時]' : ' [補正]';
       else if (!calculable) tag = formulaOnly ? ' [数式参照]' : ' [計算対象外]';
       else if (musketSpec) tag = ' [武器依存火魔法]';
       else if (sk.hasPhysDmgPct && sk.hasMagicDmgRange) tag = ' [物理+魔法]';
@@ -22873,7 +23008,7 @@ const DamageCalc = (() => {
         }
       }
     }
-    const formulaLines = (skill.damageRows || []).map((row) => {
+    const formulaLines = (specialOnly(skill.id) ? [] : skill.damageRows || []).map((row) => {
       if (standalone && !row.formula) return '';
       const terms = Object.entries(row.formula || {}).map(([edge, formula]) => {
         const linear = `${formula.intercept} ${formula.perLevel < 0 ? '−' : '+'} ${Math.abs(formula.perLevel)} × Lv`;
@@ -22891,7 +23026,7 @@ const DamageCalc = (() => {
     } else if (formulaLines.length) {
       lines.push(`<details><summary>スキル表の数式（Lv${effectiveLv}）</summary><p>Lvは装備補正込み。定数は増分0。追加・支援効果の式も表示します。総ダメージへの適用範囲は計算内訳を確認してください。</p><table><tbody>${formulaLines.join('')}</tbody></table></details>`);
     }
-    if (!standalone && !skill.hasPhysDmgPct && !skill.hasMagicDmgRange && !musketSpec) {
+    if (!standalone && !specialOnly(skill.id) && !skill.hasPhysDmgPct && !skill.hasMagicDmgRange && !musketSpec) {
       lines.push(`<div class="dsi-row"><span class="dsi-key dsi-na">注意</span><span class="dsi-val dsi-na">物理/魔法どちらのダメ表記も持たないため計算対象外です。</span></div>`);
     }
     box.innerHTML = lines.join('');
@@ -23419,7 +23554,8 @@ const DamageCalc = (() => {
     if (warning) warning.textContent = Number($('dmg-in-mobDef')?.value) < 0 ? '防御力が負の値です' : '';
 
     const mode = detectModeFromSkill(skill);
-    const standalone = !!standaloneRate(skill);
+    const standalone = !!standaloneRate(skill) || specialOnly(skill?.id);
+    renderSpecial(skill, effectiveLv);
     applyModeUI(mode, standalone);
     if (standalone) {
       renderSkillInfo(skill, skill.id === 189 ? interpolateAtLv(skill, effectiveLv) : null);
