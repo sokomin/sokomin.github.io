@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<!--
+  Material Design Lite
+  Copyright 2015 Google Inc. All rights reserved.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License
+-->
+
+<html lang="ja">
+
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>魔法ダメージ計算機2020 赤石の民衆</title>
+  <meta name="description" content="魔法ダメージ計算機2020では、純粋魔法、物理攻撃に伴う魔法、ドラゴンツイスターの1発あたりのダメージと期待値を計算できます。" />
+  <!-- Page styles -->
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css?family=Roboto:regular,bold,italic,thin,light,bolditalic,black,medium&amp;lang=en" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons" />
+  <link rel="stylesheet" href="https://sokomin.github.io/material.indigo-pink.min.css" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="icon" href="../design/RedStoneLogo.png" sizes="32x32" />
+  <link rel="icon" href="../design/RedStoneLogo.png" sizes="192x192" />
+  <link rel="apple-touch-icon-precomposed" href="../design/RedStoneLogo.png">
+  <!-- Global site tag (gtag.js) - Google Analytics -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=UA-133658114-1"></script>
+  <script language="JavaScript" src="js/magic-damage-2020.js?v=2"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+
+    gtag('config', 'UA-133658114-1');
+  </script>
+  <script type="text/javascript" src="../design/jquery-3.4.1.min.js"></script>
+  <script>
+    function enter() {
+      if (window.event.keyCode == 13) {
+        var last_keyword = $('#search-field').val();
+        window.location.href = "https://www.google.com/search?hl=ja&hq=inurl:sokomin.github.io&ie=UTF-8&oe=UTF-8&filter=0&q=" + last_keyword;
+      }
+    }
+  </script>
+
+  <style>
+    #view-source {
+      position: fixed;
+      display: block;
+      right: 0;
+      bottom: 0;
+      margin-right: 40px;
+      margin-bottom: 40px;
+      z-index: 900;
+    }
+    .android-large-table,.main-background.korea-content{min-width:0!important;width:100%!important;box-sizing:border-box}
+    .main-background.korea-content{padding:0 4% 32px 8%}
+    .icon-navigation{margin:16px 0}
+    .icon-navigation table#table10{width:100%;max-width:760px;margin:0;background:white}
+    .icon-navigation-table a{display:block;padding:8px 3px;line-height:1.6;text-wrap:balance}
+    .icon-navigation-table span{display:inline-block}
+    .icon-navigation-table img{object-fit:contain;margin-bottom:4px}
+    .icon-navigation-table a:hover{background:#f3ecde}
+    .icon-navigation-table a:focus-visible{outline:2px solid #705f45;outline-offset:-2px}
+    #magic{max-width:1120px;margin:16px 0;text-align:left}
+    #magic *{box-sizing:border-box}
+    #magic [hidden]{display:none}
+    #magic :is([id],[name="3"]){scroll-margin-top:72px}
+    #magic h2{font:inherit;font-size:18px;font-weight:bold;margin:18px 0 8px}
+    #magic p{font-size:14px;line-height:1.8;margin:6px 0}
+    #magic nav{margin-bottom:16px}
+    #magic nav a{display:inline-block}
+    #magic .ledger{display:grid;grid-template-columns:1.18fr 1fr;gap:24px;align-items:start}
+    #magic .ledger>*{min-width:0}
+    #magic fieldset{min-width:0;margin:0 0 12px;padding:8px 14px 14px;border:2px solid #9d896c}
+    #magic legend{padding:0 8px;font-weight:bold}
+    #magic .pick,#magic .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}
+    #magic label{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:14px;font-weight:bold}
+    #magic input,#magic select,#magic button{font:inherit;min-width:0;min-height:36px;padding:6px 8px;border:1px solid #555}
+    #magic input,#magic select{background:white;color:#030303;font-weight:normal}
+    #magic input{width:40%;text-align:right}
+    #magic .pick{grid-template-columns:2fr 3fr}
+    #magic select{max-width:72%}
+    #magic summary{font-weight:bold;cursor:pointer;margin:12px 0}
+    #magic button{cursor:pointer;margin:6px 8px 4px 0;padding-inline:16px}
+    #magic :focus-visible{outline:2px solid #705f45;outline-offset:1px}
+    #magic [role=alert]{color:#981714;font-weight:bold}
+    #magic #answer{text-align:center}
+    #magic #answer h2{margin:4px 0 12px}
+    #magic .hero strong{font:inherit;font-weight:bold;overflow-wrap:anywhere}
+    #magic .hero span{font-weight:bold;margin-right:8px}
+    #magic #answer table#table10{width:100%;margin:12px 0;background:white}
+    #magic #answer :is(th,td){padding:7px 3px;overflow-wrap:anywhere}
+    #magic #answer tbody tr:last-child td{font-weight:bold}
+    #magic li{margin-bottom:5px}
+    #magic ol{padding-left:1.6em}
+    #magic #rates{max-width:920px}
+    @media(max-width:1040px){#magic .ledger{grid-template-columns:1fr;gap:14px}#magic{max-width:860px}}
+    @media(max-width:640px){
+      .main-background.korea-content{padding:9px 10px 24px}
+      #magic fieldset{padding:6px 8px 10px}
+      #magic .pick,#magic .fields{gap:6px}
+      #magic label{display:block;font-size:13px;padding:4px 6px}
+      #magic input,#magic select{display:block;width:100%;max-width:none;margin-top:2px;font-size:16px}
+      #magic .pick{grid-template-columns:1fr 1.7fr}
+      #magic button{padding-inline:8px;margin-right:4px}
+      #magic #answer :is(td,th){font-size:14px}
+      .android-footer{padding:14px!important;overflow-wrap:anywhere}
+    }
+
+    #rates .scroll{overflow-x:auto;margin:6px 0 18px}
+    #rates table#table10{width:100%!important;margin:0!important;max-width:920px;background:white;font-size:14px}
+    #rates table.grid{min-width:720px}
+    #rates table#table10 :is(td,th){text-align:center;width:auto;padding:6px 2px;line-height:1.45}
+    #rates table#table10 tbody th{position:sticky;left:0}
+    #rates table#table10 tr:last-child{background:white;font-weight:normal}
+    #rates .grid tr.equal td{font-weight:bold}
+    #rates h3{font-family:inherit;font-weight:bold;font-size:16px;line-height:1.5;margin:16px 0 4px}
+    #rates .note{border-left:4px solid #9b6b35;background:#fff6e6;padding:8px 12px}
+    #rates .scroll:focus-visible{outline-offset:-2px}
+    #rates .grid thead th:first-child{position:sticky;left:0}
+    @media(max-width:740px){#rates table#table10{font-size:13px}}
+  </style>
+    <link rel="canonical" href="https://sokomin.github.io/calculation/calculation-magic-damage-2020.html" />
+    <script src="https://sokomin.github.io/design/copy-provenance.js" data-sk-page="calculation~calculation-magic-damage-2020" defer></script>
+</head>
+
+<body leftmargin="0" topmargin="0" crossriderapp0002258="true" marginheight="0"
+  marginwidth="0">
+  <meta http-equiv="Content-Style-Type" content="text/css" />
+  <meta http-equiv="Content-Script-Type" content="text/javascript" />
+  <meta name="keywords" content="RED STONE ,レッドストーン,赤石の民衆,そこらの民衆,ＲＥＤ ＳＴＯＮＥ,レッドストーン,そこみん,赤石,攻略情報" />
+  <link rel="alternate" type="application/rss+xml" title="RSS" href="/rss.xml" />
+
+  <div class="mdl-layout mdl-js-layout mdl-layout--fixed-header">
+    <a name="container"></a>
+    <div class="android-header mdl-layout__header mdl-layout__header--waterfall">
+      <div class="mdl-layout__header-row">
+        <span class="android-title mdl-layout-title">
+          <a href="https://sokomin.github.io/index.html">
+            <img class="android-logo-image" src="../design/logo3.png" />
+          </a>
+        </span>
+        <!-- Add spacer, to align navigation to the right in desktop -->
+        <div class="android-header-spacer mdl-layout-spacer"></div>
+        <div
+          class="android-search-box mdl-textfield mdl-js-textfield mdl-textfield--expandable mdl-textfield--floating-label mdl-textfield--align-right mdl-textfield--full-width">
+          <label class="mdl-button mdl-js-button mdl-button--icon" for="search-field">
+            <i class="material-icons">search</i>
+          </label>
+          <div class="mdl-textfield__expandable-holder">
+            <input placeholder="サイト内検索(Enterで実行)" class="mdl-textfield__input" type="text" onkeypress="enter();"
+              id="search-field" />
+          </div>
+        </div>
+        <!-- Navigation -->
+        <div class="android-navigation-container">
+          <nav class="android-navigation mdl-navigation">
+            <a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://sokomin.github.io/index.html">ホーム</a>
+            <a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://sokomin.github.io/calculator.html">計算機</a>
+            <a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://sokomin.github.io/history.html">赤石史</a>
+            <a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://sokomin.github.io/link.html">リンク</a>
+            <a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://marshmallow-qa.com/sokoranominnsyu">お問合せ</a>
+          </nav>
+        </div>
+        <span class="android-mobile-title mdl-layout-title">
+          <a href="https://sokomin.github.io/index.html">
+            <img class="android-logo-image" src="../design/logo3.png" />
+          </a>
+        </span>
+        <button class="android-more-button mdl-button mdl-js-button mdl-button--icon mdl-js-ripple-effect"
+          id="more-button">
+          <i class="material-icons">more_vert</i>
+        </button>
+        <ul class="mdl-menu mdl-js-menu mdl-menu--bottom-right mdl-js-ripple-effect" for="more-button">
+          <li class="mdl-menu__item"><a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://sokomin.github.io/calculator.html">計算機</a></li>
+          <li class="mdl-menu__item"><a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://sokomin.github.io/history.html">赤石史</a></li>
+          <li disabled class="mdl-menu__item"><a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://sokomin.github.io/link.html">リンク</a></li>
+          <li class="mdl-menu__item"><a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://marshmallow-qa.com/sokoranominnsyu">お問合せ</a></li>
+        </ul>
+
+      </div>
+    </div>
+
+    <div class="android-drawer mdl-layout__drawer">
+      <span class="mdl-layout-title">
+        <h2>メニュー</h2>
+      </span>
+      <nav class="mdl-navigation">
+        <a class="mdl-navigation__link sokomin-layout-item" href="../item/item.html"><strong>アイテム</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-skill" href="../skill/skill.html"><strong>スキル</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-pt" href="../monster/monster.html"><strong>モンスター</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-pt" href="../secret/secret.html"><strong>ダンジョン</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-quest" href="../quest/quest.html"><strong>クエスト</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-guild" href="../guild/guild.html"><strong>ギルド</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-friend"
+          href="../korea/korea-update.html"><strong>韓国情報</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-info"
+          href="../information/information.html"><strong>雑学</strong></a>
+      </nav>
+    </div>
+
+    <div class="android-large-table mdl-layout__content">
+
+      <!--main-->
+      <div class="main-background mdl-typography--text-center korea-content">
+        <br>
+        <h1>魔法ダメージ計算機2020</h1>
+        レッドストーン（RED STONE）の魔法ダメージを、命中した1発あたりで計算します。<br>
+        対Mobと対人を切り替えて、魔法致命打・魔法強打を含む期待値を比較できます。<br>
+        <nav class="index_table icon-navigation" aria-label="ページ内目次">
+          <table id="table10" class="icon-navigation-table">
+            <tbody>
+              <tr><th colspan="3">目次</th></tr>
+              <tr>
+                <td><a href="#2"><img src="../skill/design/image/skill/iconSkill_0054.png" width="45" height="45" alt=""><br><span>▼計算式と</span><span>入力例</span></a></td>
+                <td><a href="#rates"><img src="../skill/design/image/skill/iconSkill_0677.png" width="45" height="45" alt=""><br><span>▼致命打・強打</span><span>の期待倍率表</span></a></td>
+                <td><a href="#3"><img src="../skill/design/image/skill/iconSkill_0781.png" width="45" height="45" alt=""><br><span>▼知識ボーナス</span><span>早見表</span></a></td>
+              </tr>
+            </tbody>
+          </table>
+        </nav>
+        <div id="magic">
+<nav aria-label="関連ページ"><a href="calculation-magic-damage.html">旧魔法ダメージ計算機</a>　<a href="../character_simulator/manual.html#tab-damage">マニュアル</a>　<a href="../calculator.html">計算機</a>　<a href="../index.html">ホーム</a></nav>
+<div class="ledger">
+<form id="1" name="f">
+<fieldset><legend>ダメージ計算</legend>
+<div class="pick"><label>対戦相手<select name="rule"><option value="1" selected>対Mob</option><option value="2">対人</option></select></label>
+<label>計算モード<select name="b1"><option value="0">純粋魔法</option><option value="1">物理ダメを含む魔法</option><option value="2">改変ドラツイ</option></select></label></div>
+<p id="hint"></p>
+<div id="range"><div class="fields"><label>基礎ダメージ下限<input name="a1" type="text" inputmode="decimal" value="100" autocomplete="off"></label>
+<label>基礎ダメージ上限<input name="a2" type="text" inputmode="decimal" value="200" autocomplete="off"></label>
+</div></div>
+<div id="dragon" hidden><div class="fields"><label>スキルLv<input name="a14" type="text" inputmode="decimal" value="50" autocomplete="off"></label>
+<label>武器攻撃力（旧式）<input name="a10" type="text" inputmode="decimal" value="0" autocomplete="off"></label>
+</div></div>
+</fieldset>
+<fieldset><legend>攻撃と敵の補正</legend>
+<div class="fields"><label>知識<input name="a3" type="text" inputmode="decimal" value="0" autocomplete="off"></label>
+<label>魔法強化（%）<input name="a4" type="text" inputmode="decimal" value="0" autocomplete="off"></label>
+<label>属性強化（%）<input name="attr" type="text" inputmode="decimal" value="0" autocomplete="off"></label>
+<label>錬金術Lv<input name="a7" type="text" inputmode="decimal" value="0" autocomplete="off"></label>
+<label>弱化合計（%）<input name="a5" type="text" inputmode="decimal" value="0" autocomplete="off"></label>
+<label>敵の抵抗（%）<input name="a6" type="text" inputmode="decimal" value="0" autocomplete="off"></label>
+<label>最終ダメージ（%）<input name="a8" type="text" inputmode="decimal" value="0" autocomplete="off"></label>
+<label>敵カット（%）<input name="a9" type="text" inputmode="decimal" value="0" autocomplete="off"></label>
+</div>
+</fieldset>
+<fieldset><legend>限界突破と発動率</legend>
+<div class="fields"><label>上限加算値<input name="flat" type="text" inputmode="decimal" value="0" autocomplete="off"></label>
+<label>超過率合計（%）<input name="pct" type="text" inputmode="decimal" value="0" autocomplete="off"></label>
+<label>魔法致命打率（%）<input name="crit" type="text" inputmode="decimal" value="0" autocomplete="off"></label>
+<label>魔法強打率（%）<input name="strong" type="text" inputmode="decimal" value="0" autocomplete="off"></label>
+</div>
+</fieldset>
+<details><summary>基本上限・石像・神秘水・刃油など</summary>
+<div class="fields"><label>基本上限<input name="cap" type="text" inputmode="decimal" value="20000" autocomplete="off"></label>
+<label>石像（%）<input name="a11" type="text" inputmode="decimal" value="0" autocomplete="off"></label>
+<label>神秘水（%）<input name="a12" type="text" inputmode="decimal" value="0" autocomplete="off"></label>
+<label>刃油（%）<input name="a13" type="text" inputmode="decimal" value="0" autocomplete="off"></label>
+<label>ブラッドフィールド（%）<input name="blood" type="text" inputmode="decimal" value="0" autocomplete="off"></label>
+</div></details>
+<button type="submit">計算</button><button type="button" id="example">例を入力</button><button type="reset">初期値に戻す</button>
+<div role="alert"></div>
+</form>
+<section id="answer" aria-live="polite">
+<h2 tabindex="-1">命中時の魔法ダメージ（1発）</h2>
+<div class="hero"><p id="ruleHint"></p><span>中央の期待値</span> <strong id="center"></strong><p id="ratio"></p></div>
+<table id="table10"><thead><tr><th>種類</th><th>最小</th><th>中央</th><th>最大</th></tr></thead>
+<tbody><tr><th scope="row">通常</th><td></td><td></td><td></td></tr><tr><th scope="row">致命打</th><td></td><td></td><td></td></tr><tr><th scope="row">強打</th><td></td><td></td><td></td></tr><tr><th scope="row">期待値</th><td></td><td></td><td></td></tr></tbody></table>
+<p id="detail"></p><p id="old"></p>
+<p class="jump"><a href="#rates">魔法致命打と魔法強打の組み合わせを見る</a></p>
+</section>
+</div>
+<h2 id="2">魔法ダメージの計算方法</h2>
+<p>スキル表の基礎ダメージを入力してください。物理攻撃を含むスキルでは、魔法ダメージだけを計算します。物理ダメージは<a href="physical-damage-simulator.html">物理ダメージシミュレーター</a>で計算できます。</p>
+<p>結果は敵に命中したときの1発分です。回避率や複数回攻撃の合計は含みません。「対人」は発動時の倍率だけを変えた比較用で、対人戦の最終ダメージは算出しません。</p>
+<ol>
+<li><strong>知識</strong>　基礎ダメージに（1＋知識ボーナス係数×知識÷200）を掛けます。<a href="../skill/warrior_n_skill2027.html#warrior-skill-36">ドラゴンツイスター</a>の基礎水ダメージは30＋スキルLvです。Lv50を超えても、1レベルごとに1ずつ増えます。</li>
+<li><strong>強化</strong>　魔法強化、該当する属性の強化、錬金術（Lvごとに2%）、石像、神秘水、刃油のうち、効果があるものを合計し、その割合だけダメージを増やします。</li>
+<li><strong>抵抗と弱化</strong>　（100－敵の抵抗＋弱化合計）÷100を掛けます。倍率の下限は0です。次に最終ダメージの補正を掛け、敵のカット率に応じて減らします。</li>
+<li><strong><a href="../quest/limitbreak.html">限界突破</a></strong>　基本上限（初期値20,000）に上限加算値を足します。上限を超えた分だけに、称号・装備・潜在能力などの超過率の合計を掛けます。上限25,000、超過率86%なら、25,100のうち超過分100が86になり、結果は25,086です。</li>
+<li><strong>致命打と強打</strong>　魔法致命打が出なかった場合に魔法強打を判定し、最後にブラッドフィールドの補正を掛けます。</li>
+</ol>
+<h2>期待値の見方</h2>
+<p>対Mob・対人ともに、魔法致命打を先に判定します。通常・致命打・強打のダメージにそれぞれの発生確率を掛け、合計した値が期待値です。</p>
+<p>「中央」は基礎ダメージの下限と上限の平均から計算します。限界突破の上限をまたぐ場合、結果の最小値と最大値の平均とは異なることがあります。表示時に小数第3位を四捨五入します。</p>
+<h2>入力例（対Mob・対人）</h2>
+<p>「純粋魔法」で「例を入力」を押すと、基礎ダメージは100～200、魔法強化は100%になります。敵の抵抗と弱化は各30%で相殺され、通常ダメージは<strong>200～400</strong>です。</p>
+<p>魔法致命打率50%、魔法強打率20%なら、実際に発生する割合は通常40%、致命打50%、強打10%です。中央の通常ダメージ300に対し、期待値は<strong>対Mobで570、対人で402</strong>です。</p>
+<p>「改変ドラツイ」の例ではスキルLv50で基礎水ダメージ80、通常ダメージ160です。期待値は対Mobで304、対人で214.4です。</p>
+<div id="rates">
+<h2>魔法致命打と魔法強打の期待倍率</h2>
+<p>通常の1発を1倍として、魔法強打率を縦、魔法致命打率を横に読みます。どちらも0～100%を10%刻みで示しています。</p>
+<p class="note">この表では<strong>魔法致命打が出なかった場合にだけ、魔法強打を判定</strong>します。たとえば致命打率50%、強打率20%なら、100発のうち平均で致命打50発、強打10発、通常40発です。</p>
+<table id="table10" class="limits"><thead><tr><th scope="col">相手</th><th scope="col">致命打</th><th scope="col">強打</th><th scope="col">並ぶ<br>強打率</th><th scope="col">上回る<br>強打率</th></tr></thead>
+<tbody><tr><th scope="row">対Mob</th><td>2.20倍</td><td>4.00倍</td><td>40%</td><td>41%以上</td></tr>
+<tr><th scope="row">対人</th><td>1.48倍</td><td>2.00倍</td><td>48%</td><td>49%以上</td></tr></tbody></table>
+<p>右端は強打率を整数で比べた場合です。致命打率0%で強打だけを伸ばすと、対Mobでは40%、対人では48%で致命打率100%と並びます。</p>
+<p>画面に収まらない場合は、表を横にスクロールできます。強打率が対Mobで40%、対人で48%を下回ると、右に進むほど期待倍率が上がります。これを超えると逆に下がります。対Mobの40%の行は、どの列も2.20倍です。</p>
+<h3 id="mobRates">対Mobの期待倍率（倍）</h3><div class="scroll" tabindex="0" role="region" aria-labelledby="mobRates"><table id="table10" class="grid"><thead><tr><th scope="col">強打↓<br>致命打→</th><th scope="col">0%</th><th scope="col">10%</th><th scope="col">20%</th><th scope="col">30%</th><th scope="col">40%</th><th scope="col">50%</th><th scope="col">60%</th><th scope="col">70%</th><th scope="col">80%</th><th scope="col">90%</th><th scope="col">100%</th></tr></thead><tbody><tr class="below"><th scope="row">0%</th><td>1.00</td><td>1.12</td><td>1.24</td><td>1.36</td><td>1.48</td><td>1.60</td><td>1.72</td><td>1.84</td><td>1.96</td><td>2.08</td><td>2.20</td></tr><tr class="below"><th scope="row">10%</th><td>1.30</td><td>1.39</td><td>1.48</td><td>1.57</td><td>1.66</td><td>1.75</td><td>1.84</td><td>1.93</td><td>2.02</td><td>2.11</td><td>2.20</td></tr><tr class="below"><th scope="row">20%</th><td>1.60</td><td>1.66</td><td>1.72</td><td>1.78</td><td>1.84</td><td>1.90</td><td>1.96</td><td>2.02</td><td>2.08</td><td>2.14</td><td>2.20</td></tr><tr class="below"><th scope="row">30%</th><td>1.90</td><td>1.93</td><td>1.96</td><td>1.99</td><td>2.02</td><td>2.05</td><td>2.08</td><td>2.11</td><td>2.14</td><td>2.17</td><td>2.20</td></tr><tr class="equal"><th scope="row">40%</th><td>2.20</td><td>2.20</td><td>2.20</td><td>2.20</td><td>2.20</td><td>2.20</td><td>2.20</td><td>2.20</td><td>2.20</td><td>2.20</td><td>2.20</td></tr><tr class="above"><th scope="row">50%</th><td>2.50</td><td>2.47</td><td>2.44</td><td>2.41</td><td>2.38</td><td>2.35</td><td>2.32</td><td>2.29</td><td>2.26</td><td>2.23</td><td>2.20</td></tr><tr class="above"><th scope="row">60%</th><td>2.80</td><td>2.74</td><td>2.68</td><td>2.62</td><td>2.56</td><td>2.50</td><td>2.44</td><td>2.38</td><td>2.32</td><td>2.26</td><td>2.20</td></tr><tr class="above"><th scope="row">70%</th><td>3.10</td><td>3.01</td><td>2.92</td><td>2.83</td><td>2.74</td><td>2.65</td><td>2.56</td><td>2.47</td><td>2.38</td><td>2.29</td><td>2.20</td></tr><tr class="above"><th scope="row">80%</th><td>3.40</td><td>3.28</td><td>3.16</td><td>3.04</td><td>2.92</td><td>2.80</td><td>2.68</td><td>2.56</td><td>2.44</td><td>2.32</td><td>2.20</td></tr><tr class="above"><th scope="row">90%</th><td>3.70</td><td>3.55</td><td>3.40</td><td>3.25</td><td>3.10</td><td>2.95</td><td>2.80</td><td>2.65</td><td>2.50</td><td>2.35</td><td>2.20</td></tr><tr class="above"><th scope="row">100%</th><td>4.00</td><td>3.82</td><td>3.64</td><td>3.46</td><td>3.28</td><td>3.10</td><td>2.92</td><td>2.74</td><td>2.56</td><td>2.38</td><td>2.20</td></tr></tbody></table></div><h3 id="pvpRates">対人の期待倍率（倍）</h3><div class="scroll" tabindex="0" role="region" aria-labelledby="pvpRates"><table id="table10" class="grid"><thead><tr><th scope="col">強打↓<br>致命打→</th><th scope="col">0%</th><th scope="col">10%</th><th scope="col">20%</th><th scope="col">30%</th><th scope="col">40%</th><th scope="col">50%</th><th scope="col">60%</th><th scope="col">70%</th><th scope="col">80%</th><th scope="col">90%</th><th scope="col">100%</th></tr></thead><tbody><tr class="below"><th scope="row">0%</th><td>1.00</td><td>1.05</td><td>1.10</td><td>1.14</td><td>1.19</td><td>1.24</td><td>1.29</td><td>1.34</td><td>1.38</td><td>1.43</td><td>1.48</td></tr><tr class="below"><th scope="row">10%</th><td>1.10</td><td>1.14</td><td>1.18</td><td>1.21</td><td>1.25</td><td>1.29</td><td>1.33</td><td>1.37</td><td>1.40</td><td>1.44</td><td>1.48</td></tr><tr class="below"><th scope="row">20%</th><td>1.20</td><td>1.23</td><td>1.26</td><td>1.28</td><td>1.31</td><td>1.34</td><td>1.37</td><td>1.40</td><td>1.42</td><td>1.45</td><td>1.48</td></tr><tr class="below"><th scope="row">30%</th><td>1.30</td><td>1.32</td><td>1.34</td><td>1.35</td><td>1.37</td><td>1.39</td><td>1.41</td><td>1.43</td><td>1.44</td><td>1.46</td><td>1.48</td></tr><tr class="below"><th scope="row">40%</th><td>1.40</td><td>1.41</td><td>1.42</td><td>1.42</td><td>1.43</td><td>1.44</td><td>1.45</td><td>1.46</td><td>1.46</td><td>1.47</td><td>1.48</td></tr><tr class="above"><th scope="row">50%</th><td>1.50</td><td>1.50</td><td>1.50</td><td>1.49</td><td>1.49</td><td>1.49</td><td>1.49</td><td>1.49</td><td>1.48</td><td>1.48</td><td>1.48</td></tr><tr class="above"><th scope="row">60%</th><td>1.60</td><td>1.59</td><td>1.58</td><td>1.56</td><td>1.55</td><td>1.54</td><td>1.53</td><td>1.52</td><td>1.50</td><td>1.49</td><td>1.48</td></tr><tr class="above"><th scope="row">70%</th><td>1.70</td><td>1.68</td><td>1.66</td><td>1.63</td><td>1.61</td><td>1.59</td><td>1.57</td><td>1.55</td><td>1.52</td><td>1.50</td><td>1.48</td></tr><tr class="above"><th scope="row">80%</th><td>1.80</td><td>1.77</td><td>1.74</td><td>1.70</td><td>1.67</td><td>1.64</td><td>1.61</td><td>1.58</td><td>1.54</td><td>1.51</td><td>1.48</td></tr><tr class="above"><th scope="row">90%</th><td>1.90</td><td>1.86</td><td>1.82</td><td>1.77</td><td>1.73</td><td>1.69</td><td>1.65</td><td>1.61</td><td>1.56</td><td>1.52</td><td>1.48</td></tr><tr class="above"><th scope="row">100%</th><td>2.00</td><td>1.95</td><td>1.90</td><td>1.84</td><td>1.79</td><td>1.74</td><td>1.69</td><td>1.64</td><td>1.58</td><td>1.53</td><td>1.48</td></tr></tbody></table></div>
+<h3>強打率50%で、強打が出るのは何発？</h3>
+<p>魔法致命打と魔法強打は、同じ1発には重なりません。たとえば魔法致命打率80%、魔法強打率50%なら、100発のうち平均80発が致命打です。残り20発の半分が強打になるので、内訳は<strong>致命打80発、強打10発、通常10発</strong>です。</p>
+<p>致命打率が0%なら、毎回強打の判定があります。強打率50%のままなら、強打は100発中平均50発に増えます。平均ダメージも上がるかどうかは、相手と強打率で決まります。</p>
+<h3>致命打率を下げると平均ダメージが上がる条件</h3>
+<p>通常ダメージと強打率が同じなら、<strong>対Mobは強打率40%超、対人は48%超</strong>で、致命打率が低いほど有利です。それぞれの境目では、致命打率を変えても期待値は同じです。境目を下回ると、致命打率が高いほど有利です。</p>
+<p>たとえば強打率45%で致命打率を0%から100%にすると、対Mobでは2.35倍から2.20倍に下がり、対人では1.45倍から1.48倍に上がります。<strong>強打率が40%を超え、48%未満のとき</strong>は、同じ装備の組み合わせでも相手によって優劣が逆転します。</p>
+<h3>装備を替える前に比べたい数値</h3>
+<p>強打率50%なら、致命打が出なかった1発の期待倍率は対Mobで（1＋4）÷2＝2.50倍、対人では（1＋2）÷2＝1.50倍です。致命打率を10ポイント上げると、対Mobでは0.03倍、対人では0.002倍下がります。表では小数第2位までの表示で差が見えない場合があります。</p>
+<p>逆に強打率を10ポイント上げると、対Mobでの上積みは致命打率50%なら0.15倍、90%なら0.03倍です。装備交換で知識や属性強化も変わる場合は、倍率だけでなく、交換前後の「通常ダメージ×期待倍率」を比べましょう。</p>
+<p><a href="#1">計算機に戻る</a></p>
+</div>
+</div>
+        <a name="3" id="3"></a><br>
+        <h4>知識ボーナス早見表</h4><br>
+        <table id="table10" style="max-width:480px;width:94%;margin-left:0;">
+          <tbody><tr>
+            <th>知識</th>
+            <th>知識ボーナス係数</th>
+          </tr>
+          <tr>
+            <td>1~99</td>
+            <td>1.00</td>
+          </tr>
+          <tr>
+            <td>100~131</td>
+            <td>1.02</td>
+          </tr>
+          <tr>
+            <td>132~173</td>
+            <td>1.04</td>
+          </tr>
+          <tr>
+            <td>174~229</td>
+            <td>1.06</td>
+          </tr>
+          <tr>
+            <td>230~303</td>
+            <td>1.08</td>
+          </tr>
+          <tr>
+            <td>304~401</td>
+            <td>1.10</td>
+          </tr>
+          <tr>
+            <td>402~530</td>
+            <td>1.12</td>
+          </tr>
+          <tr>
+            <td>531~701</td>
+            <td>1.14</td>
+          </tr>
+          <tr>
+            <td>702~927</td>
+            <td>1.16</td>
+          </tr>
+          <tr>
+            <td>928~1226</td>
+            <td>1.18</td>
+          </tr>
+          <tr>
+            <td>1227~1576</td>
+            <td>1.20</td>
+          </tr>
+          <tr>
+            <td>1577~1926</td>
+            <td>1.22</td>
+          </tr>
+          <tr>
+            <td>1927~2276</td>
+            <td>1.24</td>
+          </tr>
+          <tr>
+            <td>2277~2676</td>
+            <td>1.26</td>
+          </tr>
+          <tr>
+            <td>2677~2976</td>
+            <td>1.28</td>
+          </tr>
+          <tr>
+            <td>2977~3326</td>
+            <td>1.30</td>
+          </tr>
+          <tr>
+            <td>3327~3676</td>
+            <td>1.32</td>
+          </tr>
+          <tr>
+            <td>3677~4026</td>
+            <td>1.34</td>
+          </tr>
+          <tr>
+            <td>4027~4376</td>
+            <td>1.36</td>
+          </tr>
+          <tr>
+            <td>4377~4726</td>
+            <td>1.38</td>
+          </tr>
+          <tr>
+            <td>4727~5126</td>
+            <td>1.40</td>
+          </tr>
+          <tr>
+            <td>5127~5526</td>
+            <td>1.42</td>
+          </tr>
+          <tr>
+            <td>5527~5926</td>
+            <td>1.44</td>
+          </tr>
+          <tr>
+            <td>5927~6326</td>
+            <td>1.46</td>
+          </tr>
+          <tr>
+            <td>6327~6726</td>
+            <td>1.48</td>
+          </tr>
+          <tr>
+            <td>6727~7126</td>
+            <td>1.50</td>
+          </tr>
+          <tr>
+            <td>7127~</td>
+            <td>1.50（7526から400ごとに＋0.02）<br>
+            </td>
+            <!-- ※400毎に2%補正増加説あり</td> -->
+          </tr>
+        </tbody></table>
+        <br>
+        <br>
+        <br>        
+        [関連]<a href="../calculation/calculation-bottle-damage.html">ボトルダメージ計算機</a><br>
+        <br>
+        <br>
+        <br>
+        <footer class="android-footer mdl-mega-footer">
+          <font color="red">
+                            当サイトで利用している画像及びデータは、L&K Co., Ltd.に帰属します。<br>
+            許可無くご利用又は転用する事は出来ませんので、予めご了承下さい。<br>
+          </font>
+          © L&K Co., Ltd. All Rights Reserved.<br>
+        </footer>
+        <!--書き換え禁止(書かなくてもおｋだが、習慣として書いとく)
+              Copyright (c) This site is created by Sokomin. All Rights Reserved.
+         -->
+
+      </div>
+
+      <script src="https://sokomin.github.io/material.min.js"></script>
+    </div>
+</body>
+
+</html>
