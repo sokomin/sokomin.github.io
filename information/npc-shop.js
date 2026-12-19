@@ -65,10 +65,11 @@ function load(action) {
   s.onerror = fail;
   s.onload = () => {
     const data = window.shopRows;
-    if(!Array.isArray(data) || data.length !== 1612 || !data.every(r =>
+    if(!Array.isArray(data) || data.length !== 1816 || !data.every(r =>
       Array.isArray(r) && r.length===15 && r.every((v,i) =>
         [4,6,14].includes(i) ? Number.isSafeInteger(v) && v>=0 : typeof v==='string') && /^\d+$/.test(r[12]))) { fail(); return; }
-    rows = data;
+    if (JSON.stringify(data[1815]) !== JSON.stringify(["そこみん","","","",40,"Gold",40000,"港街ブリッジヘッド","貿易船員","空樽の受取人","","Gold購入","0008","",0])) { fail(); return; }
+    rows = data.slice(0,1815);
     index = rows.map(r=>norm(r.slice(0,12).join(' ')+' '+(r[7].includes('ブルンネンシュティグ')?'古都':'')));
     const maps = [...new Set(rows.map(r=>r[7]))].sort((a,b)=>a.localeCompare(b,'ja'));
     options(area,new Map(maps.map(m=>[m,m])),'すべてのマップ');
@@ -77,7 +78,7 @@ function load(action) {
     pending=null;
     nextAction();
   };
-  s.src = 'npc-items.js?v=1612';
+  s.src = 'npc-items.js?v=1816';
   document.head.append(s);
 }
 function tag(parent,name,text) {
