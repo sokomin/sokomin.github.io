@@ -1,2 +1,430 @@
+<!dOcTYPE html>
+<!--
+  Material Design Lite
+  Copyright 2015 Google Inc. All rights reserved.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LIceNSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "aS IS" baSIS,
+  WITHOUT WaRRaNTIeS OR cONdITIONS OF aNY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License
+-->
+
+<html lang="ja">
+
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Page styles -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:regular,bold,italic,thin,light,bolditalic,black,medium&amp;lang=en" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons" />
+  <link rel="stylesheet" href="https://sokomin.github.io/material.indigo-pink.min.css" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="icon" href="../design/RedStoneLogo.png" sizes="32x32" />
+  <link rel="icon" href="../design/RedStoneLogo.png" sizes="192x192" />
+  <link rel="apple-touch-icon-precomposed" href="../design/RedStoneLogo.png" />
+  <script type="text/javascript" src="../design/jquery-3.4.1.min.js"></script>
+  <script>
+    function enter() {
+      if (window.event.keyCode == 13) {
+        var last_keyword = $('#search-field').val();
+        window.location.href = "https://www.google.com/search?hl=ja&hq=inurl:sokomin.github.io&ie=UTF-8&oe=UTF-8&filter=0&q=" + last_keyword;
+      }
+    }
+  </script>
+  <style>
+    #view-source {
+        position: fixed;
+        display: block;
+        right: 0;
+        bottom: 0;
+        margin-right: 40px;
+        margin-bottom: 40px;
+        z-index: 900;
+      }
+    </style>
+    <title>アンデッド型モンスターのドロップ一覧｜赤石の民衆</title>
+    <meta name="description" content="レッドストーン（RED STONE）のアンデッド型モンスターを画像付きで紹介します。デスナイトやゴーストなどの名前、等級、ドロップする装備・消耗品とその値を確認できます。">
+    <meta http-equiv="Content-Style-Type" content="text/css" />
+    <meta http-equiv="Content-Script-Type" content="text/javascript" />
+    <meta name="keywords" content="ReD STONE ,レッドストーン,赤石の民衆,そこらの民衆,ＲＥＤ ＳＴＯＮＥ,レッドストーン,そこみん,赤石,攻略情報" />
+    <link rel="alternate" type="application/rss+xml" title="RSS" href="/rss.xml" />
     <script src="https://sokomin.github.io/design/copy-provenance.js" data-sk-page="monster~monster-drop-item-undead" defer></script>
     <link rel="canonical" href="https://sokomin.github.io/monster/monster-drop-item-undead.html" />
+
+</head>
+
+<body>
+
+  <div class="mdl-layout mdl-js-layout mdl-layout--fixed-header">
+    <a name="container"></a>
+    <div class="android-header mdl-layout__header mdl-layout__header--waterfall">
+      <div class="mdl-layout__header-row">
+        <span class="android-title mdl-layout-title">
+          <a href="https://sokomin.github.io/index.html">
+            <img class="android-logo-image" src="../design/logo3.png" />
+          </a>
+        </span>
+        <!-- Add spacer, to align navigation to the right in desktop -->
+        <div class="android-header-spacer mdl-layout-spacer"></div>
+        <div class="android-search-box mdl-textfield mdl-js-textfield mdl-textfield--expandable mdl-textfield--floating-label mdl-textfield--align-right mdl-textfield--full-width">
+          <label class="mdl-button mdl-js-button mdl-button--icon" for="search-field">
+            <i class="material-icons">search</i>
+          </label>
+          <div class="mdl-textfield__expandable-holder">
+            <input placeholder="サイト内検索(Enterで実行)" class="mdl-textfield__input" type="text" onkeypress="enter();" id="search-field" />
+          </div>
+        </div>
+        <!-- Navigation -->
+        <div class="android-navigation-container">
+          <nav class="android-navigation mdl-navigation">
+            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/index.html">ホーム</a>
+            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/calculator.html">計算機</a>
+            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/history.html">赤石史</a>
+            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/link.html">リンク</a>
+          </nav>
+        </div>
+        <span class="android-mobile-title mdl-layout-title">
+          <a href="https://sokomin.github.io/index.html">
+            <img class="android-logo-image" src="../design/logo3.png" />
+          </a>
+        </span>
+        <button class="android-more-button mdl-button mdl-js-button mdl-button--icon mdl-js-ripple-effect" id="more-button">
+          <i class="material-icons">more_vert</i>
+        </button>
+        <ul class="mdl-menu mdl-js-menu mdl-menu--bottom-right mdl-js-ripple-effect" for="more-button">
+          <li class="mdl-menu__item"><a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/calculator.html">計算機</a></li>
+          <li class="mdl-menu__item"><a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/history.html">赤石史</a></li>
+          <li disabled class="mdl-menu__item"><a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/link.html">リンク</a></li>
+        </ul>
+
+      </div>
+    </div>
+
+    <div class="android-drawer mdl-layout__drawer">
+      <span class="mdl-layout-title">
+        <h2>メニュー</h2>
+      </span>
+      <nav class="mdl-navigation">
+        <a class="mdl-navigation__link sokomin-layout-item" href="../item/item.html"><strong>アイテム</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-skill" href="../skill/skill.html"><strong>スキル</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-pt" href="../monster/monster.html"><strong>モンスター</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-pt" href="../secret/secret.html"><strong>ダンジョン</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-quest" href="../quest/quest.html"><strong>クエスト</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-guild" href="../guild/guild.html"><strong>ギルド</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-friend" href="../korea/korea-update.html"><strong>韓国情報</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-info" href="../information/information.html"><strong>雑学</strong></a>
+      </nav>
+    </div>
+
+    <div class="android-large-table mdl-layout__content">
+
+      <!--main-->
+      <div class="main-background mdl-typography--text-center korea-content">
+        <br>
+        <h1>アンデッド型モンスターのドロップ一覧</h1>
+        <p>レッドストーン（RED STONE）のアンデッド型モンスターを等級別に掲載しています。<br>同じ名前でも等級やドロップ内容が異なる場合は、行を分けています。<br>括弧内はアイテム別の一覧に記載されたドロップ値です。確率（％）ではありません。</p>
+        <p><a href="monster-drop-item-list.html">アイテム別一覧</a> ／ <a href="monster-drop-item-search.html">モンスター名で検索</a> ／ <a href="monster-drop-item.html">全種族のドロップ一覧</a></p>
+        <p><a href="#rank0">一般1</a> ／ <a href="#rank1">一般2</a> ／ <a href="#rank2">一般3</a> ／ <a href="#rank3">一般4</a> ／ <a href="#rank4">セミ1</a> ／ <a href="#rank5">セミ2</a> ／ <a href="#rank6">セミ3</a> ／ <a href="#rank7">ボス1</a> ／ <a href="#rank8">ボス2</a> ／ <a href="#rank9">ボス3</a></p>
+        <h2 id="rank0">一般1</h2><table id="table10" style="width:100%;max-width:960px"><thead><tr><th scope="col">モンスター</th><th scope="col">ドロップアイテム（値）</th></tr></thead><tbody>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0000.png" width="100" height="100" loading="lazy" alt=""><br>ゴースト</th><td style="text-align:left;overflow-wrap:anywhere">笛(410)、翼(10)、鍵(10)、マント(230)、イヤリング(210)、ブローチ(150)、水晶(10)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0000.png" width="100" height="100" loading="lazy" alt=""><br>ゴースト</th><td style="text-align:left;overflow-wrap:anywhere">笛(410)、翼(10)、鍵(10)、マント(230)、イヤリング(210)、ブローチ(150)、水晶(410)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0000.png" width="100" height="100" loading="lazy" alt=""><br>ゴースト Ex</th><td style="text-align:left;overflow-wrap:anywhere">笛(410)、翼(270)、鍵(10)、マント(230)、イヤリング(210)、ブローチ(150)、水晶(270)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0000.png" width="100" height="100" loading="lazy" alt=""><br>ゴーストEx</th><td style="text-align:left;overflow-wrap:anywhere">笛(410)、翼(270)、鍵(10)、マント(230)、イヤリング(210)、ブローチ(150)、水晶(270)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0000.png" width="100" height="100" loading="lazy" alt=""><br>ゴーストZin</th><td style="text-align:left;overflow-wrap:anywhere">笛(1210)、翼(810)、鍵(70)、マント(670)、イヤリング(610)、ブローチ(150)、水晶(810)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cd0001.png" width="100" height="100" loading="lazy" alt=""><br>スリップワーカー</th><td style="text-align:left;overflow-wrap:anywhere">スリング(410)、ステッキ(270)、弾(410)、兜・帽子(230)、首(210)、ブローチ(120)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cd0001.png" width="100" height="100" loading="lazy" alt=""><br>スリップワーカーEx</th><td style="text-align:left;overflow-wrap:anywhere">スリング(410)、ステッキ(270)、弾(410)、兜・帽子(230)、首(210)、ブローチ(120)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cd0001.png" width="100" height="100" loading="lazy" alt=""><br>スリップワーカーZin</th><td style="text-align:left;overflow-wrap:anywhere">スリング(1210)、ステッキ(810)、弾(1210)、兜・帽子(670)、首(610)、ブローチ(120)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cc0000.png" width="100" height="100" loading="lazy" alt=""><br>リビングデッド</th><td style="text-align:left;overflow-wrap:anywhere">投擲(410)、牙(270)、イベント(410)、腰(230)、爪(210)、帰還(160)、双剣(270)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cc0000.png" width="100" height="100" loading="lazy" alt=""><br>リビングデッドEx</th><td style="text-align:left;overflow-wrap:anywhere">投擲(410)、牙(270)、イベント(410)、腰(230)、爪(210)、帰還(160)、双剣(270)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cc0000.png" width="100" height="100" loading="lazy" alt=""><br>リビングデッドZin</th><td style="text-align:left;overflow-wrap:anywhere">投擲(1210)、牙(810)、イベント(1210)、腰(670)、爪(610)、帰還(480)、双剣(810)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ca0002.png" width="100" height="100" loading="lazy" alt=""><br>両刀骸骨戦士</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(410)、弓(270)、矢(410)、兜・帽子(230)、槍投擲機(210)、帰還(160)、クロー(410)、銃(270)、魔弾(410)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ca0002.png" width="100" height="100" loading="lazy" alt=""><br>両刀骸骨戦士Ex</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(410)、弓(270)、矢(410)、兜・帽子(230)、槍投擲機(210)、帰還(160)、クロー(410)、銃(270)、魔弾(410)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ca0002.png" width="100" height="100" loading="lazy" alt=""><br>両刀骸骨戦士Zin</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(1210)、弓(810)、矢(1210)、兜・帽子(670)、槍投擲機(610)、帰還(480)、クロー(1210)、銃(810)、魔弾(1210)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cb0004.png" width="100" height="100" loading="lazy" alt=""><br>大型骸骨</th><td style="text-align:left;overflow-wrap:anywhere">鈍器(410)、両手剣(270)、弾(410)、職業鎧(230)、冠(210)、能力向上1(160)、鎌(270)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cb0004.png" width="100" height="100" loading="lazy" alt=""><br>大型骸骨Ex</th><td style="text-align:left;overflow-wrap:anywhere">鈍器(410)、両手剣(270)、弾(410)、職業鎧(230)、冠(210)、能力向上1(160)、鎌(270)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cb0004.png" width="100" height="100" loading="lazy" alt=""><br>大型骸骨Zin</th><td style="text-align:left;overflow-wrap:anywhere">鈍器(1210)、両手剣(810)、弾(1210)、職業鎧(670)、冠(610)、能力向上1(480)、鎌(810)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00c90000.png" width="100" height="100" loading="lazy" alt=""><br>斧骸骨戦士</th><td style="text-align:left;overflow-wrap:anywhere">両手剣(410)、鈍器(270)、矢(410)、足(230)、槍投擲機(210)、帰還(160)、鎌(410)、魔弾(410)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00c90000.png" width="100" height="100" loading="lazy" alt=""><br>斧骸骨戦士Ex</th><td style="text-align:left;overflow-wrap:anywhere">両手剣(410)、鈍器(270)、矢(410)、足(230)、槍投擲機(210)、帰還(160)、鎌(410)、魔弾(410)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00c90000.png" width="100" height="100" loading="lazy" alt=""><br>斧骸骨戦士Zin</th><td style="text-align:left;overflow-wrap:anywhere">両手剣(1210)、鈍器(810)、矢(1210)、足(670)、槍投擲機(610)、帰還(480)、鎌(1210)、魔弾(1210)</td></tr>
+        </tbody></table>
+        <h2 id="rank1">一般2</h2><table id="table10" style="width:100%;max-width:960px"><thead><tr><th scope="col">モンスター</th><th scope="col">ドロップアイテム（値）</th></tr></thead><tbody>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0001.png" width="100" height="100" loading="lazy" alt=""><br>イリュージョン</th><td style="text-align:left;overflow-wrap:anywhere">笛(380)、翼(250)、矢(380)、マント(210)、イヤリング(190)、ブローチ(160)、水晶(380)、魔弾(380)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0001.png" width="100" height="100" loading="lazy" alt=""><br>イリュージョンEx</th><td style="text-align:left;overflow-wrap:anywhere">笛(380)、翼(250)、矢(380)、マント(210)、イヤリング(190)、ブローチ(160)、水晶(250)、魔弾(380)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0001.png" width="100" height="100" loading="lazy" alt=""><br>イリュージョンZin</th><td style="text-align:left;overflow-wrap:anywhere">笛(1380)、翼(920)、矢(1380)、マント(770)、イヤリング(690)、ブローチ(160)、水晶(920)、魔弾(1380)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cc0002.png" width="100" height="100" loading="lazy" alt=""><br>グール</th><td style="text-align:left;overflow-wrap:anywhere">投擲(380)、スリング(250)、イベント(380)、足(210)、爪(190)、帰還(150)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cc0002.png" width="100" height="100" loading="lazy" alt=""><br>グールEx</th><td style="text-align:left;overflow-wrap:anywhere">投擲(380)、スリング(250)、イベント(380)、足(210)、爪(190)、帰還(150)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cc0002.png" width="100" height="100" loading="lazy" alt=""><br>グールZin</th><td style="text-align:left;overflow-wrap:anywhere">投擲(1380)、スリング(920)、イベント(1380)、足(770)、爪(690)、帰還(550)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cf0001.png" width="100" height="100" loading="lazy" alt=""><br>ミイラ</th><td style="text-align:left;overflow-wrap:anywhere">槍(380)、杖(250)、状態異常回復1(380)、腰(210)、手首(190)、能力向上2(150)、本(250)、箒(380)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cf0001.png" width="100" height="100" loading="lazy" alt=""><br>ミイラEx</th><td style="text-align:left;overflow-wrap:anywhere">槍(380)、杖(250)、状態異常回復1(380)、腰(210)、手首(190)、能力向上2(150)、本(250)、箒(380)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cf0001.png" width="100" height="100" loading="lazy" alt=""><br>ミイラZin</th><td style="text-align:left;overflow-wrap:anywhere">槍(1380)、杖(920)、状態異常回復1(1380)、腰(770)、手首(690)、能力向上2(550)、本(920)、箒(1380)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d00000.png" width="100" height="100" loading="lazy" alt=""><br>リビングメイル</th><td style="text-align:left;overflow-wrap:anywhere">弓(380)、片手剣(250)、盾(380)、鎧(210)、手首(190)、能力向上1(150)、クロー(250)、銃(380)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d00000.png" width="100" height="100" loading="lazy" alt=""><br>リビングメイルEx</th><td style="text-align:left;overflow-wrap:anywhere">弓(380)、片手剣(250)、盾(380)、鎧(210)、手首(190)、能力向上1(150)、クロー(250)、銃(380)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d00000.png" width="100" height="100" loading="lazy" alt=""><br>リビングメイルZin</th><td style="text-align:left;overflow-wrap:anywhere">弓(1380)、片手剣(920)、盾(1380)、鎧(770)、手首(690)、能力向上1(550)、クロー(920)、銃(1380)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cd0000.png" width="100" height="100" loading="lazy" alt=""><br>ルナティック</th><td style="text-align:left;overflow-wrap:anywhere">スリング(380)、ステッキ(250)、弾(380)、足(210)、首(190)、ブローチ(130)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cd0000.png" width="100" height="100" loading="lazy" alt=""><br>ルナティックEx</th><td style="text-align:left;overflow-wrap:anywhere">スリング(380)、ステッキ(250)、弾(380)、足(210)、首(190)、ブローチ(130)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cd0000.png" width="100" height="100" loading="lazy" alt=""><br>ルナティックZin</th><td style="text-align:left;overflow-wrap:anywhere">スリング(1380)、ステッキ(920)、弾(1380)、足(770)、首(690)、ブローチ(130)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cb0003.png" width="100" height="100" loading="lazy" alt=""><br>巨人骸骨</th><td style="text-align:left;overflow-wrap:anywhere">鈍器(380)、牙(250)、矢(380)、職業鎧(210)、指輪(190)、能力向上1(150)、双剣(250)、魔弾(380)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cb0003.png" width="100" height="100" loading="lazy" alt=""><br>巨人骸骨Ex</th><td style="text-align:left;overflow-wrap:anywhere">鈍器(380)、牙(250)、矢(380)、職業鎧(210)、指輪(190)、能力向上1(150)、双剣(250)、魔弾(380)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cb0003.png" width="100" height="100" loading="lazy" alt=""><br>巨人骸骨Zin</th><td style="text-align:left;overflow-wrap:anywhere">鈍器(1380)、牙(920)、矢(1380)、職業鎧(770)、指輪(690)、能力向上1(550)、双剣(920)、魔弾(1380)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0001.png" width="100" height="100" loading="lazy" alt=""><br>幽霊</th><td style="text-align:left;overflow-wrap:anywhere">笛(380)、翼(250)、矢(380)、マント(210)、イヤリング(190)、ブローチ(160)、水晶(250)、魔弾(380)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0001.png" width="100" height="100" loading="lazy" alt=""><br>幽霊 Ex</th><td style="text-align:left;overflow-wrap:anywhere">笛(380)、翼(250)、矢(380)、マント(210)、イヤリング(190)、ブローチ(160)、水晶(250)、魔弾(380)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00c90001.png" width="100" height="100" loading="lazy" alt=""><br>攻撃骸骨戦士</th><td style="text-align:left;overflow-wrap:anywhere">両手剣(380)、ステッキ(250)、盾(380)、足(210)、槍投擲機(190)、帰還(150)、鎌(380)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00c90001.png" width="100" height="100" loading="lazy" alt=""><br>攻撃骸骨戦士Ex</th><td style="text-align:left;overflow-wrap:anywhere">両手剣(380)、ステッキ(250)、盾(380)、足(210)、槍投擲機(190)、帰還(150)、鎌(380)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00c90001.png" width="100" height="100" loading="lazy" alt=""><br>攻撃骸骨戦士Zin</th><td style="text-align:left;overflow-wrap:anywhere">両手剣(1380)、ステッキ(920)、盾(1380)、足(770)、槍投擲機(690)、帰還(550)、鎌(1380)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ca0004.png" width="100" height="100" loading="lazy" alt=""><br>防御骸骨戦士</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(380)、槍(250)、弾(380)、兜・帽子(210)、槍投擲機(190)、帰還(150)、クロー(380)、箒(250)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ca0004.png" width="100" height="100" loading="lazy" alt=""><br>防御骸骨戦士Ex</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(380)、槍(250)、弾(380)、兜・帽子(210)、槍投擲機(190)、帰還(150)、クロー(380)、箒(250)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ca0004.png" width="100" height="100" loading="lazy" alt=""><br>防御骸骨戦士Zin</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(1380)、槍(920)、弾(1380)、兜・帽子(770)、槍投擲機(690)、帰還(550)、クロー(1380)、箒(920)</td></tr>
+        </tbody></table>
+        <h2 id="rank2">一般3</h2><table id="table10" style="width:100%;max-width:960px"><thead><tr><th scope="col">モンスター</th><th scope="col">ドロップアイテム（値）</th></tr></thead><tbody>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060000.png" width="100" height="100" loading="lazy" alt=""><br>アンデッド魔法師 Zin</th><td style="text-align:left;overflow-wrap:anywhere">宝石(40)、マント(70)、帰還(120)、マント(170)、矢(220)、HP回復(260)、魔弾(220)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0002.png" width="100" height="100" loading="lazy" alt=""><br>スペクター</th><td style="text-align:left;overflow-wrap:anywhere">笛(360)、翼(240)、矢(360)、マント(200)、イヤリング(180)、ブローチ(170)、水晶(240)、魔弾(360)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0002.png" width="100" height="100" loading="lazy" alt=""><br>スペクター Ex</th><td style="text-align:left;overflow-wrap:anywhere">笛(360)、翼(240)、矢(360)、マント(200)、イヤリング(180)、ブローチ(170)、水晶(240)、魔弾(360)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cc0004.png" width="100" height="100" loading="lazy" alt=""><br>ゾンビ</th><td style="text-align:left;overflow-wrap:anywhere">投擲(360)、牙(240)、イベント(360)、兜・帽子(200)、爪(180)、帰還(140)、双剣(240)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cc0004.png" width="100" height="100" loading="lazy" alt=""><br>ゾンビEv</th><td style="text-align:left;overflow-wrap:anywhere">投擲(1560)、牙(1040)、イベント(1560)、兜・帽子(870)、爪(780)、帰還(620)、双剣(1040)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cc0004.png" width="100" height="100" loading="lazy" alt=""><br>ゾンビEx</th><td style="text-align:left;overflow-wrap:anywhere">投擲(360)、牙(240)、イベント(360)、兜・帽子(200)、爪(180)、帰還(140)、双剣(240)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cc0004.png" width="100" height="100" loading="lazy" alt=""><br>ゾンビZin</th><td style="text-align:left;overflow-wrap:anywhere">投擲(1560)、牙(1040)、イベント(1560)、兜・帽子(870)、爪(780)、帰還(620)、双剣(1040)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0002.png" width="100" height="100" loading="lazy" alt=""><br>ファントム</th><td style="text-align:left;overflow-wrap:anywhere">笛(360)、翼(240)、矢(360)、マント(200)、イヤリング(180)、ブローチ(170)、水晶(240)、魔弾(360)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0002.png" width="100" height="100" loading="lazy" alt=""><br>ファントムEv</th><td style="text-align:left;overflow-wrap:anywhere">笛(1560)、翼(1040)、矢(1560)、マント(870)、イヤリング(780)、ブローチ(170)、水晶(1040)、魔弾(1560)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0002.png" width="100" height="100" loading="lazy" alt=""><br>ファントムEx</th><td style="text-align:left;overflow-wrap:anywhere">笛(360)、翼(240)、矢(360)、マント(200)、イヤリング(180)、ブローチ(170)、水晶(240)、魔弾(360)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0002.png" width="100" height="100" loading="lazy" alt=""><br>ファントムZin</th><td style="text-align:left;overflow-wrap:anywhere">笛(1560)、翼(1040)、矢(1560)、マント(870)、イヤリング(780)、ブローチ(170)、水晶(1040)、魔弾(1560)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cd0002.png" width="100" height="100" loading="lazy" alt=""><br>プレーガー</th><td style="text-align:left;overflow-wrap:anywhere">スリング(360)、ステッキ(240)、弾(360)、腰(200)、首(180)、ブローチ(140)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cd0002.png" width="100" height="100" loading="lazy" alt=""><br>プレーガーEv</th><td style="text-align:left;overflow-wrap:anywhere">スリング(1560)、ステッキ(1040)、弾(1560)、腰(870)、首(780)、ブローチ(140)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cd0002.png" width="100" height="100" loading="lazy" alt=""><br>プレーガーEx</th><td style="text-align:left;overflow-wrap:anywhere">スリング(360)、ステッキ(240)、弾(360)、腰(200)、首(180)、ブローチ(140)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cd0002.png" width="100" height="100" loading="lazy" alt=""><br>プレーガーZin</th><td style="text-align:left;overflow-wrap:anywhere">スリング(1560)、ステッキ(1040)、弾(1560)、腰(870)、首(780)、ブローチ(140)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10000.png" width="100" height="100" loading="lazy" alt=""><br>ヴァンパイア</th><td style="text-align:left;overflow-wrap:anywhere">鞭(360)、牙(240)、イベント(360)、職業鎧(200)、指輪(180)、特殊1(140)、双剣(240)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10000.png" width="100" height="100" loading="lazy" alt=""><br>ヴァンパイア Ex</th><td style="text-align:left;overflow-wrap:anywhere">鞭(360)、牙(240)、イベント(360)、職業鎧(200)、指輪(180)、ブローチ(200)、双剣(240)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10000.png" width="100" height="100" loading="lazy" alt=""><br>ヴァンパイアEv</th><td style="text-align:left;overflow-wrap:anywhere">鞭(1560)、牙(1040)、イベント(1560)、職業鎧(870)、指輪(780)、ブローチ(200)、双剣(1040)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10000.png" width="100" height="100" loading="lazy" alt=""><br>ヴァンパイアEx</th><td style="text-align:left;overflow-wrap:anywhere">鞭(360)、牙(240)、イベント(360)、職業鎧(200)、指輪(180)、ブローチ(200)、双剣(240)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10000.png" width="100" height="100" loading="lazy" alt=""><br>ヴァンパイアZin</th><td style="text-align:left;overflow-wrap:anywhere">鞭(1560)、牙(1040)、イベント(1560)、職業鎧(870)、指輪(780)、ブローチ(200)、双剣(1040)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cf0000.png" width="100" height="100" loading="lazy" alt=""><br>包帯人間</th><td style="text-align:left;overflow-wrap:anywhere">槍(360)、杖(240)、矢(360)、腰(200)、手首(180)、能力向上2(140)、本(240)、箒(360)、魔弾(360)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cf0000.png" width="100" height="100" loading="lazy" alt=""><br>包帯人間Ev</th><td style="text-align:left;overflow-wrap:anywhere">槍(1560)、杖(1040)、矢(1560)、腰(870)、手首(780)、能力向上2(620)、本(1040)、箒(1560)、魔弾(1560)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cf0000.png" width="100" height="100" loading="lazy" alt=""><br>包帯人間Ex</th><td style="text-align:left;overflow-wrap:anywhere">槍(360)、杖(240)、矢(360)、腰(200)、手首(180)、能力向上2(140)、本(240)、箒(360)、魔弾(360)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cf0000.png" width="100" height="100" loading="lazy" alt=""><br>包帯人間Zin</th><td style="text-align:left;overflow-wrap:anywhere">槍(1560)、杖(1040)、矢(1560)、腰(870)、手首(780)、能力向上2(620)、本(1040)、箒(1560)、魔弾(1560)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d00001.png" width="100" height="100" loading="lazy" alt=""><br>鎧霊</th><td style="text-align:left;overflow-wrap:anywhere">弓(360)、片手剣(240)、弾(360)、鎧(200)、首(180)、能力向上1(140)、クロー(240)、銃(360)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d00001.png" width="100" height="100" loading="lazy" alt=""><br>鎧霊Ev</th><td style="text-align:left;overflow-wrap:anywhere">弓(1560)、片手剣(1040)、弾(1560)、鎧(870)、首(780)、能力向上1(620)、クロー(1040)、銃(1560)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d00001.png" width="100" height="100" loading="lazy" alt=""><br>鎧霊Ex</th><td style="text-align:left;overflow-wrap:anywhere">弓(360)、片手剣(240)、弾(360)、鎧(200)、首(180)、能力向上1(140)、クロー(240)、銃(360)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d00001.png" width="100" height="100" loading="lazy" alt=""><br>鎧霊Zin</th><td style="text-align:left;overflow-wrap:anywhere">弓(1560)、片手剣(1040)、弾(1560)、鎧(870)、首(780)、能力向上1(620)、クロー(1040)、銃(1560)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ca0001.png" width="100" height="100" loading="lazy" alt=""><br>骸骨剣士</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(360)、弓(240)、矢(360)、兜・帽子(200)、槍投擲機(180)、帰還(140)、クロー(360)、銃(240)、魔弾(360)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ca0001.png" width="100" height="100" loading="lazy" alt=""><br>骸骨剣士Ev</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(1560)、弓(1040)、矢(1560)、兜・帽子(870)、槍投擲機(780)、帰還(620)、クロー(1560)、銃(1040)、魔弾(1560)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ca0001.png" width="100" height="100" loading="lazy" alt=""><br>骸骨剣士Ex</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(360)、弓(240)、矢(360)、兜・帽子(200)、槍投擲機(180)、帰還(140)、クロー(360)、銃(240)、魔弾(360)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ca0001.png" width="100" height="100" loading="lazy" alt=""><br>骸骨剣士Zin</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(1560)、弓(1040)、矢(1560)、兜・帽子(870)、槍投擲機(780)、帰還(620)、クロー(1560)、銃(1040)、魔弾(1560)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00c90002.png" width="100" height="100" loading="lazy" alt=""><br>骸骨狂戦士</th><td style="text-align:left;overflow-wrap:anywhere">両手剣(360)、鈍器(240)、矢(360)、足(200)、槍投擲機(180)、帰還(140)、鎌(360)、魔弾(240)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00c90002.png" width="100" height="100" loading="lazy" alt=""><br>骸骨狂戦士Ev</th><td style="text-align:left;overflow-wrap:anywhere">両手剣(1560)、鈍器(1040)、矢(1560)、足(870)、槍投擲機(780)、帰還(620)、鎌(1560)、魔弾(1560)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00c90002.png" width="100" height="100" loading="lazy" alt=""><br>骸骨狂戦士Ex</th><td style="text-align:left;overflow-wrap:anywhere">両手剣(360)、鈍器(240)、矢(360)、足(200)、槍投擲機(180)、帰還(140)、鎌(360)、魔弾(360)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00c90002.png" width="100" height="100" loading="lazy" alt=""><br>骸骨狂戦士Zin</th><td style="text-align:left;overflow-wrap:anywhere">両手剣(1560)、鈍器(1040)、矢(1560)、足(870)、槍投擲機(780)、帰還(620)、鎌(1560)、魔弾(1560)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cb0000.png" width="100" height="100" loading="lazy" alt=""><br>骸骨騎士</th><td style="text-align:left;overflow-wrap:anywhere">鈍器(360)、スリング(240)、矢(360)、職業鎧(200)、爪(180)、能力向上1(140)、魔弾(360)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cb0000.png" width="100" height="100" loading="lazy" alt=""><br>骸骨騎士Ev</th><td style="text-align:left;overflow-wrap:anywhere">鈍器(1560)、スリング(1040)、矢(1560)、職業鎧(870)、爪(780)、能力向上1(620)、魔弾(1560)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cb0000.png" width="100" height="100" loading="lazy" alt=""><br>骸骨騎士Ex</th><td style="text-align:left;overflow-wrap:anywhere">鈍器(360)、スリング(240)、矢(360)、職業鎧(200)、爪(180)、能力向上1(140)、魔弾(360)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cb0000.png" width="100" height="100" loading="lazy" alt=""><br>骸骨騎士Zin</th><td style="text-align:left;overflow-wrap:anywhere">鈍器(1560)、スリング(1040)、矢(1560)、職業鎧(870)、爪(780)、能力向上1(620)、魔弾(1560)</td></tr>
+        </tbody></table>
+        <h2 id="rank3">一般4</h2><table id="table10" style="width:100%;max-width:960px"><thead><tr><th scope="col">モンスター</th><th scope="col">ドロップアイテム（値）</th></tr></thead><tbody>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060202.png" width="100" height="100" loading="lazy" alt=""><br>アデッドロック Sp</th><td style="text-align:left;overflow-wrap:anywhere">宝石(300)、マント(900)、帰還(400)、矢(1100)、HP回復(400)、魔弾(1100)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060200.png" width="100" height="100" loading="lazy" alt=""><br>アンデッドメイジ Zin</th><td style="text-align:left;overflow-wrap:anywhere">指輪(30)、マント(50)、弾(90)、手首(130)、矢(170)、HP回復(200)、魔弾(170)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060100.png" width="100" height="100" loading="lazy" alt=""><br>アンデッドライト Zin</th><td style="text-align:left;overflow-wrap:anywhere">指輪(30)、マント(50)、弾(90)、手首(130)、状態異常回復1(170)、宝石(200)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060300.png" width="100" height="100" loading="lazy" alt=""><br>アンデッドロック Zin</th><td style="text-align:left;overflow-wrap:anywhere">鍵(30)、状態異常回復2(50)、弾(90)、手首(130)、矢(170)、HP回復(200)、魔弾(170)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060001.png" width="100" height="100" loading="lazy" alt=""><br>アンデッド魔法師1 Zin</th><td style="text-align:left;overflow-wrap:anywhere">指輪(30)、マント(50)、杖(90)、能力向上1(130)、矢(170)、グローブ(200)、本(90)、魔弾(170)、魔弾(170)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060000.png" width="100" height="100" loading="lazy" alt=""><br>アンデッド魔法師Sp</th><td style="text-align:left;overflow-wrap:anywhere">宝石(300)、マント(900)、帰還(400)、矢(1100)、HP回復(400)、魔弾(1100)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cf0002.png" width="100" height="100" loading="lazy" alt=""><br>エンバームド</th><td style="text-align:left;overflow-wrap:anywhere">槍(300)、鞭(200)、状態異常回復1(300)、腰(170)、手首(150)、能力向上2(120)、箒(300)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cf0002.png" width="100" height="100" loading="lazy" alt=""><br>エンバームドEv</th><td style="text-align:left;overflow-wrap:anywhere">槍(1200)、鞭(800)、状態異常回復1(1200)、腰(670)、手首(600)、能力向上2(480)、箒(1200)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cf0002.png" width="100" height="100" loading="lazy" alt=""><br>エンバームドEx</th><td style="text-align:left;overflow-wrap:anywhere">槍(300)、鞭(200)、状態異常回復1(300)、腰(170)、手首(150)、能力向上2(120)、箒(300)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cf0002.png" width="100" height="100" loading="lazy" alt=""><br>エンバームドZin</th><td style="text-align:left;overflow-wrap:anywhere">槍(1200)、鞭(800)、状態異常回復1(1200)、腰(670)、手首(600)、能力向上2(480)、箒(1200)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0003.png" width="100" height="100" loading="lazy" alt=""><br>ゴーストSp</th><td style="text-align:left;overflow-wrap:anywhere">笛(1200)、翼(800)、鍵(100)、マント(700)、イヤリング(600)、ブローチ(150)、水晶(800)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01050000.png" width="100" height="100" loading="lazy" alt=""><br>ジャイアント骸骨 Zin</th><td style="text-align:left;overflow-wrap:anywhere">宝石(30)、状態異常回復2(50)、腕刺青(90)、肩刺青(130)、ステッキ(170)、HP回復(200)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cd0002.png" width="100" height="100" loading="lazy" alt=""><br>スリップワーカーSp</th><td style="text-align:left;overflow-wrap:anywhere">スリング(1200)、弾(800)、ステッキ(1200)、兜・帽子(700)、首(600)、ブローチ(100)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01050100.png" width="100" height="100" loading="lazy" alt=""><br>バイキングヘッド Zin</th><td style="text-align:left;overflow-wrap:anywhere">鍵(30)、鈍器(50)、牙(90)、職業鎧(130)、状態異常回復1(170)、イベント(200)、双剣(90)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01070100.png" width="100" height="100" loading="lazy" alt=""><br>ブルーエリゲイト Zin</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(30)、首(50)、十字架(90)、十字架(130)、能力向上2(170)、兜・帽子(200)、クロー(30)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01070000.png" width="100" height="100" loading="lazy" alt=""><br>ボーンキメラZin</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(30)、首(50)、牙(90)、職業鎧(130)、状態異常回復1(170)、兜・帽子(200)、クロー(30)、双剣(90)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01070000.png" width="100" height="100" loading="lazy" alt=""><br>ボーンドラゴン Zin</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(30)、首(50)、牙(90)、職業鎧(130)、状態異常回復1(170)、兜・帽子(200)、クロー(30)、双剣(90)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10004.png" width="100" height="100" loading="lazy" alt=""><br>ヴァンパイアSp</th><td style="text-align:left;overflow-wrap:anywhere">鞭(1500)、牙(1000)、イベント(1500)、職業鎧(900)、指輪(800)、ブローチ(200)、双剣(1000)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ca0003.png" width="100" height="100" loading="lazy" alt=""><br>両刀骸骨戦士Sp</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(1200)、弓(800)、矢(1200)、兜・帽子(700)、槍投擲機(600)、帰還(500)、クロー(1200)、銃(800)、魔弾(1200)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cb0000.png" width="100" height="100" loading="lazy" alt=""><br>大型骸骨 Sp</th><td style="text-align:left;overflow-wrap:anywhere">鈍器(1560)、スリング(1040)、矢(870)、爪(780)、能力向上1(620)、魔弾(870)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01050001.png" width="100" height="100" loading="lazy" alt=""><br>大骸骨 Sp</th><td style="text-align:left;overflow-wrap:anywhere">宝石(30)、状態異常回復2(50)、腕刺青(90)、肩刺青(130)、ステッキ(170)、HP回復(200)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01050000.png" width="100" height="100" loading="lazy" alt=""><br>大骸骨 Zin</th><td style="text-align:left;overflow-wrap:anywhere">宝石(30)、状態異常回復2(50)、腕刺青(90)、肩刺青(130)、ステッキ(170)、HP回復(200)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d00002.png" width="100" height="100" loading="lazy" alt=""><br>幽霊鎧</th><td style="text-align:left;overflow-wrap:anywhere">弓(300)、両手剣(200)、盾(300)、鎧(170)、手首(150)、能力向上1(120)、鎌(200)、銃(300)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d00002.png" width="100" height="100" loading="lazy" alt=""><br>幽霊鎧Ev</th><td style="text-align:left;overflow-wrap:anywhere">弓(1200)、両手剣(800)、盾(1200)、鎧(670)、手首(600)、能力向上1(480)、鎌(800)、銃(1200)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d00002.png" width="100" height="100" loading="lazy" alt=""><br>幽霊鎧Ex</th><td style="text-align:left;overflow-wrap:anywhere">弓(300)、両手剣(200)、盾(300)、鎧(170)、手首(150)、能力向上1(120)、鎌(200)、銃(300)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d00002.png" width="100" height="100" loading="lazy" alt=""><br>幽霊鎧Zin</th><td style="text-align:left;overflow-wrap:anywhere">弓(1200)、両手剣(800)、盾(1200)、鎧(670)、手首(600)、能力向上1(480)、鎌(800)、銃(1200)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00c90004.png" width="100" height="100" loading="lazy" alt=""><br>斧骸骨戦士Sp</th><td style="text-align:left;overflow-wrap:anywhere">両手剣(1200)、鈍器(800)、矢(1200)、足(700)、槍投擲機(600)、帰還(500)、鎌(1200)、魔弾(1200)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01070200.png" width="100" height="100" loading="lazy" alt=""><br>装甲ボーンキメラ Zin</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(30)、首(50)、牙(90)、職業鎧(130)、状態異常回復1(170)、HP回復(200)、クロー(30)、双剣(90)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060000.png" width="100" height="100" loading="lazy" alt=""><br>骸骨魔法師 Zin</th><td style="text-align:left;overflow-wrap:anywhere">宝石(40)、マント(70)、帰還(120)、マント(170)、矢(220)、HP回復(260)、魔弾(220)</td></tr>
+        </tbody></table>
+        <h2 id="rank4">セミ1</h2><table id="table10" style="width:100%;max-width:960px"><thead><tr><th scope="col">モンスター</th><th scope="col">ドロップアイテム（値）</th></tr></thead><tbody>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060101.png" width="100" height="100" loading="lazy" alt=""><br>アンデッドライト1 Zin</th><td style="text-align:left;overflow-wrap:anywhere">鍵(50)、状態異常回復2(90)、帰還(160)、CP回復(230)、矢(300)、イベント(350)、魔弾(300)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060103.png" width="100" height="100" loading="lazy" alt=""><br>アンデッドライト3 Sp</th><td style="text-align:left;overflow-wrap:anywhere">宝石(100)、マント(300)、腕刺青(400)、十字架(600)、肩刺青(900)、HP回復(1000)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060202.png" width="100" height="100" loading="lazy" alt=""><br>アンデッドライトSp</th><td style="text-align:left;overflow-wrap:anywhere">鍵(50)、状態異常回復2(100)、帰還(150)、CP回復(200)、矢(300)、イベント(400)、魔弾(300)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060301.png" width="100" height="100" loading="lazy" alt=""><br>アンデッドロック1 Zin</th><td style="text-align:left;overflow-wrap:anywhere">指輪(50)、マント(90)、帰還(160)、手首(230)、矢(300)、グローブ(350)、魔弾(300)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060002.png" width="100" height="100" loading="lazy" alt=""><br>アンデッド魔法師2 Zin</th><td style="text-align:left;overflow-wrap:anywhere">鍵(50)、マント(90)、弾(160)、手首(230)、肩刺青(300)、グローブ(350)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01050001.png" width="100" height="100" loading="lazy" alt=""><br>ジャイアント骸骨1 Zin</th><td style="text-align:left;overflow-wrap:anywhere">冠(50)、鈍器(90)、牙(160)、職業鎧(230)、状態異常回復1(300)、杖(350)、本(350)、双剣(160)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cd0004.png" width="100" height="100" loading="lazy" alt=""><br>ジャンキー</th><td style="text-align:left;overflow-wrap:anywhere">スリング(390)、ステッキ(260)、鍵(30)、兜・帽子(220)、イヤリング(200)、ブローチ(150)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cd0004.png" width="100" height="100" loading="lazy" alt=""><br>ジャンキーEx</th><td style="text-align:left;overflow-wrap:anywhere">スリング(450)、ステッキ(300)、鍵(30)、兜・帽子(250)、イヤリング(230)、ブローチ(150)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cd0004.png" width="100" height="100" loading="lazy" alt=""><br>ジャンキーZin</th><td style="text-align:left;overflow-wrap:anywhere">スリング(650)、ステッキ(430)、鍵(60)、兜・帽子(360)、イヤリング(330)、ブローチ(150)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0004.png" width="100" height="100" loading="lazy" alt=""><br>スクリマー</th><td style="text-align:left;overflow-wrap:anywhere">笛(390)、翼(260)、イベント(390)、マント(220)、イヤリング(200)、ブローチ(180)、水晶(260)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0004.png" width="100" height="100" loading="lazy" alt=""><br>スクリマー Ex</th><td style="text-align:left;overflow-wrap:anywhere">笛(450)、翼(300)、イベント(450)、マント(250)、イヤリング(230)、ブローチ(180)、水晶(300)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cc0003.png" width="100" height="100" loading="lazy" alt=""><br>スプクZin</th><td style="text-align:left;overflow-wrap:anywhere">投擲(650)、スリング(430)、状態異常回復1(650)、腰(360)、爪(330)、帰還(260)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cc0003.png" width="100" height="100" loading="lazy" alt=""><br>スプーク</th><td style="text-align:left;overflow-wrap:anywhere">投擲(390)、スリング(260)、状態異常回復1(390)、腰(220)、爪(200)、帰還(160)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cc0003.png" width="100" height="100" loading="lazy" alt=""><br>スプークEx</th><td style="text-align:left;overflow-wrap:anywhere">投擲(450)、スリング(300)、状態異常回復1(450)、腰(250)、爪(230)、帰還(180)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cb0002.png" width="100" height="100" loading="lazy" alt=""><br>デスナイト</th><td style="text-align:left;overflow-wrap:anywhere">鈍器(390)、牙(260)、弾(390)、鎧(220)、爪(200)、能力向上1(160)、双剣(260)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cb0002.png" width="100" height="100" loading="lazy" alt=""><br>デスナイトEx</th><td style="text-align:left;overflow-wrap:anywhere">鈍器(450)、牙(300)、弾(450)、鎧(250)、爪(230)、能力向上1(180)、双剣(300)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cb0002.png" width="100" height="100" loading="lazy" alt=""><br>デスナイトZin</th><td style="text-align:left;overflow-wrap:anywhere">鈍器(650)、牙(430)、弾(650)、鎧(360)、爪(330)、能力向上1(260)、双剣(430)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01050200.png" width="100" height="100" loading="lazy" alt=""><br>デスマスク Zin</th><td style="text-align:left;overflow-wrap:anywhere">宝石(50)、宝石(90)、牙(160)、職業鎧(230)、肩刺青(300)、杖(350)、本(350)、双剣(160)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0004.png" width="100" height="100" loading="lazy" alt=""><br>バンシー</th><td style="text-align:left;overflow-wrap:anywhere">笛(390)、翼(260)、イベント(390)、マント(220)、イヤリング(200)、ブローチ(180)、水晶(260)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0004.png" width="100" height="100" loading="lazy" alt=""><br>バンシーEv</th><td style="text-align:left;overflow-wrap:anywhere">笛(650)、翼(430)、イベント(650)、マント(360)、イヤリング(330)、ブローチ(180)、水晶(430)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0004.png" width="100" height="100" loading="lazy" alt=""><br>バンシーEx</th><td style="text-align:left;overflow-wrap:anywhere">笛(450)、翼(300)、イベント(450)、マント(250)、イヤリング(230)、ブローチ(180)、水晶(300)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0004.png" width="100" height="100" loading="lazy" alt=""><br>バンシーZin</th><td style="text-align:left;overflow-wrap:anywhere">笛(650)、翼(430)、イベント(650)、マント(360)、イヤリング(330)、ブローチ(180)、水晶(430)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01070104.png" width="100" height="100" loading="lazy" alt=""><br>ブルーエリゲイト4 Sp</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(300)、首(500)、十字架(900)、能力向上2(500)、兜・帽子(1000)、クロー(1100)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01070001.png" width="100" height="100" loading="lazy" alt=""><br>ボーンキメラ1 Zin</th><td style="text-align:left;overflow-wrap:anywhere">能力向上2(50)、状態異常回復2(90)、帰還(160)、能力向上2(230)、槍投擲機(300)、イベント(350)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cf0004.png" width="100" height="100" loading="lazy" alt=""><br>マミー</th><td style="text-align:left;overflow-wrap:anywhere">槍(390)、杖(260)、状態異常回復1(390)、腰(220)、手首(200)、能力向上2(160)、本(260)、箒(390)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cf0004.png" width="100" height="100" loading="lazy" alt=""><br>マミーEx</th><td style="text-align:left;overflow-wrap:anywhere">槍(450)、杖(300)、状態異常回復1(450)、腰(250)、手首(230)、能力向上2(180)、本(300)、箒(450)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cf0004.png" width="100" height="100" loading="lazy" alt=""><br>マミーZin</th><td style="text-align:left;overflow-wrap:anywhere">槍(650)、杖(430)、状態異常回復1(650)、腰(360)、手首(330)、能力向上2(260)、本(430)、箒(650)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d20001.png" width="100" height="100" loading="lazy" alt=""><br>ワイトSp</th><td style="text-align:left;overflow-wrap:anywhere">杖(700)、翼(400)、イベント(600)、グローブ(400)、冠(300)、宝石(300)、本(700)、水晶(400)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10001.png" width="100" height="100" loading="lazy" alt=""><br>ヴァンパイア男爵</th><td style="text-align:left;overflow-wrap:anywhere">鞭(390)、笛(260)、イベント(390)、職業鎧(220)、指輪(200)、特殊1(160)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10001.png" width="100" height="100" loading="lazy" alt=""><br>ヴァンパイア男爵 Ex</th><td style="text-align:left;overflow-wrap:anywhere">鞭(450)、笛(300)、イベント(450)、職業鎧(250)、指輪(230)、ブローチ(250)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10001.png" width="100" height="100" loading="lazy" alt=""><br>上級ヴァンパイア</th><td style="text-align:left;overflow-wrap:anywhere">鞭(390)、笛(260)、イベント(390)、職業鎧(220)、指輪(200)、特殊1(160)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10001.png" width="100" height="100" loading="lazy" alt=""><br>上級ヴァンパイアEx</th><td style="text-align:left;overflow-wrap:anywhere">鞭(450)、笛(300)、イベント(450)、職業鎧(250)、指輪(230)、ブローチ(250)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10001.png" width="100" height="100" loading="lazy" alt=""><br>上級ヴァンパイアZin</th><td style="text-align:left;overflow-wrap:anywhere">鞭(650)、笛(430)、イベント(650)、職業鎧(360)、指輪(330)、ブローチ(250)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d00003.png" width="100" height="100" loading="lazy" alt=""><br>守護鎧</th><td style="text-align:left;overflow-wrap:anywhere">弓(390)、片手剣(260)、盾(390)、鎧(220)、首(200)、能力向上1(160)、クロー(260)、銃(390)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d00003.png" width="100" height="100" loading="lazy" alt=""><br>守護鎧Ex</th><td style="text-align:left;overflow-wrap:anywhere">弓(450)、片手剣(300)、盾(450)、鎧(250)、首(230)、能力向上1(180)、クロー(300)、銃(450)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d00003.png" width="100" height="100" loading="lazy" alt=""><br>守護鎧Zin</th><td style="text-align:left;overflow-wrap:anywhere">弓(650)、片手剣(430)、盾(650)、鎧(360)、首(330)、能力向上1(260)、クロー(430)、銃(650)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ca0003.png" width="100" height="100" loading="lazy" alt=""><br>死の双剣士</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(390)、槍(260)、鍵(30)、兜・帽子(220)、槍投擲機(200)、帰還(160)、クロー(390)、箒(260)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ca0003.png" width="100" height="100" loading="lazy" alt=""><br>死の双剣士Ex</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(450)、槍(300)、鍵(30)、兜・帽子(250)、槍投擲機(230)、帰還(180)、クロー(450)、箒(300)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ca0003.png" width="100" height="100" loading="lazy" alt=""><br>死の双剣士Zin</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(650)、槍(430)、鍵(10)、兜・帽子(360)、槍投擲機(330)、帰還(260)、クロー(650)、箒(430)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00c90003.png" width="100" height="100" loading="lazy" alt=""><br>死の斧</th><td style="text-align:left;overflow-wrap:anywhere">両手剣(390)、ステッキ(260)、盾(390)、足(220)、槍投擲機(200)、帰還(160)、鎌(390)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00c90003.png" width="100" height="100" loading="lazy" alt=""><br>死の斧Ex</th><td style="text-align:left;overflow-wrap:anywhere">両手剣(450)、ステッキ(300)、盾(450)、足(250)、槍投擲機(230)、帰還(180)、鎌(450)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00c90003.png" width="100" height="100" loading="lazy" alt=""><br>死の斧Zin</th><td style="text-align:left;overflow-wrap:anywhere">両手剣(650)、ステッキ(430)、盾(650)、足(360)、槍投擲機(330)、帰還(260)、鎌(650)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d20003.png" width="100" height="100" loading="lazy" alt=""><br>死霊魔術師</th><td style="text-align:left;overflow-wrap:anywhere">杖(390)、翼(260)、イベント(390)、グローブ(220)、冠(200)、ブローチ(200)、本(390)、水晶(260)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d20003.png" width="100" height="100" loading="lazy" alt=""><br>死霊魔術師Ex</th><td style="text-align:left;overflow-wrap:anywhere">杖(450)、翼(300)、イベント(450)、グローブ(250)、冠(230)、宝石(180)、本(450)、水晶(300)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d20003.png" width="100" height="100" loading="lazy" alt=""><br>死霊魔術師Zin</th><td style="text-align:left;overflow-wrap:anywhere">杖(650)、翼(430)、イベント(650)、グローブ(360)、冠(330)、宝石(260)、本(650)、水晶(430)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01070201.png" width="100" height="100" loading="lazy" alt=""><br>装甲ボーンキメラ1 Zin</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(50)、首(90)、帰還(160)、職業鎧(230)、肩刺青(300)、イベント(350)、クロー(50)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01070101.png" width="100" height="100" loading="lazy" alt=""><br>覚醒ボーンキメラZin</th><td style="text-align:left;overflow-wrap:anywhere">能力向上2(50)、状態異常回復2(90)、帰還(160)、能力向上2(230)、槍投擲機(300)、イベント(350)</td></tr>
+        </tbody></table>
+        <h2 id="rank5">セミ2</h2><table id="table10" style="width:100%;max-width:960px"><thead><tr><th scope="col">モンスター</th><th scope="col">ドロップアイテム（値）</th></tr></thead><tbody>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060201.png" width="100" height="100" loading="lazy" alt=""><br>アンデッドメイジ1 Zin</th><td style="text-align:left;overflow-wrap:anywhere">指輪(80)、マント(140)、腕刺青(250)、十字架(360)、状態異常回復1(470)、宝石(550)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060102.png" width="100" height="100" loading="lazy" alt=""><br>アンデッドライト2 Zin</th><td style="text-align:left;overflow-wrap:anywhere">指輪(80)、マント(140)、弾(250)、手首(360)、矢(470)、グローブ(550)、魔弾(470)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060003.png" width="100" height="100" loading="lazy" alt=""><br>アンデッド魔法師3 Zin</th><td style="text-align:left;overflow-wrap:anywhere">能力向上2(80)、マント(140)、CP回復(250)、十字架(360)、状態異常回復1(470)、イベント(550)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01050002.png" width="100" height="100" loading="lazy" alt=""><br>ジャイアント骸骨2 Zin</th><td style="text-align:left;overflow-wrap:anywhere">能力向上2(80)、職業鎧(140)、牙(250)、職業鎧(360)、ステッキ(470)、イベント(550)、双剣(250)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01050101.png" width="100" height="100" loading="lazy" alt=""><br>バイキングヘッド1 Zin</th><td style="text-align:left;overflow-wrap:anywhere">冠(80)、状態異常回復2(140)、腕刺青(250)、十字架(360)、ステッキ(470)、杖(550)、本(550)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01070101.png" width="100" height="100" loading="lazy" alt=""><br>ブルーエリゲイト1 Zin</th><td style="text-align:left;overflow-wrap:anywhere">宝石(80)、首(140)、牙(250)、職業鎧(360)、槍投擲機(470)、イベント(550)、双剣(250)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01070002.png" width="100" height="100" loading="lazy" alt=""><br>ボーンキメラ2 Zin</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(80)、首(140)、牙(250)、職業鎧(360)、槍投擲機(470)、兜・帽子(550)、クロー(80)、双剣(250)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d20002.png" width="100" height="100" loading="lazy" alt=""><br>レイス</th><td style="text-align:left;overflow-wrap:anywhere">杖(420)、翼(280)、状態異常回復1(420)、グローブ(230)、冠(210)、ブローチ(250)、本(420)、水晶(280)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d20002.png" width="100" height="100" loading="lazy" alt=""><br>レイスEx</th><td style="text-align:left;overflow-wrap:anywhere">杖(650)、翼(430)、状態異常回復1(650)、グローブ(360)、冠(330)、宝石(260)、本(650)、水晶(430)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d20002.png" width="100" height="100" loading="lazy" alt=""><br>レイスZin</th><td style="text-align:left;overflow-wrap:anywhere">杖(750)、翼(500)、状態異常回復1(750)、グローブ(420)、冠(380)、宝石(300)、本(750)、水晶(500)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10002.png" width="100" height="100" loading="lazy" alt=""><br>ヴァンパイア伯爵</th><td style="text-align:left;overflow-wrap:anywhere">鞭(420)、牙(280)、弾(420)、職業鎧(230)、指輪(210)、特殊1(170)、双剣(280)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10002.png" width="100" height="100" loading="lazy" alt=""><br>ヴァンパイア伯爵 Ex</th><td style="text-align:left;overflow-wrap:anywhere">鞭(650)、牙(430)、弾(650)、職業鎧(360)、指輪(330)、ブローチ(300)、双剣(430)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10002.png" width="100" height="100" loading="lazy" alt=""><br>古代ヴァンパイア</th><td style="text-align:left;overflow-wrap:anywhere">鞭(420)、牙(280)、弾(420)、職業鎧(230)、指輪(210)、特殊1(170)、双剣(280)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10002.png" width="100" height="100" loading="lazy" alt=""><br>古代ヴァンパイアEv</th><td style="text-align:left;overflow-wrap:anywhere">鞭(750)、牙(500)、弾(750)、職業鎧(420)、指輪(380)、ブローチ(300)、双剣(500)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10002.png" width="100" height="100" loading="lazy" alt=""><br>古代ヴァンパイアEx</th><td style="text-align:left;overflow-wrap:anywhere">鞭(650)、牙(430)、弾(650)、職業鎧(360)、指輪(330)、ブローチ(300)、双剣(430)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10002.png" width="100" height="100" loading="lazy" alt=""><br>古代ヴァンパイアZin</th><td style="text-align:left;overflow-wrap:anywhere">鞭(750)、牙(500)、弾(750)、職業鎧(420)、指輪(380)、ブローチ(300)、双剣(500)</td></tr>
+        </tbody></table>
+        <h2 id="rank6">セミ3</h2><table id="table10" style="width:100%;max-width:960px"><thead><tr><th scope="col">モンスター</th><th scope="col">ドロップアイテム（値）</th></tr></thead><tbody>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060202.png" width="100" height="100" loading="lazy" alt=""><br>アンデッドメイジ2 Zin</th><td style="text-align:left;overflow-wrap:anywhere">鍵(110)、マント(180)、弾(320)、手首(460)、矢(600)、グローブ(700)、魔弾(600)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01050201.png" width="100" height="100" loading="lazy" alt=""><br>デスマスク1 Zin</th><td style="text-align:left;overflow-wrap:anywhere">職業鎧(110)、職業鎧(180)、腕刺青(320)、十字架(460)、ステッキ(600)、杖(700)、本(700)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01070102.png" width="100" height="100" loading="lazy" alt=""><br>ブルーエリゲイト2 Zin</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(110)、状態異常回復2(180)、CP回復(320)、職業鎧(460)、槍投擲機(600)、兜・帽子(700)、クロー(110)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d20001.png" width="100" height="100" loading="lazy" alt=""><br>ワイト</th><td style="text-align:left;overflow-wrap:anywhere">杖(450)、投擲(300)、CP回復(450)、グローブ(250)、冠(230)、ブローチ(300)、本(450)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d20001.png" width="100" height="100" loading="lazy" alt=""><br>ワイトEx</th><td style="text-align:left;overflow-wrap:anywhere">杖(800)、投擲(530)、CP回復(800)、グローブ(440)、冠(400)、宝石(320)、本(800)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d20001.png" width="100" height="100" loading="lazy" alt=""><br>ワイトZin</th><td style="text-align:left;overflow-wrap:anywhere">杖(900)、投擲(600)、CP回復(900)、グローブ(500)、冠(450)、宝石(360)、本(900)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01070202.png" width="100" height="100" loading="lazy" alt=""><br>装甲ボーンキメラ2 Zin</th><td style="text-align:left;overflow-wrap:anywhere">能力向上2(110)、首(180)、牙(320)、十字架(460)、槍投擲機(600)、兜・帽子(700)、双剣(320)</td></tr>
+        </tbody></table>
+        <h2 id="rank7">ボス1</h2><table id="table10" style="width:100%;max-width:960px"><thead><tr><th scope="col">モンスター</th><th scope="col">ドロップアイテム（値）</th></tr></thead><tbody>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cd0003.png" width="100" height="100" loading="lazy" alt=""><br>アライブコープス</th><td style="text-align:left;overflow-wrap:anywhere">スリング(470)、ステッキ(310)、鍵(50)、足(260)、首(240)、ブローチ(160)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cd0003.png" width="100" height="100" loading="lazy" alt=""><br>アライブコープスEx</th><td style="text-align:left;overflow-wrap:anywhere">スリング(1200)、ステッキ(800)、鍵(60)、足(670)、首(600)、ブローチ(160)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cd0003.png" width="100" height="100" loading="lazy" alt=""><br>アライブコープスZin</th><td style="text-align:left;overflow-wrap:anywhere">スリング(1000)、ステッキ(670)、鍵(130)、足(560)、首(500)、ブローチ(160)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060103.png" width="100" height="100" loading="lazy" alt=""><br>アンデッドライト3 Zin</th><td style="text-align:left;overflow-wrap:anywhere">宝石(150)、マント(250)、腕刺青(450)、十字架(650)、肩刺青(850)、HP回復(1000)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060302.png" width="100" height="100" loading="lazy" alt=""><br>アンデッドロック2 Zin</th><td style="text-align:left;overflow-wrap:anywhere">指輪(150)、マント(250)、弾(450)、マント(650)、状態異常回復1(850)、イベント(1000)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060004.png" width="100" height="100" loading="lazy" alt=""><br>アンデッド魔法師4 Zin</th><td style="text-align:left;overflow-wrap:anywhere">指輪(150)、状態異常回復2(250)、弾(450)、手首(650)、矢(850)、グローブ(1000)、魔弾(850)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01050003.png" width="100" height="100" loading="lazy" alt=""><br>ジャイアント骸骨3 Zin</th><td style="text-align:left;overflow-wrap:anywhere">冠(150)、宝石(250)、十字架(450)、十字架(650)、ステッキ(850)、杖(1000)、本(1000)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cc0001.png" width="100" height="100" loading="lazy" alt=""><br>デスピンサー</th><td style="text-align:left;overflow-wrap:anywhere">投擲(470)、牙(310)、状態異常回復1(470)、鎧(260)、爪(240)、帰還(190)、双剣(310)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cc0001.png" width="100" height="100" loading="lazy" alt=""><br>デスピンサーEx</th><td style="text-align:left;overflow-wrap:anywhere">投擲(1200)、牙(800)、状態異常回復1(1200)、鎧(670)、爪(600)、帰還(480)、双剣(800)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cc0001.png" width="100" height="100" loading="lazy" alt=""><br>デスピンサーZin</th><td style="text-align:left;overflow-wrap:anywhere">投擲(1000)、牙(670)、状態異常回復1(1000)、鎧(560)、爪(500)、帰還(400)、双剣(670)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01050202.png" width="100" height="100" loading="lazy" alt=""><br>デスマスク2 Zin</th><td style="text-align:left;overflow-wrap:anywhere">冠(150)、鈍器(250)、牙(450)、職業鎧(650)、ステッキ(850)、職業鎧(1000)、双剣(450)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10003.png" width="100" height="100" loading="lazy" alt=""><br>ドラキュラ</th><td style="text-align:left;overflow-wrap:anywhere">鞭(470)、笛(310)、CP回復(470)、職業鎧(260)、指輪(240)、特殊1(190)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10003.png" width="100" height="100" loading="lazy" alt=""><br>ドラキュラEx</th><td style="text-align:left;overflow-wrap:anywhere">鞭(1200)、笛(800)、CP回復(1200)、職業鎧(670)、指輪(600)、ブローチ(400)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10003.png" width="100" height="100" loading="lazy" alt=""><br>ドラキュラZin</th><td style="text-align:left;overflow-wrap:anywhere">鞭(1000)、笛(670)、CP回復(1000)、職業鎧(560)、指輪(500)、ブローチ(400)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01050102.png" width="100" height="100" loading="lazy" alt=""><br>バイキングヘッド2 Zin</th><td style="text-align:left;overflow-wrap:anywhere">冠(150)、鈍器(250)、帰還(450)、職業鎧(650)、肩刺青(850)、HP回復(1000)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0003.png" width="100" height="100" loading="lazy" alt=""><br>ファントム</th><td style="text-align:left;overflow-wrap:anywhere">笛(470)、翼(310)、鍵(470)、マント(260)、イヤリング(240)、ブローチ(190)、水晶(310)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0003.png" width="100" height="100" loading="lazy" alt=""><br>ファントム Ex</th><td style="text-align:left;overflow-wrap:anywhere">笛(1200)、翼(800)、鍵(1200)、マント(670)、イヤリング(600)、ブローチ(190)、水晶(800)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01070003.png" width="100" height="100" loading="lazy" alt=""><br>ボーンキメラ3 Zin</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(150)、首(250)、宝石(450)、CP回復(650)、肩刺青(850)、HP回復(1000)、クロー(150)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cf0003.png" width="100" height="100" loading="lazy" alt=""><br>マミーキング</th><td style="text-align:left;overflow-wrap:anywhere">槍(470)、鞭(310)、状態異常回復1(470)、腰(260)、手首(240)、能力向上2(190)、箒(470)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cf0003.png" width="100" height="100" loading="lazy" alt=""><br>マミーキングEx</th><td style="text-align:left;overflow-wrap:anywhere">槍(1200)、鞭(800)、状態異常回復1(1200)、腰(670)、手首(600)、能力向上2(480)、箒(1200)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cf0003.png" width="100" height="100" loading="lazy" alt=""><br>マミーキングZin</th><td style="text-align:left;overflow-wrap:anywhere">槍(1000)、鞭(670)、状態異常回復1(1000)、腰(560)、手首(500)、能力向上2(400)、箒(1000)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10003.png" width="100" height="100" loading="lazy" alt=""><br>ヴァンパイア公爵</th><td style="text-align:left;overflow-wrap:anywhere">鞭(470)、笛(310)、CP回復(470)、職業鎧(260)、指輪(240)、特殊1(190)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10003.png" width="100" height="100" loading="lazy" alt=""><br>ヴァンパイア公爵 Ex</th><td style="text-align:left;overflow-wrap:anywhere">鞭(1200)、笛(800)、CP回復(1200)、職業鎧(670)、指輪(600)、ブローチ(400)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ca0000.png" width="100" height="100" loading="lazy" alt=""><br>地獄の双剣</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(470)、弓(310)、鍵(50)、兜・帽子(260)、槍投擲機(240)、帰還(190)、クロー(470)、銃(310)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ca0000.png" width="100" height="100" loading="lazy" alt=""><br>地獄の双剣Ex</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(1200)、弓(800)、鍵(50)、兜・帽子(670)、槍投擲機(600)、帰還(480)、クロー(1200)、銃(800)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ca0000.png" width="100" height="100" loading="lazy" alt=""><br>地獄の双剣Zin</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(1000)、弓(670)、鍵(40)、兜・帽子(560)、槍投擲機(500)、帰還(400)、クロー(1000)、銃(670)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00c90004.png" width="100" height="100" loading="lazy" alt=""><br>地獄の斧</th><td style="text-align:left;overflow-wrap:anywhere">両手剣(470)、鈍器(310)、盾(470)、足(260)、槍投擲機(240)、帰還(190)、鎌(470)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00c90004.png" width="100" height="100" loading="lazy" alt=""><br>地獄の斧Ex</th><td style="text-align:left;overflow-wrap:anywhere">両手剣(1200)、鈍器(800)、盾(1200)、足(670)、槍投擲機(600)、帰還(480)、鎌(1200)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00c90004.png" width="100" height="100" loading="lazy" alt=""><br>地獄の斧Zin</th><td style="text-align:left;overflow-wrap:anywhere">両手剣(1000)、鈍器(670)、盾(1000)、足(560)、槍投擲機(500)、帰還(400)、鎌(1000)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cb0001.png" width="100" height="100" loading="lazy" alt=""><br>地獄の騎士</th><td style="text-align:left;overflow-wrap:anywhere">鈍器(470)、ステッキ(310)、矢(470)、鎧(260)、爪(240)、能力向上1(190)、魔弾(470)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cb0001.png" width="100" height="100" loading="lazy" alt=""><br>地獄の騎士Ev</th><td style="text-align:left;overflow-wrap:anywhere">鈍器(1000)、ステッキ(670)、矢(1000)、鎧(560)、爪(500)、能力向上1(400)、魔弾(1000)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cb0001.png" width="100" height="100" loading="lazy" alt=""><br>地獄の騎士Ex</th><td style="text-align:left;overflow-wrap:anywhere">鈍器(1200)、ステッキ(800)、矢(1200)、鎧(670)、爪(600)、能力向上1(480)、魔弾(1200)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00cb0001.png" width="100" height="100" loading="lazy" alt=""><br>地獄の騎士Zin</th><td style="text-align:left;overflow-wrap:anywhere">鈍器(1000)、ステッキ(670)、矢(1000)、鎧(560)、爪(500)、能力向上1(400)、魔弾(1000)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0003.png" width="100" height="100" loading="lazy" alt=""><br>幻影</th><td style="text-align:left;overflow-wrap:anywhere">笛(470)、翼(310)、鍵(470)、マント(260)、イヤリング(240)、ブローチ(190)、水晶(310)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0003.png" width="100" height="100" loading="lazy" alt=""><br>幻影Ex</th><td style="text-align:left;overflow-wrap:anywhere">笛(1200)、翼(800)、鍵(1200)、マント(670)、イヤリング(600)、ブローチ(190)、水晶(800)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00ce0003.png" width="100" height="100" loading="lazy" alt=""><br>幻影Zin</th><td style="text-align:left;overflow-wrap:anywhere">笛(1000)、翼(670)、鍵(160)、マント(560)、イヤリング(500)、ブローチ(190)、水晶(670)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d00004.png" width="100" height="100" loading="lazy" alt=""><br>幻想鎧</th><td style="text-align:left;overflow-wrap:anywhere">弓(470)、両手剣(310)、盾(470)、鎧(260)、手首(240)、能力向上2(190)、鎌(310)、銃(470)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d00004.png" width="100" height="100" loading="lazy" alt=""><br>幻想鎧Ex</th><td style="text-align:left;overflow-wrap:anywhere">弓(1200)、両手剣(800)、盾(1200)、鎧(670)、手首(600)、能力向上2(480)、鎌(800)、銃(1200)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d00004.png" width="100" height="100" loading="lazy" alt=""><br>幻想鎧Zin</th><td style="text-align:left;overflow-wrap:anywhere">弓(1000)、両手剣(670)、盾(1000)、鎧(560)、手首(500)、能力向上2(400)、鎌(670)、銃(1000)</td></tr>
+        </tbody></table>
+        <h2 id="rank8">ボス2</h2><table id="table10" style="width:100%;max-width:960px"><thead><tr><th scope="col">モンスター</th><th scope="col">ドロップアイテム（値）</th></tr></thead><tbody>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060203.png" width="100" height="100" loading="lazy" alt=""><br>アンデッドメイジ3 Zin</th><td style="text-align:left;overflow-wrap:anywhere">能力向上2(270)、マント(450)、杖(810)、能力向上1(1170)、矢(1530)、杖(1800)、本(810)、魔弾(1530)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060104.png" width="100" height="100" loading="lazy" alt=""><br>アンデッドライト4 Zin</th><td style="text-align:left;overflow-wrap:anywhere">指輪(270)、マント(450)、弾(810)、手首(1170)、矢(1530)、グローブ(1800)、魔弾(1530)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060303.png" width="100" height="100" loading="lazy" alt=""><br>アンデッドロック3 Zin</th><td style="text-align:left;overflow-wrap:anywhere">宝石(270)、マント(450)、職業鎧(810)、手首(1170)、矢(1530)、グローブ(1800)、魔弾(1530)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01050004.png" width="100" height="100" loading="lazy" alt=""><br>ジャイアント骸骨4 Zin</th><td style="text-align:left;overflow-wrap:anywhere">杖(270)、マント(450)、牙(810)、職業鎧(1170)、肩刺青(1530)、杖(1800)、本(270)、双剣(810)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01050203.png" width="100" height="100" loading="lazy" alt=""><br>デスマスク3 Zin</th><td style="text-align:left;overflow-wrap:anywhere">鍵(270)、状態異常回復2(450)、十字架(810)、職業鎧(1170)、状態異常回復1(1530)、HP回復(1800)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10004.png" width="100" height="100" loading="lazy" alt=""><br>ノースフェラトゥ</th><td style="text-align:left;overflow-wrap:anywhere">鞭(490)、牙(330)、HP回復(490)、職業鎧(270)、指輪(250)、特殊1(200)、双剣(330)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10004.png" width="100" height="100" loading="lazy" alt=""><br>ノースフェラトゥEx</th><td style="text-align:left;overflow-wrap:anywhere">鞭(2000)、牙(1330)、HP回復(2000)、職業鎧(1110)、指輪(1000)、ブローチ(500)、双剣(1330)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10004.png" width="100" height="100" loading="lazy" alt=""><br>ノースフェラトゥZin</th><td style="text-align:left;overflow-wrap:anywhere">鞭(1100)、牙(730)、HP回復(1100)、職業鎧(610)、指輪(550)、ブローチ(500)、双剣(730)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01050103.png" width="100" height="100" loading="lazy" alt=""><br>バイキングヘッド3 Zin</th><td style="text-align:left;overflow-wrap:anywhere">能力向上2(270)、鈍器(450)、牙(810)、職業鎧(1170)、ステッキ(1530)、杖(1800)、本(1800)、双剣(810)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01070103.png" width="100" height="100" loading="lazy" alt=""><br>ブルーエリゲイト3 Zin</th><td style="text-align:left;overflow-wrap:anywhere">職業鎧(270)、首(450)、牙(810)、十字架(1170)、状態異常回復1(1530)、兜・帽子(1800)、双剣(810)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01070004.png" width="100" height="100" loading="lazy" alt=""><br>ボーンキメラ4 Zin</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(270)、状態異常回復2(450)、牙(810)、職業鎧(1170)、槍投擲機(1530)、兜・帽子(1800)、クロー(270)、双剣(810)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d20004.png" width="100" height="100" loading="lazy" alt=""><br>リッチ</th><td style="text-align:left;overflow-wrap:anywhere">杖(490)、翼(330)、HP回復(490)、グローブ(270)、冠(250)、ブローチ(400)、本(490)、水晶(330)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d20004.png" width="100" height="100" loading="lazy" alt=""><br>リッチEx</th><td style="text-align:left;overflow-wrap:anywhere">杖(2000)、翼(1330)、HP回復(2000)、グローブ(1110)、冠(1000)、宝石(800)、本(2000)、水晶(1330)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d20004.png" width="100" height="100" loading="lazy" alt=""><br>リッチZin</th><td style="text-align:left;overflow-wrap:anywhere">杖(1100)、翼(730)、HP回復(1100)、グローブ(610)、冠(550)、宝石(440)、本(1100)、水晶(730)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10004.png" width="100" height="100" loading="lazy" alt=""><br>ヴァンパイア君主</th><td style="text-align:left;overflow-wrap:anywhere">鞭(490)、牙(330)、HP回復(490)、職業鎧(270)、指輪(250)、特殊1(200)、双剣(330)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d10004.png" width="100" height="100" loading="lazy" alt=""><br>ヴァンパイア君主 Ex</th><td style="text-align:left;overflow-wrap:anywhere">鞭(2000)、牙(1330)、HP回復(2000)、職業鎧(1110)、指輪(1000)、ブローチ(500)、双剣(1330)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01070203.png" width="100" height="100" loading="lazy" alt=""><br>装甲ボーンキメラ3 Zin</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(270)、状態異常回復2(450)、腕刺青(810)、職業鎧(1170)、槍投擲機(1530)、兜・帽子(1800)、クロー(270)</td></tr>
+        </tbody></table>
+        <h2 id="rank9">ボス3</h2><table id="table10" style="width:100%;max-width:960px"><thead><tr><th scope="col">モンスター</th><th scope="col">ドロップアイテム（値）</th></tr></thead><tbody>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060204.png" width="100" height="100" loading="lazy" alt=""><br>アンデッドメイジ4 Zin</th><td style="text-align:left;overflow-wrap:anywhere">指輪(360)、マント(600)、弾(1080)、手首(1560)、肩刺青(2040)、グローブ(2400)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01060304.png" width="100" height="100" loading="lazy" alt=""><br>アンデッドロック4 Zin</th><td style="text-align:left;overflow-wrap:anywhere">指輪(360)、マント(600)、腕刺青(1080)、手首(1560)、矢(2040)、杖(2400)、本(2400)、魔弾(2040)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d20000.png" width="100" height="100" loading="lazy" alt=""><br>アークリッチ</th><td style="text-align:left;overflow-wrap:anywhere">杖(510)、投擲(340)、状態異常回復2(130)、グローブ(280)、冠(260)、ブローチ(500)、本(510)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d20000.png" width="100" height="100" loading="lazy" alt=""><br>アークリッチEv</th><td style="text-align:left;overflow-wrap:anywhere">杖(1200)、投擲(800)、状態異常回復2(300)、グローブ(670)、冠(600)、宝石(480)、本(1200)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d20000.png" width="100" height="100" loading="lazy" alt=""><br>アークリッチEx</th><td style="text-align:left;overflow-wrap:anywhere">杖(2800)、投擲(1870)、状態異常回復2(700)、グローブ(1560)、冠(1400)、宝石(1120)、本(2800)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00d20000.png" width="100" height="100" loading="lazy" alt=""><br>アークリッチZin</th><td style="text-align:left;overflow-wrap:anywhere">杖(1200)、投擲(800)、状態異常回復2(300)、グローブ(670)、冠(600)、宝石(480)、本(1200)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01050204.png" width="100" height="100" loading="lazy" alt=""><br>デスマスク4 Zin</th><td style="text-align:left;overflow-wrap:anywhere">冠(360)、鈍器(600)、牙(1080)、職業鎧(1560)、ステッキ(2040)、杖(2400)、本(2400)、双剣(1080)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01030000.png" width="100" height="100" loading="lazy" alt=""><br>ドラコリッチ</th><td style="text-align:left;overflow-wrap:anywhere">弓(1560)、片手剣(1040)、矢(1560)、グローブ(900)、手首(780)、腕刺青(170)、クロー(1040)、銃(1560)、魔弾(1560)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01040000.png" width="100" height="100" loading="lazy" alt=""><br>ドラコリッチオーブ</th><td style="text-align:left;overflow-wrap:anywhere">弓(1560)、片手剣(1040)、矢(1560)、グローブ(900)、手首(780)、腕刺青(170)、クロー(1040)、銃(1560)、魔弾(1560)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01050104.png" width="100" height="100" loading="lazy" alt=""><br>バイキングヘッド4 Zin</th><td style="text-align:left;overflow-wrap:anywhere">冠(360)、CP回復(600)、宝石(1080)、職業鎧(1560)、ステッキ(2040)、杖(2400)、本(2400)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01070104.png" width="100" height="100" loading="lazy" alt=""><br>ブルーエリゲイト4 Zin</th><td style="text-align:left;overflow-wrap:anywhere">片手剣(360)、首(600)、腕刺青(1080)、職業鎧(1560)、槍投擲機(2040)、兜・帽子(2400)、クロー(360)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/01070204.png" width="100" height="100" loading="lazy" alt=""><br>装甲ボーンキメラ4 Zin</th><td style="text-align:left;overflow-wrap:anywhere">宝石(360)、首(600)、牙(1080)、能力向上1(1560)、槍投擲機(2040)、宝石(2400)、双剣(1080)</td></tr>
+        <tr><th scope="row"><img src="../monster/design/image/monster/00fb0000.png" width="100" height="100" loading="lazy" alt=""><br>骸骨サンタ</th><td style="text-align:left;overflow-wrap:anywhere">弓(1210)、片手剣(810)、矢(1210)、グローブ(700)、手首(610)、腕刺青(150)、クロー(810)、銃(1210)、魔弾(1210)</td></tr>
+        </tbody></table>
+
+        <br>
+        <br>
+        <footer class="android-footer mdl-mega-footer">
+          <font color="red">
+                            当サイトで利用している画像及びデータは、L&K Co., Ltd.に帰属します。<br>
+            許可無くご利用又は転用する事は出来ませんので、予めご了承下さい。<br>
+          </font>
+          © L&K Co., Ltd. All Rights Reserved.<br>
+        </footer>
+        <!--書き換え禁止(書かなくてもおｋだが、習慣として書いとく)
+              Copyright (c) This site is created by Sokomin. All Rights Reserved.
+         -->
+
+      </div>
+
+      <script src="https://sokomin.github.io/material.min.js"></script>
+    </div>
+</body>
+
+</html>
