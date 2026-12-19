@@ -245,7 +245,7 @@ export class DataLoader {
   }
 
   async _fetchJson(path) {
-    const url = `${this.baseUrl}/${path}`;
+    const url = `${this.baseUrl}/${path}` + (path === 'option_prefix.json' ? '?v=1d78dc9b4087' : '');
     const res = await fetch(url);
     if (!res.ok) throw new Error(`[DataLoader] ${url} -> HTTP ${res.status}`);
     return res.json();

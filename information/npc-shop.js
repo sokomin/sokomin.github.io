@@ -65,7 +65,7 @@ function load(action) {
   s.onerror = fail;
   s.onload = () => {
     const data = window.shopRows;
-    if(!Array.isArray(data) || data.length !== 1176 || !data.every(r =>
+    if(!Array.isArray(data) || data.length !== 1612 || !data.every(r =>
       Array.isArray(r) && r.length===15 && r.every((v,i) =>
         [4,6,14].includes(i) ? Number.isSafeInteger(v) && v>=0 : typeof v==='string') && /^\d+$/.test(r[12]))) { fail(); return; }
     rows = data;
@@ -77,7 +77,7 @@ function load(action) {
     pending=null;
     nextAction();
   };
-  s.src = 'npc-items.js';
+  s.src = 'npc-items.js?v=1612';
   document.head.append(s);
 }
 function tag(parent,name,text) {

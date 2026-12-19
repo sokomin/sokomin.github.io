@@ -5688,7 +5688,7 @@
 <script type="importmap">
 {
   "imports": {
-    "./lib/data_loader.js": "./lib/data_loader.js?v=b0f7ab6e2a41",
+    "./lib/data_loader.js": "./lib/data_loader.js?v=beaaaa860b8e",
     "./lib/map_monster.js": "./lib/map_monster.js?v=61b8e198c0cb",
     "./lib/map_monster_modifiers.js": "./lib/map_monster_modifiers.js?v=afa61339fbdf",
     "./lib/secret_map.js": "./lib/secret_map.js?v=85a2042d888a",
@@ -5706,7 +5706,8 @@
     "./lib/native_option_defs.js": "./lib/native_option_defs.js?v=ed5bae5e71e0",
     "./lib/excel_report.js": "./lib/excel_report.js?v=8f21da9d3777",
     "./lib/op_calc.js": "./lib/op_calc.js?v=c51440f0d262",
-    "./lib/title_rings.js": "./lib/title_rings.js?v=8ea132f7303a"
+    "./lib/title_rings.js": "./lib/title_rings.js?v=8ea132f7303a",
+    "./lib/npcop_enhancement.js": "./lib/npcop_enhancement.js?v=b38466e63747"
   }
 }
 </script>
@@ -5735,7 +5736,7 @@ import {
 } from './lib/equipment_meta.js';
 import { computeItemRequiredLv, computeRequiredLvBreakdown } from './lib/req_lv.js';
 import { calcOpValue, applyOpToSTTemp, aggregateAllOpsForItem } from './lib/op_calc.js';
-import { npcSource, buildNpcopSlot, npcEffect, renderNpcopControls, npcAttachment, npcAttachmentIssue, isNpcopSlot, validateNpcAttachments, removeOptionAt } from './lib/npcop_enhancement.js';
+import { npcSource, buildNpcopSlot, npcEffect, renderNpcopControls, npcAttachment, npcAttachmentIssue, isNpcopSlot, validateNpcAttachments, removeOptionAt, optionSearchGroup } from './lib/npcop_enhancement.js';
 import { getEffectiveLv, PRIMARY_STAT_IDS } from './lib/character.js';
 import { computeAbilities } from './lib/abilities.js';
 import { buildPvpProfile } from './lib/pvp_profile.js';
@@ -7345,6 +7346,7 @@ function opGradeSearchLabel(gradeClass) {
   if (gradeClass === 'dx') return 'DX';
   if (gradeClass === 'ult') return 'ULT';
   if (gradeClass === 'college') return '協会 college';
+  if (gradeClass === 'dimension') return 'ディメンション';
   if (gradeClass === 'set') return 'セット set';
   if (gradeClass === 'npc') return 'NPC';
   return '';
@@ -7367,7 +7369,7 @@ function buildOpSearchIndex() {
     const familyId = Number(fk);
     for (const tier of (family.tiers || [])) {
       if (tier.id < 0 && !tier.equipKinds?.length) continue;
-      const gradeClass = tier.gradeClass || 'normal';
+      const gradeClass = optionSearchGroup(tier);
       const displayName = optionDisplayName(tier.name || '', {
         familyId,
         rowId: tier.id,
@@ -7421,6 +7423,7 @@ function opDisplayLabel(entry, selected) {
     entry.gradeClass === 'dx'     ? ' [DX]'  :
     entry.gradeClass === 'ult'    ? ' [ULT]' :
     entry.gradeClass === 'college'? ' [協会]' :
+    entry.gradeClass === 'dimension' ? ' [ディメンション]' :
     entry.gradeClass === 'set'    ? ' [セット]' :
     entry.gradeClass === 'npc'    ? ' [NPC]' : '';
   const name = optionDisplayName(entry.name || '(無名)', entry);
@@ -7441,7 +7444,7 @@ function renderOpResults(idx, query) {
     sel.style.display = 'none';
     return;
   }
-  const results = searchOps(query);
+  const results = isNpcopSlot(formState.ops[idx], loader.optionPrefix) ? [] : searchOps(query);
   if (results.length === 0) {
     const o = document.createElement('option');
     o.value = -1; o.textContent = '(該当なし)';
@@ -22631,6 +22634,10 @@ const DamageCalc = (() => {
   }
 
   const specialFields = {
+    34: ['直前のダメージに対する闇属性分', '直前のダメージ'],
+    209: ['追撃の発動と矢数', '補正後の矢1本のダメージ'],
+    490: ['移動距離の判定', '移動したい距離（m）'],
+    895: ['発射時の弾数とCP', '発射前の装填数'],
     84: ['体力比例と回復', '基準HP', '回復対象のダメージ'],
     105: ['シールドフラッシュの感電', '感電中の対象ダメージ'],
     1328: ['段階別の下限と上限', '段階補正前の炎ダメージ'],
@@ -22647,7 +22654,7 @@ const DamageCalc = (() => {
     1205: ['体力比例ダメージ', '基準HP'],
     1916: ['契約中の倍率比較', '倍率を掛ける前の闇ダメージ'],
   };
-  const specialOnly = id => [321, 496, 856].includes(id);
+  const specialOnly = id => [209, 321, 490, 496, 856].includes(id);
   const resistanceLabels = ['火', '水', '風', '大地', '光', '闇'];
 
   function specialValues(id, lv, inputs, boss, origin) {
@@ -22659,6 +22666,39 @@ const DamageCalc = (() => {
     const scale = (i, factor) => value(i) == null ? null : value(i) * factor;
     const pct = (i, rate) => value(i) == null ? null : value(i) * rate / 100;
     switch (id) {
+      case 34: {
+        const rate = Math.min(100, (250 + lv) / 5);
+        return [['闇比例率', rate + '%'], ['闇の基礎値', pct(0, rate)]];
+      }
+      case 209: {
+        const eligible = origin === 'hit';
+        const arrows = eligible ? Math.min(5, Math.ceil(lv / 10)) : 0;
+        const chance = eligible ? Math.min(100, 50 + lv) : 0;
+        const total = eligible ? scale(0, arrows) : 0;
+        return [['攻撃力補正', (300 + lv) / 10 + '%'], ['発動確率', chance + '%'],
+          ['発動時の矢数', arrows + '本'], ['全矢命中時', total],
+          ['起点1回の期待値（全矢命中）', total == null ? null : total * chance / 100]];
+      }
+      case 490: {
+        const pvp = origin === 'pvp';
+        const max = pvp ? 6 : 15;
+        const distance = value(0);
+        const rows = [['移動範囲', '1～' + max + 'm'],
+          ['距離判定', distance == null ? null : distance >= 1 && distance <= max ? '範囲内' : '範囲外'],
+          ['消費CP', (150 + 8 * lv) / 10], ['獲得CP', 11 * lv / 10]];
+        if (pvp) rows.push(['クールタイム', '5秒']);
+        return rows;
+      }
+      case 895: {
+        const peace = origin === 'peace';
+        const max = peace ? 5 : 3;
+        const ammo = value(0);
+        const valid = Number.isInteger(ammo) && ammo <= max;
+        return [['最大装填数', max + '発'], ['全弾消費数', valid ? ammo + '発' : null],
+          ['満充填まで', valid ? max - ammo + '発' : null],
+          ['物理表記（弾補正前）', (388 + 15 * lv) + '%'],
+          ['消費CP', 200 + 3 * lv], ['獲得CP', 53 + lv]];
+      }
       case 105:
         return [['感電時間', origin === 'block' ? '10秒' : '発動なし'], ['追加分（10%）', origin === 'block' ? pct(0, 10) : 0]];
       case 1328:
@@ -22736,14 +22776,22 @@ const DamageCalc = (() => {
         const min = id === 130 && i === 1 ? 1 : 0;
         return `<label>${label}<input id="special-value-${i}" type="number" min="${min}" ${limit} placeholder="入力"></label>`;
       });
+      if (id === 209) inputs.push('<label>起点となる攻撃<select id="special-origin"><option value="hit">他の単発技が命中</option><option value="miss">単発技がミス</option><option value="multi">多段技</option></select></label>');
+      if (id === 490) inputs.push('<label>戦闘形式<select id="special-origin"><option value="pve">PvE</option><option value="pvp">PvP</option></select></label>');
+      if (id === 895) inputs.push('<label>リロード最大時の条件<select id="special-origin"><option value="peace">ピースメーカーあり（常時特殊弾）</option><option value="normal">ピースメーカーなし</option></select></label>');
       if (id === 105) inputs.push('<label>発動条件<select id="special-origin"><option value="block">ON・盾ブロック成功</option><option value="miss">ON・ブロック失敗</option><option value="off">OFF</option></select></label>');
       if (id === 496 || id === 856) inputs.push('<label>敵の等級<select id="special-grade"><option value="normal">セミボス未満</option><option value="boss">セミボス以上</option></select></label>');
       if (id === 856) inputs.push('<label>起点スキル<select id="special-origin"><option value="">通常</option><option value="854">トレースアクロス</option><option value="855">ファイナライジングプレッシャー</option></select></label>');
-      panel.innerHTML = `<h4>${fields[0]}</h4>${inputs.join('')}<div id="special-results" aria-live="polite"></div><small>予測ダメージとは別集計（小数第6位まで）。</small>`;
+      panel.innerHTML = `<h4>${fields[0]}</h4>${inputs.join('')}<div id="special-results" aria-live="polite"></div><small>${id === 490 ? '移動スキル' : id === 895 ? '装填数は打撃数と別です。' : '予測ダメージとは別集計（小数第6位まで）。'}</small>`;
     }
     const update = () => {
       const values = labels.map((_, i) => $('special-value-' + i).value);
-      const rows = specialValues(id, lv, values, $('special-grade')?.value === 'boss', $('special-origin')?.value);
+      const origin = $('special-origin')?.value;
+      if (id === 895) {
+        $('special-value-0').step = '1';
+        $('special-value-0').max = origin === 'peace' ? '5' : '3';
+      }
+      const rows = specialValues(id, lv, values, $('special-grade')?.value === 'boss', origin);
       $('special-results').innerHTML = rows.map(([key, n]) => {
         const result = n == null ? '—' : typeof n === 'number' ? specialNumber.format(n) : n;
         return `<div><span>${key}</span><strong>${result}</strong></div>`;
@@ -25523,7 +25571,7 @@ function renderEditOpResults(idx, query) {
   if (!sel) return;
   sel.innerHTML = '';
   if (!query.trim()) { sel.style.display = 'none'; return; }
-  let results = searchOps(query);
+  let results = isNpcopSlot(editState.ops[idx], loader.optionPrefix) ? [] : searchOps(query);
 
   const inv = (editTargetSlotIdx >= 0) ? inventory.get(editTargetSlotIdx) : null;
   if (inv) {

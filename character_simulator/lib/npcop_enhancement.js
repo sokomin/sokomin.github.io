@@ -15,14 +15,25 @@ function selectedTier(op, prefix) {
   return op.name ? family.tiers?.find(t => t.name === op.name) || null : null;
 }
 
+function attachmentName(tier) {
+  const name = String(tier?.name || '').replace(/^\[|\]$/g, '');
+  return Object.hasOwn(ATTACHMENT_SLOTS, name) ? name : null;
+}
+
+export function optionSearchGroup(tier) {
+  if (attachmentName(tier)) return 'npc';
+  if (tier.origin === 'dimension') return 'dimension';
+  return tier.gradeClass === 'npc' ? 'normal' : tier.gradeClass || 'normal';
+}
+
 export function npcAttachment(op, prefix) {
   const tier = selectedTier(op, prefix);
-  const name = String(tier?.name || '').replace(/^\[|\]$/g, '');
-  return ATTACHMENT_SLOTS[name] ? { tier, name, slots: ATTACHMENT_SLOTS[name] } : null;
+  const name = attachmentName(tier);
+  return name ? { tier, name, slots: ATTACHMENT_SLOTS[name] } : null;
 }
 
 export function isNpcopSlot(op, prefix) {
-  return op?.npcEnhancement != null || !!npcAttachment(op, prefix) || selectedTier(op, prefix)?.gradeClass === 'npc';
+  return op?.npcEnhancement != null || !!npcAttachment(op, prefix);
 }
 
 export function npcAttachmentIssue(op, prefix, item, index, master) {
