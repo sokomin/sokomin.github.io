@@ -332,6 +332,20 @@
       display: flex; align-items: flex-start; gap: 4px;
       background: #f4ebd6; margin-bottom: 8px;
     }
+    .sim-tab-tools:has(.sim-tab-bar.cycle-tabs:focus-within)::after {
+      content:"Tab 次へ ・ Shift+Tab 前へ ・ Enter 本文 ・ Esc 戻る";
+      position:absolute; top:100%; left:0; padding:4px 8px; background:#38240f;
+      color:#ffe7a0; font:12px/1.5 sans-serif; pointer-events:none;
+    }
+    .key-settings { margin:8px 0; padding:10px 12px; background:#24180f; border:1px solid #956f3b; border-radius:5px; color:#fff1cd; }
+    .key-settings label { display:flex; align-items:center; gap:7px; min-height:36px; cursor:pointer; }
+    .key-settings input { margin:0; accent-color:#e9b757; }
+    .key-settings .key-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(132px,1fr)); gap:6px; font-size:13px; }
+    .key-settings .key-list span { display:flex; align-items:center; gap:6px; }
+    .key-settings kbd { display:inline-block; min-width:24px; text-align:center; padding:2px 3px; color:#ffdf9c; background:#49301a; border:1px solid #956f3b; border-radius:4px; }
+    .inv-trial .trial-nav[hidden] { display:none; }
+    .inv-trial .trial-nav button { min-height:36px; padding-inline:10px; }
+    .inv-trial .trial-nav output { color:#ffdf9c; white-space:nowrap; }
     .session-heading {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px;
       margin: -6px -8px 6px; padding: 4px 8px;
@@ -5628,6 +5642,19 @@
           <div class="tab-pane" data-tab="settings">
             <div class="item-panel" style="max-width:720px;">
               <h4>表示設定</h4>
+              <div class="key-settings" role="group" aria-label="キー操作">
+                <label><input id="key-cycle" type="checkbox">タブ列で Tab・Shift+Tab 切替</label>
+                <label><input id="key-shortcuts" type="checkbox">文字キーで移動・連続試着</label>
+                <div class="key-list">
+                  <span><kbd>G</kbd> タブ列</span><span><kbd>I</kbd> 所持品</span>
+                  <span><kbd>F</kbd> アイテム検索</span><span><kbd>C</kbd> セット比較</span>
+                  <span><kbd>E</kbd> アイテム強化</span><span><kbd>D</kbd> ダメージ計算</span>
+                  <span><kbd>R</kbd> 被ダメージ計算</span><span><kbd>N</kbd> 次の試着</span>
+                  <span><kbd>P</kbd> 前の試着</span>
+                </div>
+                <div style="margin-top:8px">所持品の移動　← ↑ ↓ →　／　試着　T</div>
+                <span id="key-error" role="alert"></span>
+              </div>
               <table class="form-table"><tbody>
                 <tr>
                   <td class="tdtext"><label for="startup-view">起動時の表示</label></td>
@@ -5757,7 +5784,7 @@
     "./lib/market_shop_search.js": "./lib/market_shop_search.js?v=b5196a3aac87",
     "./lib/market_shop_search_ui.js": "./lib/market_shop_search_ui.js?v=40c73e31005d",
     "./lib/inventory.js": "./lib/inventory.js?v=224cc3516bc2",
-    "./lib/inventory_view.js": "./lib/inventory_view.js?v=09d502b569b6",
+    "./lib/inventory_view.js": "./lib/inventory_view.js?v=f4e07fa59b61",
     "./lib/persistence.js": "./lib/persistence.js?v=f336d5a352db",
     "./lib/stat_aggregator.js": "./lib/stat_aggregator.js?v=7239d80c5d57",
     "./lib/op_convert.js": "./lib/op_convert.js?v=e105e92c675d",
@@ -9010,7 +9037,7 @@ async function prepareTryOn(candidate) {
 function bindInventoryGridEvents() {
   const grid = $('inv-grid');
   if (!grid) return;
-  bindTryOn(grid, inventory, prepareTryOn);
+  bindTryOn(grid, inventory, prepareTryOn, () => $('key-shortcuts').checked);
   grid.addEventListener('click', async (e) => {
     const cell = e.target.closest('.inv-cell');
     if (!cell || cell.classList.contains('is-empty')) return;
@@ -14118,17 +14145,106 @@ function bindTabBar() {
     pane.setAttribute('role', 'tabpanel');
     pane.setAttribute('aria-labelledby', 'sim-tab-' + tab);
   });
+  const cycle = $('key-cycle'), shortcuts = $('key-shortcuts');
+  for (const control of [cycle, shortcuts]) {
+    const key = 'rs-character-simulator.' + control.id;
+    try { control.checked = localStorage.getItem(key) === '1'; } catch { control.checked = false; }
+    control.addEventListener('change', () => {
+      bar.classList.toggle('cycle-tabs', cycle.checked);
+      try {
+        localStorage.setItem(key, control.checked ? '1' : '0');
+        $('key-error').textContent = '';
+      } catch { $('key-error').textContent = 'キー設定は今回のみ有効です'; }
+    });
+  }
+  bar.classList.toggle('cycle-tabs', cycle.checked);
+  let returnTo, lastItem;
+  const usable = el => el && !el.matches(':disabled,[hidden],[aria-disabled="true"]') && el.getClientRects().length;
+  const activeTab = () => bar.querySelector('[aria-selected=true]');
+  const grid = $('inv-grid');
+  grid.addEventListener('focusin', e => {
+    const cell = e.target.closest('[data-inv-id]');
+    if (cell) lastItem = inventory.get(Number(cell.dataset.invId));
+  });
+  function blocked(e) {
+    return e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.ctrlKey || e.altKey || e.metaKey ||
+      document.querySelector('dialog[open]') || e.target.isContentEditable ||
+      e.target.closest?.('input,textarea,select,[role="textbox"],[role="combobox"]');
+  }
+  for (const panel of [grid, $('inv-grid-edit')]) {
+    panel.addEventListener('keydown', e => {
+      if (!e.target.matches('.inv-action') || e.shiftKey || blocked(e)) return;
+      const cell = e.target.parentElement;
+      const cols = getComputedStyle(panel).gridTemplateColumns.split(' ').length;
+      const step = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-cols, ArrowDown:cols}[e.key];
+      if (!step) return;
+      e.preventDefault();
+      const cells = panel.children, start = Array.prototype.indexOf.call(cells, cell);
+      for (let i = start + step; i >= 0 && i < cells.length; i += step) {
+        if (Math.abs(step) === 1 && cols > 1 && Math.floor(start / cols) !== Math.floor(i / cols)) break;
+        const action = cells[i].querySelector('.inv-action');
+        if (usable(action)) { action.focus(); break; }
+      }
+    });
+  }
+  document.addEventListener('keydown', e => {
+    if (!shortcuts.checked || e.shiftKey || e.repeat || blocked(e) || !usable(bar) ||
+        (e.target !== document.body && !e.target.closest?.('.sim-stage'))) return;
+    const key = e.key.toLowerCase();
+    const tab = {g:activeTab()?.dataset.tabBtn, i:'item', f:'item', c:'item',
+      e:'enhance', d:'damage', r:'incoming'}[key];
+    const button = buttons.find(b => b.dataset.tabBtn === tab);
+    if (!usable(button)) return;
+    e.preventDefault();
+    if (!bar.contains(e.target)) returnTo = key === 'g' ? e.target : null;
+    if (button !== activeTab()) button.click();
+    let target = button;
+    if (key === 'f') target = $('filter-name');
+    if (key === 'i') {
+      const items = [...grid.querySelectorAll('.inv-action')].filter(usable);
+      target = items.find(el => inventory.get(Number(el.parentElement.dataset.invId)) === lastItem)
+        || items[0] || $('filter-name');
+    }
+    if (key === 'c') {
+      const compare = document.querySelector('.is-active.tab-pane [data-set="compare"]');
+      if (usable(compare)) { compare.focus(); compare.click(); return; }
+      const toolbar = grid.previousElementSibling;
+      const status = toolbar?.querySelector('output');
+      if (status) status.textContent = '比較する装備セットがありません';
+      target = toolbar?.querySelector('[data-action="new"]') || button;
+    }
+    (usable(target) ? target : button).focus();
+  });
   bar.addEventListener('keydown', (event) => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    const visible = buttons.filter((button) => !button.hidden && !button.disabled);
+    if (blocked(event)) return;
+    const tab = cycle.checked && event.key === 'Tab';
+    if (event.shiftKey && !tab) return;
+    if (cycle.checked && event.key === 'Escape') {
+      event.preventDefault();
+      (usable(returnTo) && returnTo !== document.body ? returnTo : help).focus();
+      returnTo = null;
+      return;
+    }
+    if (cycle.checked && event.key === 'Enter') {
+      event.preventDefault();
+      const pane = document.querySelector('.sim-main-content .tab-pane.is-active');
+      const first = [...pane.querySelectorAll('button,input,select,textarea,a[href],iframe,[tabindex]')]
+        .find(el => el.tabIndex >= 0 && usable(el));
+      if (!first) pane.tabIndex = -1;
+      (first || pane).focus();
+      return;
+    }
+    if (!tab && event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const visible = buttons.filter(usable);
     const index = visible.indexOf(event.target);
     if (index < 0) return;
     event.preventDefault();
-    const step = event.key === 'ArrowRight' ? 1 : -1;
+    if (tab && event.repeat) return;
+    const step = tab ? (event.shiftKey ? -1 : 1) : (event.key === 'ArrowRight' ? 1 : -1);
     const next = visible[(index + step + visible.length) % visible.length];
     next.focus();
     next.click();
+    next.scrollIntoView({block:'nearest', inline:'nearest'});
   });
   buttons.forEach((btn) => {
     const tab = btn.dataset.tabBtn;

@@ -67,7 +67,7 @@ function comparisonRow(body, headings, a, b, key, label, unit) {
   return { row, cells, suffix, format };
 }
 
-export function bindTryOn(grid, inventory, prepare) {
+export function bindTryOn(grid, inventory, prepare, shortcutsEnabled) {
   let press, active = false;
   function candidate(target) {
     const action = target.closest('.inv-action');
@@ -79,7 +79,9 @@ export function bindTryOn(grid, inventory, prepare) {
     if (active || candidate(action)?.inv !== inv) return;
     active = true;
     try {
-      await trialDialog(action, () => prepare(inv));
+      const items = [...grid.querySelectorAll('.inv-action')].map(candidate).filter(Boolean);
+      const index = items.findIndex(item => item.inv === inv);
+      if (index >= 0) await trialDialog(items, index, prepare, candidate, shortcutsEnabled);
     } finally {
       active = false;
     }
@@ -140,11 +142,13 @@ export function bindTryOn(grid, inventory, prepare) {
   document.addEventListener('scroll', () => { if (press && !press.fired) cancel(); }, true);
 }
 
-async function trialDialog(opener, prepare) {
+async function trialDialog(items, index, prepare, candidate, shortcutsEnabled) {
   const modal = document.createElement('dialog');
   modal.className = 'inv-compare inv-trial';
   modal.setAttribute('aria-label', '装備の試着');
   modal.innerHTML = `<header><span>試着</span><button type="button">閉じる</button></header>
+    <div class="trial-nav"><button type="button" data-prev>前の装備</button>
+      <output></output><button type="button" data-next>次の装備</button></div>
     <section><fieldset hidden><legend>交換先</legend><div></div></fieldset>
     <article><strong></strong><p role="status">読込中…</p>
     <table hidden><thead><tr><th>項目</th><th>現在</th><th>試着後</th><th>差</th></tr></thead><tbody class="inv-trial-body"></tbody></table>
@@ -157,7 +161,10 @@ async function trialDialog(opener, prepare) {
   const done = new Promise(resolve => modal.addEventListener('close', () => {
     revision++;
     modal.remove();
-    opener.focus({preventScroll:true});
+    const {action, inv} = items[index];
+    if (action.isConnected && candidate(action)?.inv === inv) action.focus();
+    else (action.closest('.inventory-grid')?.querySelector('.inv-action') ||
+      document.querySelector('.sim-tab-btn.is-active'))?.focus();
     resolve();
   }, {once:true}));
   modal.oncancel = e => { if (busy) e.preventDefault(); };
@@ -203,34 +210,77 @@ async function trialDialog(opener, prepare) {
   apply.onclick = async () => {
     if (busy || apply.disabled) return;
     busy = choices.disabled = apply.disabled = true;
+    prev.disabled = next.disabled = true;
     status.textContent = '装着中…';
     try {
       await result.commit();
       modal.close();
     } catch (e) { fail(e); }
-    finally { busy = choices.disabled = false; }
+    finally { busy = choices.disabled = false; updateNav(); }
   };
-  try {
-    const {name, options} = await prepare();
-    if (!modal.open) return done;
-    find('header span').textContent = '試着　' + name;
-    if (options.length === 1) select(options[0]);
-    else {
-      choices.hidden = false;
-      status.textContent = '交換する指を選んでください';
-      for (const option of options) {
-        const label = document.createElement('label'), input = document.createElement('input');
-        input.type = 'radio';
-        input.name = 'trial-slot';
-        input.value = option.slot;
-        input.disabled = option.disabled;
-        input.onchange = () => select(option);
-        label.append(input, option.label + '　' + (option.disabled ? '指10専用' : option.name));
-        find('fieldset div').append(label);
+  const prev = find('[data-prev]'), next = find('[data-next]');
+  const keys = shortcutsEnabled();
+  find('.trial-nav').hidden = items.length < 2;
+  if (keys) {
+    prev.textContent += ' (P)';
+    next.textContent += ' (N)';
+  }
+  function updateNav() {
+    prev.disabled = index === 0;
+    next.disabled = index === items.length - 1;
+    find('output').textContent = (index + 1) + ' / ' + items.length;
+  }
+  prev.onclick = () => show(index - 1);
+  next.onclick = () => show(index + 1);
+  modal.addEventListener('keydown', e => {
+    if (!keys || e.defaultPrevented || e.repeat || e.isComposing || e.keyCode === 229 ||
+        e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.target.closest('input,textarea,select,[contenteditable]')) return;
+    const key = e.key.toLowerCase();
+    if (key !== 'n' && key !== 'p') return;
+    e.preventDefault();
+    show(index + (key === 'n' ? 1 : -1));
+  });
+  async function show(to) {
+    if (busy || !items[to]) return;
+    const run = ++revision;
+    index = to;
+    const {action, inv} = items[index];
+    updateNav();
+    result = null;
+    apply.disabled = choices.hidden = table.hidden = more.hidden = true;
+    apply.textContent = '装着';
+    find('fieldset div').replaceChildren();
+    body.replaceChildren();
+    find('strong').textContent = '';
+    find('header span').textContent = '試着';
+    status.textContent = '読込中…';
+    find('section').scrollTop = 0;
+    if (![prev, next].includes(document.activeElement) || document.activeElement.disabled)
+      find('header button').focus({preventScroll:true});
+    try {
+      if (candidate(action)?.inv !== inv) throw Error('所持品が変更されました');
+      const {name, options} = await prepare(inv);
+      if (!modal.open || run !== revision) return;
+      find('header span').textContent = '試着　' + name;
+      if (options.length === 1) select(options[0]);
+      else {
+        choices.hidden = false;
+        status.textContent = '交換する指を選んでください';
+        for (const option of options) {
+          const label = document.createElement('label'), input = document.createElement('input');
+          input.type = 'radio';
+          input.name = 'trial-slot';
+          input.value = option.slot;
+          input.disabled = option.disabled;
+          input.onchange = () => select(option);
+          label.append(input, option.label + '　' + (option.disabled ? '指10専用' : option.name));
+          find('fieldset div').append(label);
+        }
+        find('input:enabled')?.focus({preventScroll:true});
       }
-      find('input:enabled')?.focus({preventScroll:true});
-    }
-  } catch (e) { if (modal.open) fail(e); }
+    } catch (e) { if (modal.open && run === revision) fail(e); }
+  }
+  show(index);
   return done;
 }
 
