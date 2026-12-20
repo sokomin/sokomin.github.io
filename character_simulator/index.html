@@ -95,6 +95,18 @@
       background: transparent; text-align: left;
     }
     .restoring .sim-frame-shell { visibility: hidden; }
+    #initial-spinner {
+      position: fixed; top: 50%; left: 50%; z-index: 100;
+      width: 32px; height: 32px; margin: -20px;
+      pointer-events: none; border-radius: 50%;
+      border: 4px solid #eadbc6; border-top-color: #8c321d;
+      box-shadow: 0 0 0 4px #fff;
+      animation: initial-spin .8s linear infinite;
+    }
+    @keyframes initial-spin { to { transform: rotate(1turn); } }
+    @media (prefers-reduced-motion: reduce) {
+      #initial-spinner { animation: none; }
+    }
     .sim-frame-shell {
       position: relative;
       width: 100%; max-width: 100%;
@@ -2914,6 +2926,8 @@
 </style>
 </head>
 <body>
+<div id="initial-spinner" role="status" aria-label="読み込み中"></div>
+
 
 <div class="mdl-layout mdl-js-layout mdl-layout--fixed-header">
   <a name="container"></a>
@@ -3009,6 +3023,13 @@
       </div>
       <span id="history-error" role="alert"></span>
       <script>
+        document.addEventListener('DOMContentLoaded', () => {
+          const spinner = document.getElementById('initial-spinner');
+          if (!spinner || spinner.hasAttribute('data-started')) return;
+          spinner.remove();
+          document.documentElement.classList.remove('restoring');
+          document.getElementById('history-error').textContent = 'シミュレーターを読み込めませんでした。';
+        }, { once: true });
         try {
           if (localStorage.getItem('rs-character-simulator.session.v1')) document.documentElement.classList.add('restoring');
         } catch {}
@@ -25295,6 +25316,7 @@ function bindPvpCalculator() {
 }
 
 async function main() {
+  $('initial-spinner').setAttribute('data-started', '');
   await loader.init({ parallelSearch: true });
 
   const scrollReady = loadScrollDb().then(() => {
@@ -26564,7 +26586,7 @@ main().catch((err) => {
   console.error(err);
   document.body.insertAdjacentHTML('beforeend',
     `<pre style="color:red; background:#fff; padding:8px; position:fixed; bottom:10px; right:10px; z-index:999">ERROR: ${esc(err && err.stack ? err.stack : err)}</pre>`);
-});
+}).finally(() => $('initial-spinner').remove());
 </script>
 </body>
 </html>
