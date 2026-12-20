@@ -4723,6 +4723,7 @@
                   <button type="button" id="costume-clear-crests" title="全クレスト枠をクリア">クレスト全クリア</button>
                 </div>
                 <div class="costume-summary is-empty" id="costume-summary">未着用</div>
+                <div id="costume-appearance"></div>
               </div>
 
               
@@ -10798,6 +10799,7 @@ function bindEvents() {
 
       if (id === 'ch-job') {
         TransSkill.rerender();
+        Costume.refreshAppearance();
         refreshJobPresets({ selectDefault: true });
       }
       clearTimeout(recalcDebounce);
@@ -11732,6 +11734,7 @@ async function applySnapshot(data, { parsed, restoredInventory }, { damageDb, st
     $('ch-job').value = c.job;
     refreshJobPresets({ selectDefault: true });
   }
+  Costume.refreshAppearance();
   if (c.rebirth != null && $('ch-rebirth')) $('ch-rebirth').value = c.rebirth;
   if (c.grace != null && $('ch-grace'))     $('ch-grace').value = c.grace;
   if (c.base) {
@@ -14290,6 +14293,7 @@ function bindTabBar() {
       }
       
       if (tab === 'skill')    refreshSkillFrame();
+      if (tab === 'costume')  Costume.refreshAppearance();
       if (tab === 'creature') initCreatureTab();
       if (tab === 'creature-book') initCreatureBookTab();
       if (tab === 'pet')      initPetTab();
@@ -19922,6 +19926,39 @@ const PotentialDisassembly = (() => {
 const Costume = (() => {
   const $ = (id) => document.getElementById(id);
 
+  let appearances = {};
+  let viewer, pendingViewer;
+  async function refreshAppearance() {
+    const host = $('costume-appearance');
+    if (!host.closest('.tab-pane').classList.contains('is-active')) return;
+    if (!viewer) {
+      if (pendingViewer) return;
+      host.textContent = '読み込み中…';
+      try {
+        pendingViewer = import('./lib/costume_appearance.js');
+        const { mountAppearance } = await pendingViewer;
+        host.textContent = '';
+        viewer = mountAppearance(host, value => {
+          const job = readSelectedJobId();
+          if (value) appearances[job] = value;
+          else delete appearances[job];
+          scheduleAutosave();
+        });
+      } catch (error) {
+        console.warn('[Costume]', error);
+        const retry = document.createElement('button');
+        retry.textContent = '外見を再読み込み';
+        retry.onclick = refreshAppearance;
+        host.replaceChildren(retry);
+        return;
+      } finally {
+        pendingViewer = null;
+      }
+    }
+    const job = readSelectedJobId();
+    viewer(jobNameById(job), appearances[job]);
+  }
+
   
   const COLOR_MARKER = { 456: 'red', 457: 'gold', 458: 'blue', 790: 'purple' };
   const COLOR_CAP    = {
@@ -20335,10 +20372,22 @@ const Costume = (() => {
     renderAll();
   }
   function getState() {
-    return { enabled: state.enabled, stage: state.stage, crests: state.crests.slice() };
+    const result = { enabled: state.enabled, stage: state.stage, crests: state.crests.slice() };
+    if (Object.keys(appearances).length) result.appearances = structuredClone(appearances);
+    return result;
   }
   function setState(s) {
     if (!s) return;
+    appearances = {};
+    for (const { id } of JOB_OPTIONS) {
+      const look = s.appearances?.[id];
+      if (typeof look?.year === 'string' && /^\d{4}$/.test(look.year)) {
+        appearances[id] = { year: look.year };
+      } else if (typeof look?.id === 'string' && look.id.length <= 128) {
+        appearances[id] = { id: look.id, stage: look.stage === 1 ? 1 : 0,
+          color: Number.isInteger(look.color) && look.color > 0 ? look.color : 1 };
+      }
+    }
     if (typeof s.enabled === 'boolean') state.enabled = s.enabled;
     if (typeof s.stage === 'number')    state.stage   = Math.max(0, Math.min(MAX_STAGE, s.stage));
     if (Array.isArray(s.crests)) {
@@ -20350,6 +20399,8 @@ const Costume = (() => {
     renderAll();
   }
   function reset() {
+    appearances = {};
+    refreshAppearance();
     state.enabled = false;
     state.stage   = 0;
     for (let i = 0; i < state.crests.length; i++) state.crests[i] = null;
@@ -20361,7 +20412,7 @@ const Costume = (() => {
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
-  return { init, applyToSTTemp, getState, setState, reset, MAX_STAGE };
+  return { init, applyToSTTemp, getState, setState, reset, refreshAppearance, MAX_STAGE };
 })();
 
 
