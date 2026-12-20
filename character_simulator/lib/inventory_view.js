@@ -94,6 +94,20 @@ export function bindTryOn(grid, inventory, prepare) {
     e.preventDefault();
     if (!press && e.pointerType !== 'touch') open(item);
   });
+  let keyboardTarget = false;
+  grid.addEventListener('focusin', () => { keyboardTarget = true; });
+  grid.addEventListener('pointermove', () => { keyboardTarget = false; });
+  document.addEventListener('keydown', e => {
+    if ((e.key !== 't' && e.key !== 'T') || e.defaultPrevented || e.repeat || e.isComposing ||
+        e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || active || press ||
+        e.target.isContentEditable || e.target.closest?.('input, textarea, select, [role="textbox"]') ||
+        document.querySelector('dialog[open]')) return;
+    const cell = keyboardTarget && grid.contains(e.target) ? null : grid.querySelector('.inv-cell:hover');
+    const action = cell ? cell.querySelector('.inv-action') :
+      grid.contains(e.target) && e.target.closest?.('.inv-action');
+    const item = action && candidate(action);
+    if (item) { e.preventDefault(); open(item); }
+  });
   grid.addEventListener('keydown', e => {
     if (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey)) return;
     const item = candidate(e.target);
