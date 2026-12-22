@@ -538,8 +538,51 @@
       font-family: "MS PGothic", "Meiryo", sans-serif;
     }
     .light-panel { margin-top: 6px; }
-    [data-tab="settings"] #session-panel { box-sizing: border-box; max-width: 736px; margin: 0 0 6px; }
-    [data-tab="settings"] #session-panel button { padding: 5px 8px; }
+    [data-tab="settings"] { container-type: inline-size; }
+    .settings-layout { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+    .settings-layout > .item-panel, .settings-layout #session-panel { margin:0; min-width:0; }
+    .settings-layout .session-tools button {
+      background:linear-gradient(#593919,#32200e); color:#fff1cd; border:1px solid #936636;
+      font:bold 12px Meiryo,sans-serif; cursor:pointer;
+    }
+    .settings-layout .session-tools button:hover { filter:brightness(1.25); }
+    .settings-layout #btn-clear-session { color:white; grid-column:1/-1; }
+    .settings-layout #session-json-text { box-sizing:border-box; }
+    .settings-layout .form-table td { overflow-wrap:anywhere; }
+    .settings-layout #session-panel .session-tools { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .settings-layout #named-builds h4 { display:flex; align-items:center; min-height:36px; padding-block:4px; }
+    @container (min-width:880px) {
+      .settings-layout { grid-template-columns:minmax(360px,2fr) minmax(0,3fr); }
+      .settings-layout > :last-child { grid-column:1/-1; display:grid; grid-template-columns:45% minmax(0,1fr); column-gap:16px; }
+      .settings-layout > :last-child h4 { grid-column:1/-1; }
+      .settings-layout .key-settings { grid-column:2; grid-row:2; }
+      .settings-layout .form-table { grid-column:1; grid-row:2; align-self:start; margin-top:10px; }
+    }
+    .session-tools { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+    [data-tab="settings"] button { min-height:36px; padding:5px 9px; }
+    [data-tab="settings"] .session-tools > span:first-of-type { display:none; }
+    [data-tab="settings"] #session-status { grid-column:1/-1; }
+    [data-tab="settings"] #btn-load-file { grid-area:1/2; }
+    [data-tab="settings"] #btn-save-local { grid-area:2/1; }
+    [data-tab="settings"] #btn-load-local { grid-area:2/2; }
+    [data-tab="settings"] #btn-export-excel { grid-area:3/2; }
+    [data-tab="settings"] .form-table { max-width:100%; }
+    [data-tab="settings"] #startup-view { max-width:100%; }
+    #named-builds .build-tools, #named-builds article { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:6px 0; }
+    #build-name { flex:1 1 180px; min-width:0; height:34px; padding:0 8px; border:1px solid #98753b; background:#24180f; color:#fff1cd; }
+    #build-name::placeholder { color:#cbb995; }
+    #named-builds p, #build-list small { display:block; color:#d6c29c; margin:3px 0; line-height:1.5; font-size:12px; }
+    #build-message:not(:empty) { padding:6px 0; color:#ffe18a; }
+    #build-list { max-height:320px; overflow:auto; overflow-wrap:anywhere; }
+    #build-list article { border-top:1px solid #62451e; }
+    #build-list article > div { flex:1 1 230px; }
+    #build-list strong { font-size:14px; color:#fff2cf; }
+    #build-list button:focus-visible { outline:2px solid #ffda7e; outline-offset:-3px; }
+    @container (max-width:550px) {
+      [data-tab="settings"] .form-table td { display:block; width:auto !important; }
+      #build-name, #build-list article > div { flex-basis:100%; }
+      #named-builds button { flex:1; }
+    }
     #startup-view { max-width:230px; min-height:34px; margin:3px 0 6px; }
     #startup-view-error:not(:empty) { display:block; color:#ffb097; }
     #supplies h4 { display:flex; gap:8px; align-items:center; }
@@ -855,9 +898,20 @@
       .inv-compare { padding:8px; font-size:12px; }
       .inv-compare :is(th,td) { padding:4px 2px; overflow-wrap:anywhere; }
     }
-    .inv-jump { display:none; }
+    #equip-image-pick {
+      display:inline-flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px;
+      padding:6px 10px; margin:2px 0 6px; min-height:36px; font-size:13px;
+      background:linear-gradient(#14777b,#07515b); color:#fff; border:1px solid #69ddd6; border-radius:4px;
+    }
+    #equip-image-pick span { font-size:11px; padding:1px 4px; background:#043a41; color:#bffcf5; border-radius:3px; }
+    #equip-image-pick:hover { background:#08666d; }
+    #equip-image-pick:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+    .item-panel button.inv-jump { display:none; }
     @media (max-width:700px) {
-      .inv-jump { display:inline-block; }
+      .item-panel button.inv-jump {
+        display:block; margin-left:auto; min-height:36px; background:transparent;
+        border:0; color:#dfc795; font-weight:normal; text-decoration:underline; text-underline-offset:3px;
+      }
       [data-tab="enhance"] .item-tab-layout { grid-template-columns:minmax(0,1fr); }
     }
     .inv-cell:hover { filter: brightness(1.5); }
@@ -2433,7 +2487,13 @@
       .buff-toolbar { gap:4px; }
       .buff-toolbar select, .buff-toolbar button { padding:4px; }
     }
-    #damage-debuffs { margin-bottom:8px; color:#efce83; font-size:12px; }
+    @media (min-width:1101px) and (max-width:1399px) {
+      [data-tab="damage"] .damage-tab-layout { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+      .damage-results { grid-column:1/-1; }
+    }
+    .damage-results { min-width:0; display:grid; gap:8px; grid-template-columns:minmax(0,1fr); }
+    .damage-results > details { min-width:0; overflow-wrap:anywhere; }
+    #damage-debuffs { color:#efce83; font-size:12px; }
     #damage-debuffs summary { cursor:pointer; font-weight:bold; }
     #debuff-count, #debuff-linked { color:#9feab1; }
     #debuff-linked, #debuff-result { display:block; margin:5px 8px; }
@@ -3114,23 +3174,6 @@
                   <label>被ダメージ <input type="number" min="0" id="grace-taken"></label>
                 </details>
               </div>
-              <details id="enemy-ailments">
-                <summary>敵の状態異常（PvE・PvP）</summary>
-                <label>適用 <select id="dmg-in-ail-phase"><option value="0" selected>なし</option><option value="1">初回（付与前）</option><option value="2">2回目以降</option></select></label>
-                <div>抵抗・重複処理後の効果量</div>
-                <label>防御力低下%<input type="number" min="0" max="100" step="any" value="0" id="dmg-in-ail-def"></label>
-                <label>鎧破壊%（PvE）<input type="number" min="0" max="100" step="any" value="0" id="dmg-in-ail-armor"></label>
-                <label>対象属性の抵抗低下pt<input type="number" min="0" step="any" value="0" id="dmg-in-ail-res"></label>
-                <label>魔法回避低下pt<input type="number" min="0" max="100" step="any" value="0" id="dmg-in-ail-evade"></label>
-                <label>感電・風追加%<input type="number" min="0" step="any" value="0" id="dmg-in-ail-shock"></label>
-                <label>石化・軽減%<input type="number" min="0" max="100" step="any" value="0" id="dmg-in-ail-stone"></label>
-                <label>相手Lv低下（PvP）<input type="number" min="0" step="any" value="0" id="dmg-in-ail-level"></label>
-                <label>出血 DPS<input type="number" min="0" step="any" value="0" id="dmg-in-ail-bleed"></label>
-                <label>中毒 DPS<input type="number" min="0" step="any" value="0" id="dmg-in-ail-poison"></label>
-                <label>ソウルブレイズ DPS<input type="number" min="0" step="any" value="0" id="dmg-in-ail-burn"></label>
-                <label>闇持続 DPS<input type="number" min="0" step="any" value="0" id="dmg-in-ail-dark"></label>
-                <label>攻撃間隔秒（自動値なし時）<input type="number" min="0" step="any" value="0" id="dmg-in-ail-sec"></label>
-              </details>
             </div>
           </section>
 
@@ -3376,7 +3419,7 @@
               <div class="item-panel">
                 <h4>アイテム検索</h4>
                 <button type="button" class="inv-jump" data-grid="inv-grid">インベントリ ↓</button>
-                <button type="button" id="equip-image-pick">装備画像を取り込む</button>
+                <button type="button" id="equip-image-pick">装備を画像から取り込む <span>BMP / PNG</span></button>
                 <input type="file" id="equip-image-file" accept=".bmp,.png,image/bmp,image/png" hidden>
                 <div id="equip-image-result" aria-live="polite" style="white-space:pre-line;overflow-wrap:anywhere"></div>
                 <button type="button" id="equip-image-add" hidden>インベントリに追加</button>
@@ -4114,7 +4157,7 @@
                       <button type="button" id="session-redo" title="やり直す (Ctrl+Y / Ctrl+Shift+Z)" aria-keyshortcuts="Control+Y Control+Shift+Z" disabled>↷ やり直す</button>
                     </div>
                   </div>
-                  <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                  <div class="session-tools">
                     <button id="btn-save-file" title="現在のキャラ + インベントリを .json として保存">📥 ファイル保存</button>
                     <button id="btn-json-text" aria-expanded="false" aria-controls="json-text-panel">JSON本文を表示</button>
                     <button id="btn-export-excel" title="現在の装備構成・ステータス・装備外補正を .xlsx レポートとして保存">📊 Excelレポート出力</button>
@@ -4122,7 +4165,7 @@
                     <span style="border-left:1px solid #8b6a28; height:14px; margin:0 2px;"></span>
                     <button id="btn-save-local" title="ブラウザに保存 (このサイト内のみ)">💾 ブラウザに保存</button>
                     <button id="btn-load-local" title="ブラウザから読込">💿 ブラウザから読込</button>
-                    <button id="btn-clear-session" style="background:linear-gradient(#a02020,#5e0808)" title="現状の全データを破棄">🗑 全消去</button>
+                    <button id="btn-clear-session" style="background:linear-gradient(#a02020,#5e0808)" title="現在の構成と自動・手動保存を消去">🗑 全消去</button>
                     <span id="session-status" style="margin-left:auto; font-size:11px; color:#a08858"></span>
                   </div>
                   <div id="json-text-panel" hidden>
@@ -5330,19 +5373,6 @@
               <button type="button" id="mapmon-to-damage">与ダメへ</button>
               <button type="button" id="mapmon-to-incoming">被ダメへ</button>
             </div>
-            <details id="damage-debuffs" class="damage-panel">
-              <summary>低下スキル <span id="debuff-count"></span></summary>
-              <div class="buff-toolbar">
-                <label>適用 <select id="debuff-phase"><option value="0">なし</option><option value="1">初回（付与前）</option><option value="2">2回目以降（付与成功）</option></select></label>
-                <label><input id="debuff-auto" type="checkbox"> 攻撃スキルの低下を連動</label>
-                <label>抵抗後の適用率 <input type="number" id="debuff-rate" min="0" max="100" step="any" value="100">%</label>
-                <select id="debuff-filter" aria-label="低下スキルの職業"><option value="">すべての職業</option><option value="active">ONのみ</option></select>
-                <button id="debuff-clear" type="button">全てOFF</button>
-              </div>
-              <output id="debuff-linked"></output>
-              <output id="debuff-result"></output>
-              <div id="debuff-list"></div>
-            </details>
             <div class="damage-tab-layout">
 
               <div class="damage-panel">
@@ -5482,6 +5512,7 @@
                 </tbody></table>
               </div>
 
+              <div class="damage-results">
               <div class="damage-panel" id="damage-output-panel">
                 <h4>予測ダメージ</h4>
                 <table class="damage-result-table" id="damage-result-single">
@@ -5532,6 +5563,37 @@
                   <summary style="cursor:pointer; color:#b0944c; font-size:11.5px;">計算詳細を表示</summary>
                   <div id="damage-breakdown" class="damage-breakdown"></div>
                 </details>
+              </div>
+            <details id="damage-debuffs" class="damage-panel">
+              <summary>低下スキル <span id="debuff-count"></span></summary>
+              <div class="buff-toolbar">
+                <label>適用 <select id="debuff-phase"><option value="0">なし</option><option value="1">初回（付与前）</option><option value="2">2回目以降（付与成功）</option></select></label>
+                <label><input id="debuff-auto" type="checkbox"> 攻撃スキルの低下を連動</label>
+                <label>抵抗後の適用率 <input type="number" id="debuff-rate" min="0" max="100" step="any" value="100">%</label>
+                <select id="debuff-filter" aria-label="低下スキルの職業"><option value="">すべての職業</option><option value="active">ONのみ</option></select>
+                <button id="debuff-clear" type="button">全てOFF</button>
+              </div>
+              <output id="debuff-linked"></output>
+              <output id="debuff-result"></output>
+              <div id="debuff-list"></div>
+            </details>
+              <details id="enemy-ailments" class="damage-panel">
+                <summary>敵の状態異常（PvE・PvP）</summary>
+                <label>適用 <select id="dmg-in-ail-phase"><option value="0" selected>なし</option><option value="1">初回（付与前）</option><option value="2">2回目以降</option></select></label>
+                <div>抵抗・重複処理後の効果量</div>
+                <label>防御力低下%<input type="number" min="0" max="100" step="any" value="0" id="dmg-in-ail-def"></label>
+                <label>鎧破壊%（PvE）<input type="number" min="0" max="100" step="any" value="0" id="dmg-in-ail-armor"></label>
+                <label>対象属性の抵抗低下pt<input type="number" min="0" step="any" value="0" id="dmg-in-ail-res"></label>
+                <label>魔法回避低下pt<input type="number" min="0" max="100" step="any" value="0" id="dmg-in-ail-evade"></label>
+                <label>感電・風追加%<input type="number" min="0" step="any" value="0" id="dmg-in-ail-shock"></label>
+                <label>石化・軽減%<input type="number" min="0" max="100" step="any" value="0" id="dmg-in-ail-stone"></label>
+                <label>相手Lv低下（PvP）<input type="number" min="0" step="any" value="0" id="dmg-in-ail-level"></label>
+                <label>出血 DPS<input type="number" min="0" step="any" value="0" id="dmg-in-ail-bleed"></label>
+                <label>中毒 DPS<input type="number" min="0" step="any" value="0" id="dmg-in-ail-poison"></label>
+                <label>ソウルブレイズ DPS<input type="number" min="0" step="any" value="0" id="dmg-in-ail-burn"></label>
+                <label>闇持続 DPS<input type="number" min="0" step="any" value="0" id="dmg-in-ail-dark"></label>
+                <label>攻撃間隔秒（自動値なし時）<input type="number" min="0" step="any" value="0" id="dmg-in-ail-sec"></label>
+              </details>
               </div>
 
             </div>
@@ -5755,8 +5817,21 @@
           </div>
 
           <div class="tab-pane" data-tab="settings">
-            <div class="item-panel" style="max-width:720px;">
-              <h4>表示設定</h4>
+            <div class="settings-layout">
+            <section class="item-panel" id="named-builds">
+              <h4>名前付き構成 <span id="build-count"></span></h4>
+              <div class="build-tools">
+                <input id="build-name" type="text" maxlength="40" autocomplete="off" aria-label="構成名" placeholder="構成名（例：狩り用）">
+                <button id="build-save" type="button">現在の構成を保存</button>
+                <button id="build-import" type="button">JSONから追加</button>
+              </div>
+              <p>このブラウザに保存します。別の端末へ移すには、一覧の「JSON保存」を使います。</p>
+              <div id="build-message" role="status"></div>
+              <div id="build-list"></div>
+              <button id="build-recovery" type="button" hidden>読込前の構成をJSON保存</button>
+            </section>
+            <div class="item-panel">
+              <h4>表示・キー操作</h4>
               <div class="key-settings" role="group" aria-label="キー操作">
                 <label><input id="key-cycle" type="checkbox">タブ列で Tab・Shift+Tab 切替</label>
                 <label><input id="key-shortcuts" type="checkbox">文字キーで移動・連続試着</label>
@@ -5800,6 +5875,7 @@
                   <td class="tdtext" id="settings-option-name-status" style="color:#9aa68b; font-size:11px;"></td>
                 </tr>
               </tbody></table>
+            </div>
             </div>
           </div>
 
@@ -5952,6 +6028,7 @@ const IncomingDamageCalc = createIncomingDamageCalculator({ document, onChange: 
 import { downloadCharacterReportXlsx } from './lib/excel_report.js';
 import { compatibleSeirenSelection, skillDamageIssue, effectiveSkillAttackCount, serialTaskQueue } from './lib/ui_state_safety.js';
 import { clampBaseStatsToFloor, computeBaseStatFloor, getAutoStatId, preserveAllocatedStatsForFloorChange, statTotal } from './lib/job_stats.js';
+import { checkBuild, listBuilds, readBuild, writeBuild } from './lib/named_builds.js';
 import {
   serializeSession, deserializeSession,
   saveBrowser, loadBrowser, clearBrowser, browserSummary, SESSION_CAPACITY_MODEL,
@@ -11772,7 +11849,7 @@ async function loadSnapshot(data, sourceLabel) {
   setSessionStatus(calculationDataFailures.length ? `${sourceLabel || ''} 読込: ${calculationDataFailures.join('・')}の効果を取得できません。再読込してください。` : `${sourceLabel || ''} 読込完了（所持品${parsed.inventory?.length || 0}件）`);
 }
 
-async function restoreManualSnapshot(data, direction = 0) {
+async function restoreManualSnapshot(data, direction = 0, buildName = '') {
   const prepared = await prepareSnapshot(data);
   if (prepared.calculationDataFailures.length) throw Error(`${prepared.calculationDataFailures.join('・')}の効果を取得できません`);
   await recalcAll({ settleOnly: true });
@@ -11781,7 +11858,8 @@ async function restoreManualSnapshot(data, direction = 0) {
     setSessionStatus('保存した構成と同じです');
     return;
   }
-  if (!direction && !confirm('ブラウザに保存した構成で、現在の構成を置き換えますか？')) return;
+  const source = buildName ? '「' + buildName + '」' : 'ブラウザに保存した構成';
+  if (!direction && !confirm(source + 'で、現在の構成を置き換えますか？')) return;
 
   const previousItems = [...inventory.items()];
   const previousSelected = selectedInv;
@@ -11795,11 +11873,16 @@ async function restoreManualSnapshot(data, direction = 0) {
   let applied = false;
   try {
     await applySnapshot(data, prepared, { strict: true, deferSkillFrame: !!direction });
-    if (direction) {
+    if (direction || buildName) {
       const result = buildSnapshot();
       result.settings.separateManualSave = true;
       if (!await saveBrowser(SESSION_KEY, result)) throw Error('自動保存に失敗しました');
-      sessionHistory.commit(direction, result);
+      if (direction) sessionHistory.commit(direction, result);
+      else {
+        sessionHistory.record(result, null, DamageCalc.getAutomaticInputs());
+        updateHistoryButtons();
+        if (!$('json-text-panel').hidden) refreshJsonText(result);
+      }
     }
     applied = restored = true;
   } catch (error) {
@@ -11811,7 +11894,11 @@ async function restoreManualSnapshot(data, direction = 0) {
     throw error;
   } finally {
     suppressAutosave = !restored || wasSuppressed;
-    if (restored && (applied ? !direction : hadPendingSave)) scheduleAutosave();
+    if (!restored && buildName) {
+      $('build-recovery').hidden = false;
+      $('build-recovery').onclick = () => downloadJsonFile('character_recovery.json', previous);
+    }
+    if (restored && (applied ? !direction && !buildName : hadPendingSave)) scheduleAutosave();
   }
   if (direction) {
     if (skillFrameLoaded) {
@@ -11821,6 +11908,7 @@ async function restoreManualSnapshot(data, direction = 0) {
     setSessionStatus(direction < 0 ? '元に戻しました' : 'やり直しました');
     return;
   }
+  if (buildName) $('build-message').textContent = '「' + buildName + '」を読み込みました。';
   setSessionStatus(`ブラウザ 読込完了（所持品${prepared.parsed.inventory.length}件）`);
 }
 
@@ -14475,7 +14563,7 @@ function bindTabBar() {
     btn.addEventListener('click', () => {
       syncSelectedTab(btn);
 
-      if (tab === 'settings') settings.prepend(sessionPanel);
+      if (tab === 'settings') settings.querySelector('.settings-layout').prepend(sessionPanel);
       else if (sessionPanel.parentElement !== sessionHome) sessionHome.insertBefore(sessionPanel, $('supplies'));
       const main = bar.closest('.sim-main-content');
       const scroller = main.closest('.mdl-layout__content');
@@ -17110,7 +17198,130 @@ function renderStoneCards() {
   }
 }
 
+function fillMissingEnemyInputs(data) {
+  const calc = data?.damageCalc;
+  if (calc?.auto === false && calc.inputs && typeof calc.inputs === 'object' && !Array.isArray(calc.inputs)) {
+    for (const id of ['dmg-in-mobDef', 'dmg-in-mEnemyResist']) {
+      if (!Object.hasOwn(calc.inputs, id)) calc.inputs[id] = $(id).defaultValue;
+    }
+  }
+}
+
+function bindNamedBuilds() {
+  const list = $('build-list'), field = $('build-name'), message = $('build-message');
+  const frame = document.querySelector('.sim-frame-shell');
+  const describe = c => jobNameById(c.job) + ' Lv.' + c.realLv;
+  const stamp = title => new Date(title.updated).toLocaleString('ja-JP');
+  let generation = 0;
+
+  function report(error) {
+    message.textContent = error?.name === 'QuotaExceededError'
+      ? '空き容量が足りません。ファイルに保存してから空き容量を確認してください。'
+      : '操作できませんでした。' + (error?.message || 'ブラウザの保存設定を確認してください。');
+  }
+
+  async function run(action) {
+    if (frame.inert || historyBusy || fullBuildApplying || presetBusy || suppressAutosave ||
+        $('btn-load-local').disabled || !sessionHistory) {
+      message.textContent = 'ほかの操作が終わってからもう一度お試しください。';
+      return;
+    }
+    const focus = document.activeElement;
+    frame.inert = true;
+    message.textContent = '';
+    try {
+      if (recalcDebounce != null) {
+        clearTimeout(recalcDebounce);
+        recalcDebounce = null;
+        await recalcAll({ strict:true });
+      } else await recalcAll({ settleOnly:true });
+      await action();
+    } catch (error) { report(error); }
+    finally {
+      frame.inert = false;
+      if (focus?.isConnected) focus.focus({ preventScroll:true });
+    }
+  }
+
+  async function refresh() {
+    const token = ++generation;
+    try {
+      const titles = await listBuilds();
+      if (token !== generation) return;
+      $('build-count').textContent = '（' + titles.length + '件）';
+      list.replaceChildren();
+      for (const title of titles) {
+        const row = document.createElement('article');
+        const info = document.createElement('div');
+        const name = document.createElement('strong'), detail = document.createElement('small');
+        name.textContent = title.name;
+        detail.textContent = describe(title) + '　基本力 ' + title.str + ' / 知識 ' + title.int + '　' + stamp(title);
+        info.append(name, detail);
+        row.append(info);
+        function button(label, action) {
+          const el = document.createElement('button');
+          el.type = 'button';
+          el.textContent = label;
+          el.setAttribute('aria-label', title.name + 'を' + label);
+          el.onclick = () => run(action);
+          row.append(el);
+        }
+        button('読込', async () => {
+          const data = await readBuild(title);
+          recordHistory();
+          await restoreManualSnapshot(data, 0, title.name);
+        });
+        button('JSON保存', async () => {
+          downloadJsonFile('character_session_' + title.updated + '.json', await readBuild(title));
+          message.textContent = '「' + title.name + '」の保存先をブラウザで確認してください。';
+        });
+        button('上書き', () => save(title.name, buildSnapshot(), title));
+        list.append(row);
+      }
+    } catch (error) { report(error); }
+  }
+
+  async function save(name, data, previous) {
+    if (previous) {
+      await readBuild(previous);
+      if (!confirm('「' + name + '」を上書きしますか？\n' + stamp(previous) + '　' + describe(previous) +
+          ' → ' + describe(data.character))) return;
+    } else if ((await listBuilds()).some(t => t.name === name)) {
+      message.textContent = '同じ名前があります。別の名前を入力してください。現在の構成で置き換える場合は一覧の「上書き」を選びます。';
+      return;
+    }
+    await writeBuild(name, data, previous);
+    if (!previous) field.value = '';
+    message.textContent = '「' + name + '」を保存しました。';
+    await refresh();
+  }
+
+  function create(fromFile) {
+    const name = field.value.trim();
+    if (!name) {
+      message.textContent = '構成名を入力してください。';
+      field.focus();
+      return;
+    }
+    if (!fromFile) return run(() => save(name, buildSnapshot()));
+    uploadJsonFile(data => run(async () => {
+      checkBuild(data);
+      fillMissingEnemyInputs(data);
+      const prepared = await prepareSnapshot(data);
+      if (prepared.calculationDataFailures.length) throw Error('計算データを取得できません。');
+      if (confirm('「' + name + '」に ' + describe(data.character) + ' を追加しますか？現在の構成は変わりません。')) {
+        await save(name, data);
+      }
+    }));
+  }
+  $('build-save').onclick = () => create(false);
+  $('build-import').onclick = () => create(true);
+  document.querySelector('[data-tab-btn="settings"]').addEventListener('click', refresh);
+  if ($('named-builds').closest('.is-active')) refresh();
+}
+
 function bindSessionEvents() {
+  bindNamedBuilds();
   $('btn-export-excel').addEventListener('click', async () => {
     const button = $('btn-export-excel');
     button.disabled = true;
@@ -17175,12 +17386,7 @@ function bindSessionEvents() {
   });
   $('btn-load-file').addEventListener('click', () => {
     uploadJsonFile(async (data) => {
-      const calc = data?.damageCalc;
-      if (calc?.auto === false && calc.inputs && typeof calc.inputs === 'object' && !Array.isArray(calc.inputs)) {
-        for (const id of ['dmg-in-mobDef', 'dmg-in-mEnemyResist']) {
-          if (!Object.hasOwn(calc.inputs, id)) calc.inputs[id] = $(id).defaultValue;
-        }
-      }
+      fillMissingEnemyInputs(data);
       if (historyBusy || fullBuildApplying) return;
       const wasSuppressed = suppressAutosave;
       const pending = autosaveTimer != null;
@@ -17227,7 +17433,7 @@ function bindSessionEvents() {
     }
   });
   $('btn-clear-session').addEventListener('click', async () => {
-    if (!confirm('職業を保持したまま Lv・基礎ステータスを初期化し、インベントリ等の全設定とブラウザの保存データを削除します。画面の構成は再読み込みまで履歴に残ります。本当によろしいですか?')) return;
+    if (!confirm('職業を保持したまま Lv・基礎ステータスを初期化し、インベントリ等の全設定と自動・手動保存を削除します。名前付き構成と装備プリセットは残ります。画面の構成は再読み込みまで履歴に残ります。本当によろしいですか?')) return;
     clearTimeout(recalcDebounce);
     recalcDebounce = null;
     recordHistory();
