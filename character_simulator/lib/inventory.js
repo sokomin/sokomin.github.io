@@ -47,6 +47,25 @@ export function newInventoryItem(itemId, overrides = {}) {
 }
 
 
+export function equipmentCost(items) {
+  let sum = 0n, scale = 0, missing = 0;
+  for (const item of new Set(items)) {
+    if (!item.equippedSlot) continue;
+    if (item.ingotPrice === undefined) { missing++; continue; }
+    const [base, exponent = '0'] = String(item.ingotPrice).split('e');
+    const [whole, fraction = ''] = base.split('.');
+    const places = fraction.length - Number(exponent);
+    const next = Math.max(scale, places);
+    sum = sum * 10n ** BigInt(next - scale)
+      + BigInt(whole + fraction) * 10n ** BigInt(next - places);
+    scale = next;
+  }
+  const digits = String(sum).padStart(scale + 1, '0');
+  const total = scale ? (digits.slice(0, -scale) + '.' + digits.slice(-scale)).replace(/\.?0+$/, '') : digits;
+  return { total, missing };
+}
+
+
 export class Inventory {
   
   constructor(maxSlots = null) {

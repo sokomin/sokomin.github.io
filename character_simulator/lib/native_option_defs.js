@@ -54,6 +54,25 @@ export const NATIVE_STAT_DEPENDENT = {
   932: { sourceStat: 'int', targetStat: 'limitBreakMagicPercent', divisor: 2000, perStack: 1, statCap: 20000 },
 };
 
+
+export function optionSearchValue(effect) {
+  const text = effect.normalize('NFKC').trim().replace(/(\d)%\]/g, '$1]%');
+  const tokens = [...text.matchAll(/([+-]?)(?:\[(-?\d+(?:\.\d+)?)~(-?\d+(?:\.\d+)?)\]|(\d+(?:\.\d+)?))\s*(%?)/g)];
+  if (tokens.length !== 1 || /[~[\]]/.test(text.replace(tokens[0][0], '')) ||
+      /秒|レベル毎|\/|個につき|段階/.test(text)) return null;
+  const [, sign, a, b, fixed, unit] = tokens[0];
+  const values = [a ?? fixed, b ?? fixed].map(v => Number(v) * (sign === '-' ? -1 : 1));
+  return { unit: unit || '固定', min: Math.min(...values), max: Math.max(...values) };
+}
+
+export function matchesOption(entry, effect, kind, minimum) {
+  if (effect && (effect.startsWith('*:') ? entry.roll?.unit !== effect.slice(2) : entry.effectKey !== effect)) return false;
+  if (kind && !entry.equipKinds.includes(kind)) return false;
+  if (minimum === '') return true;
+  return !!entry.roll && entry.roll.unit === (effect ? effect.split(':').at(-1) : '固定')
+    && entry.roll.max >= Number(minimum);
+}
+
 export function nativeOptionExtra(opId) {
   const sd = NATIVE_STAT_DEPENDENT[opId];
   return sd ? [sd.divisor, sd.perStack * 10, sd.statCap / sd.divisor, 0] : undefined;

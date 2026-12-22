@@ -30,7 +30,7 @@ export class DataLoader {
     this._initialized = false;
   }
 
-  async init({ parallelSearch = false } = {}) {
+  async init({ parallelSearch = false, deferSearch = false } = {}) {
     if (this._initialized) {
       if (!parallelSearch) await this.ensureSearch();
       return;
@@ -65,7 +65,7 @@ export class DataLoader {
           manifest.kinds.every((k, i) => k.sha1 === index.hashes[i])) {
         this._requirements = index.requirements;
       }
-      this.ensureSearch().catch(error => console.warn('[Search]', error));
+      if (!deferSearch) this.ensureSearch().catch(error => console.warn('[Search]', error));
     } else {
       
       await this.ensureSearch();

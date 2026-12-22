@@ -25,7 +25,6 @@
       document.documentElement.dataset.view = view;
     })();
   </script>
-  <link rel="preload" as="fetch" crossorigin href="./lib/data/items_search.json" fetchpriority="high">
   <link rel="icon" href="https://sokomin.github.io/design/RedStoneLogo.png" sizes="32x32" />
   <link rel="icon" href="https://sokomin.github.io/design/RedStoneLogo.png" sizes="192x192" />
   <link rel="apple-touch-icon-precomposed" href="https://sokomin.github.io/design/RedStoneLogo.png" />
@@ -2995,6 +2994,14 @@
   .quick-build button:hover, .view-switch button:hover { background-color:#594129; border-color:#edbd65; }
   :is(.quick-build,.view-switch) :focus-visible { outline:2px solid #ffa92d; outline-offset:2px; }
   .quick-footer { padding-top:12px; border-top:1px solid #755634; }
+  #hunt-panel { margin-top:12px; font-size:14px; overflow-wrap:anywhere; }
+  #hunt-panel strong, #hunt-panel a { color:#ffda88; }
+  #hunt-panel [role] { white-space:pre-line; font-variant-numeric:tabular-nums; }
+  #hunt-review { margin:8px 0 12px; padding:8px; background:#211708; border:1px solid #82653a; }
+  #hunt-skill { max-width:100%; }
+  #hunt-panel summary { cursor:pointer; color:#aee1fa; }
+  #hunt-panel label { display:inline-flex; gap:5px; margin:3px; align-items:center; flex-wrap:wrap; }
+  #hunt-panel input { width:9em; color:#302010; background:#fff6dc; }
   #quick-items { display:flex; flex-wrap:wrap; gap:4px; }
   #quick-items:not(:empty) { margin-top:12px; }
   #quick-items img { width:32px; height:32px; border:1px solid #785734; background:#080705; }
@@ -3400,6 +3407,11 @@
             <button type="button" id="quick-reset">最初に戻る</button>
           </div>
           <div id="quick-items"></div>
+          <div id="hunt-panel">
+            <strong>試算スキル</strong>
+            <select id="hunt-skill" aria-label="狩場判定の試算スキル"></select>
+            <div id="hunt-review"></div>
+          </div>
         </section>
         <div class="sim-main-content">
 
@@ -3474,6 +3486,15 @@
                   
                   <tr><td colspan="7" class="tdtext" style="padding-top:6px">
                     オプション選択
+                    <details>
+                      <summary style="cursor:pointer">OP逆引き</summary>
+                    <div id="op-filters" class="op-filters" style="display:flex;flex-wrap:wrap;gap:4px;padding:4px 0">
+  <select aria-label="効果" style="width:145px"><option value="">全効果</option></select>
+  <select aria-label="部位" style="width:100px"><option value="">全部位</option></select>
+  <input aria-label="下限" placeholder="下限" type="number" step="any" style="width:70px">
+  <button type="button">条件解除</button>
+</div>
+                    </details>
                   </td></tr>
                   <tr class="row-sep"><td colspan="7"></td></tr>
 
@@ -4000,6 +4021,7 @@
               <div>
                 <div class="light-panel inventory-panel">
                   <h4>インベントリ</h4>
+                  <output id="equipment-cost" style="display:block;overflow-wrap:anywhere"></output>
                   <div class="equip-grid-frame" role="group" aria-label="装備スロット">
                     <div class="equip-grid-top">
                       
@@ -4254,10 +4276,20 @@
 
                 
                 <div id="edit-sections" style="display:none">
+                  <label style="display:block;background:#160e05;color:#ffe0b0;padding:6px">価格（インゴット） <input id="ingot-price" type="number" inputmode="decimal" min="0" step="any" style="width:110px"></label>
 
                   
                   <div class="item-panel">
                     <h4>OP変更 / 補正値 / 削除</h4>
+                    <details>
+                      <summary style="cursor:pointer">OP逆引き</summary>
+                    <div id="edit-op-filters" class="op-filters" style="display:flex;flex-wrap:wrap;gap:4px;padding:4px 0">
+  <select aria-label="効果" style="width:145px"><option value="">全効果</option></select>
+  <select aria-label="部位" style="width:100px"><option value="">全部位</option></select>
+  <input aria-label="下限" placeholder="下限" type="number" step="any" style="width:70px">
+  <button type="button">条件解除</button>
+</div>
+                    </details>
                     <table class="form-table"><tbody>
 
                       
@@ -5990,7 +6022,8 @@
 <script type="importmap">
 {
   "imports": {
-    "./lib/data_loader.js": "./lib/data_loader.js?v=beaaaa860b8e",
+    "./lib/slot_resolver.js": "./lib/slot_resolver.js?v=bac6d361f8f5",
+    "./lib/data_loader.js": "./lib/data_loader.js?v=2b656241ea3c",
     "./lib/map_monster.js": "./lib/map_monster.js?v=024288946610",
     "./lib/incoming_damage.js": "./lib/incoming_damage.js?v=92df23f085a7",
     "./lib/map_monster_modifiers.js": "./lib/map_monster_modifiers.js?v=afa61339fbdf",
@@ -6000,13 +6033,13 @@
     "./lib/market_shop.js": "./lib/market_shop.js?v=0e1c47f8fb47",
     "./lib/market_shop_search.js": "./lib/market_shop_search.js?v=b5196a3aac87",
     "./lib/market_shop_search_ui.js": "./lib/market_shop_search_ui.js?v=40c73e31005d",
-    "./lib/inventory.js": "./lib/inventory.js?v=224cc3516bc2",
+    "./lib/inventory.js": "./lib/inventory.js?v=acf8d88b7f3f",
     "./lib/inventory_view.js": "./lib/inventory_view.js?v=719f4910a2f0",
-    "./lib/persistence.js": "./lib/persistence.js?v=f336d5a352db",
+    "./lib/persistence.js": "./lib/persistence.js?v=f1052f4aa83f",
     "./lib/stat_aggregator.js": "./lib/stat_aggregator.js?v=7239d80c5d57",
     "./lib/op_convert.js": "./lib/op_convert.js?v=e105e92c675d",
     "./lib/req_lv.js": "./lib/req_lv.js?v=c19b1b4ef840",
-    "./lib/native_option_defs.js": "./lib/native_option_defs.js?v=ed5bae5e71e0",
+    "./lib/native_option_defs.js": "./lib/native_option_defs.js?v=348296989634",
     "./lib/excel_report.js": "./lib/excel_report.js?v=8f21da9d3777",
     "./lib/op_calc.js": "./lib/op_calc.js?v=c51440f0d262",
     "./lib/title_rings.js": "./lib/title_rings.js?v=8ea132f7303a",
@@ -6015,16 +6048,18 @@
 }
 </script>
 <script type="module">
+import { createHunt } from './lib/hunt95.js';
 import { createShop, restoreShopAvailability, serializeShopAvailability, restoreShopBf, serializeShopBf, renderShopBfEditor, restoreShopNx, serializeShopNx, preserveShopNx, renderShopNxSelection, shopSeirenFamily, shopItemRecord, restoreShopNative, serializeShopNative, preserveShopNative, restoreShopNonstandard, serializeShopNonstandard, restoreShopSeiren, serializeShopSeiren, renderShopGameNative, restoreShopGameCorrections, serializeShopGameCorrections } from './lib/market_shop.js';
 import { mountMarketShop } from './lib/market_shop_search_ui.js';
 
 import { DataLoader } from './lib/data_loader.js';
 import { setLoader, Item, Op, OpPrefix, iterateAllOps } from './lib/item_api.js';
 import { inventoryView, bindTryOn } from './lib/inventory_view.js';
-import { Inventory, newInventoryItem } from './lib/inventory.js';
+import { optionSearchValue, matchesOption } from './lib/native_option_defs.js';
+import { Inventory, newInventoryItem, equipmentCost } from './lib/inventory.js';
 import { planEquipmentSet, presetsForJob, defaultPresetForJob, validateEquipmentPresets, distributeEquipmentPreset, equipEquipmentPreset } from './lib/equipment_presets.js';
 import { SLOT_DEFINITIONS } from './lib/preset_codec.js';
-import { resolveEquipSlot, resolveItemPart } from './lib/slot_resolver.js';
+import { resolveEquipSlot, resolveItemPart, optionEquipKind } from './lib/slot_resolver.js';
 import { makeItem, seirenUnlockedCount } from './lib/make_item.js';
 import { newCharacter } from './lib/character.js';
 import { newSTTemp, debugSnapshot } from './lib/sttemp.js';
@@ -6650,6 +6685,8 @@ async function refreshBfPanel() {
   const itemId = formState.itemId;
   const rec = itemId >= 0 ? await Item.get(itemId) : null;
   if (itemId !== formState.itemId) return;
+  opFilters[''].record = rec;
+  if (rec && opFilters[''].active()) opFilters[''].refresh();
   const ok = isBfTargetForItem(rec);
   const rows = document.querySelectorAll('.bf-row');
   for (const r of rows) r.style.display = ok ? '' : 'none';
@@ -7637,6 +7674,8 @@ function setItemSelection(itemId) {
   $('btn-make').disabled = itemId < 0;
   if (itemId === formState.itemId) return;
   formState.itemId = itemId;
+  opFilters[''].record = null;
+  if (opFilters[''].active()) opFilters[''].refresh();
   refreshUltPanel();
   refreshAbrPanel();
   refreshArcanaPanel();
@@ -7695,6 +7734,7 @@ function buildOpSearchIndex() {
         (searchLabels[family.stat?.id] || '') + ' ' + (tier.name || '').replace(/\s+/g, '')
       ).toLowerCase();
       opSearchIndex.push({
+        effectId: family.opId,
         rowId:     tier.id,
         familyId,
         sortid:    tier.sortid,
@@ -7711,16 +7751,88 @@ function buildOpSearchIndex() {
   opSearchIndex.sort((a, b) => a.familyId - b.familyId || a.sortid - b.sortid);
 }
 
-function searchOps(query) {
+const opFilters = {};
+function prepareOpFilters() {
+  if (opSearchIndex[0]?.effectKey) return;
+  for (const entry of opSearchIndex) {
+    entry.roll = optionSearchValue(entry.effect);
+    entry.effectKey = entry.effectId + ':' + (entry.roll?.unit || 'その他');
+  }
+}
+function initOpFilters(id, prefix, render) {
+  const panel = $(id);
+  const [effect, part, minimum, clear] = panel.children;
+  const inputs = [...document.querySelectorAll('.' + prefix + 'op-search-input')];
+  const state = opFilters[prefix] = { effect, part, minimum, index: 0 };
+  const summary = panel.previousElementSibling;
+  const refresh = () => {
+    summary.textContent = state.active() ? 'OP逆引き（絞り込み中）' : 'OP逆引き';
+    inputs.forEach((input, i) => render(i, input.value));
+  };
+  state.refresh = refresh;
+  state.active = () => effect.value || part.value || minimum.value || minimum.validity.badInput;
+  inputs.forEach((input, i) => input.addEventListener('focus', () => {
+    if (i !== state.index) { state.index = i; if (state.active()) refresh(); }
+  }));
+  panel.addEventListener('input', () => {
+    minimum.placeholder = effect.value ? '下限' : '固定下限';
+    refresh();
+  });
+  minimum.placeholder = '固定下限';
+  clear.onclick = () => {
+    effect.value = part.value = minimum.value = '';
+    minimum.placeholder = '固定下限';
+    refresh();
+  };
+  panel.addEventListener('focusin', () => {
+    if (effect.options.length > 1) return;
+    if (!opSearchIndex.length) return;
+    prepareOpFilters();
+    effect.add(new Option('固定値のみ', '*:固定'));
+    effect.add(new Option('％のみ', '*:%'));
+    const keys = new Set(), kinds = new Set();
+    for (const entry of opSearchIndex) {
+      for (const kind of entry.equipKinds) kinds.add(kind);
+      if (keys.has(entry.effectKey)) continue;
+      keys.add(entry.effectKey);
+      const name = entry.effect.split(/[+\[\d]/)[0].trim() || entry.name;
+      effect.add(new Option(name + (entry.roll ? ' (' + entry.roll.unit + ')' : '') + ' #' + entry.familyId, entry.effectKey));
+    }
+    for (const kind of kinds) part.add(new Option(kind, kind));
+  });
+}
+
+function filteredOpSearch(query, idx, prefix = '') {
+  const state = opFilters[prefix];
+  const active = state.active();
+  if (!query.trim() && (!active || state.index !== idx)) return null;
+  const selected = prefix ? editState : formState;
+  if (isNpcopSlot(selected.ops[idx], loader.optionPrefix)) return [];
+  if (!active) return searchOps(query);
+  const effect = state.effect.value, kind = state.part.value, min = state.minimum.value;
+  if (state.minimum.validity.badInput) return [];
+  prepareOpFilters();
+  const rec = state.record;
+  const target = rec && optionEquipKind(rec, loader.master);
+  if ((!prefix && selected.itemId >= 0 && !rec) || (prefix && !rec) ||
+      (rec && (!target || (kind && target !== kind)))) return [];
+  return searchOps(query, entry =>
+    matchesOption(entry, effect, target || kind, min) &&
+    (!rec || !Relic.isRelic(rec) || Relic.isFamilyAllowed(idx, entry.familyId)) &&
+    !npcAttachmentIssue(entry, loader.optionPrefix, rec, idx, loader.master));
+}
+
+function searchOps(query, allow) {
   const q = (query || '').trim().toLowerCase();
-  if (!q) return [];
+  const pool = allow ? opSearchIndex.filter(allow) : opSearchIndex;
+  if (!q) return allow ? pool.slice(0, 80) : [];
   
   let exact = [];
   if (/^\d+$/.test(q)) {
-    exact = opSearchIndex.filter((e) => String(e.rowId) === q);
+    exact = pool.filter((e) => String(e.rowId) === q);
   }
   
-  const contains = opSearchIndex.filter((e) => e.search.includes(q) && !exact.includes(e));
+  const contains = pool.filter((e) => e.search.includes(q) && !exact.includes(e));
   return [...exact, ...contains].slice(0, 80);
 }
 
@@ -7747,11 +7859,8 @@ function renderOpResults(idx, query) {
   const sel = document.querySelector(`.op-search-results[data-op="${idx}"]`);
   if (!sel) return;
   sel.innerHTML = '';
-  if (!query.trim()) {
-    sel.style.display = 'none';
-    return;
-  }
-  const results = isNpcopSlot(formState.ops[idx], loader.optionPrefix) ? [] : searchOps(query);
+  const results = filteredOpSearch(query, idx);
+  if (!results) { sel.style.display = 'none'; return; }
   if (results.length === 0) {
     const o = document.createElement('option');
     o.value = -1; o.textContent = '(該当なし)';
@@ -8430,6 +8539,11 @@ async function unequipInvItem(inv) {
   if (!inv.equippedSlot) return;
   inv.equippedSlot = null;
   await recalcAll();
+}
+
+function renderEquipmentCost() {
+  const { total, missing } = equipmentCost(inventory.items());
+  $('equipment-cost').textContent = '装備費 ' + total + ' インゴット（未入力 ' + missing + '点）';
 }
 
 async function renderEquipSlots() {
@@ -10497,6 +10611,7 @@ async function recalcAllNow({ trialValues = false, strict = false, preview, vali
 
   renderInventoryList();
   await renderInventoryGrid();
+  renderEquipmentCost();
   await renderEquipSlots();
   updateEquipmentFlags(equipped, f.equipped);
   
@@ -10519,6 +10634,8 @@ async function recalcAllNow({ trialValues = false, strict = false, preview, vali
   if (grace.hit && grace.id === 2) grace.hpMax = ab.hpMax;
   IncomingDamageCalc.syncFromCharacter(f.equipped, wisdomBonus, ATTR_RESIST_CAP);
   FirstAidCalc.syncFromCharacter(f.equipped, ab.hpMax);
+  huntStats = {ch,f,ab,barrel:barrelAttackPct,scrolls:scrollSummary};
+  queueHuntReview();
   try { DamageCalc.syncFromCharacter(ch, f, ab, barrelAttackPct, scrollSummary); }
   catch (e) {
     if (strict) throw e;
@@ -10681,7 +10798,8 @@ function bindEvents() {
     $('sel-item').disabled = true;
     $('btn-make').disabled = true;
     clearTimeout(filterDebounce);
-    filterDebounce = setTimeout(refreshItemList, 100);
+    if (!loader.itemsSearch && formState.filterName.trim()) void refreshItemList();
+    else filterDebounce = setTimeout(refreshItemList, 100);
   });
   $('chk-feasible-only').addEventListener('change', (e) => {
     formState.feasibleOnly = e.target.checked;
@@ -11847,6 +11965,7 @@ async function prepareSnapshot(data) {
   for (const entry of (parsed.inventory || [])) {
     const inv = await restoreInventoryEntry(entry);
     if (!inv) throw new Error(`アイテム ${entry?.itemId} を復元できません`);
+    if (entry.ingotPrice !== undefined) inv.ingotPrice = entry.ingotPrice;
     const added = entry.slotIndex == null ? restoredInventory.add(inv) : restoredInventory.addAt(inv, entry.slotIndex);
     if (!added) throw new Error('インベントリの個体位置が重複または範囲外です');
     if (entry.equippedSlot === 'job_armor') {
@@ -12060,6 +12179,8 @@ async function applySnapshot(data, { parsed, restoredInventory }, { damageDb, st
   marketShop.reset(data.settings?.marketShop || []);
   marketShopUI?.reset();
   invalidateFeasibleCache();
+  huntEnemy = null;
+  huntSource = null;
   if (data.damageCalc) await DamageCalc.setState(data.damageCalc, damageDb);
   else {
     DamageCalc.selectTarget(null);
@@ -13283,6 +13404,9 @@ function renderMonsterDetailFromRow(row) {
     label: (meta?.name || $('mapmon-map-list').selectedOptions[0]?.textContent || '') + ' ／ '
       + (row.mapMobName || raw.name) + (row.bossEstimate ? '（試算）' : '') + ' Lv' + lvCurrent,
   });
+  huntEnemy = ['mapdb','collapsed','secret'].includes(target.source) && !row.bossEstimate
+    ? {...target,hp:raw.defaultHp>0 || isCollapsed ? final.defaultHp : null,cut:final.damageCutPct ?? getCurrentMapDamageCutPct(),phase:raw.species===5}
+    : null;
   DamageCalc.selectTarget(target, true);
 
   const collapsedBandSelect = $('mapmon-collapsed-band');
@@ -18165,6 +18289,8 @@ function bindBuildViews(showBuild, restored) {
     $('quick-reset').hidden = page !== 'question';
     review.hidden = step.hidden = progress.hidden = page !== 'question';
     $('quick-items').hidden = page !== 'start';
+    $('hunt-panel').hidden = page !== 'start';
+    queueHuntReview();
     $('quick-status').textContent = '';
     if (focus) title.focus({preventScroll:true});
   }
@@ -23323,6 +23449,36 @@ const OmniSkill = (() => {
 })();
 
 
+let huntEnemy, updateHunt, huntStats, huntFrame, huntSource;
+function queueHuntReview() {
+  if (huntFrame || !huntStats || document.documentElement.dataset.view !== 'simple') return;
+  huntFrame = requestAnimationFrame(() => {
+    huntFrame = null;
+    if ($('hunt-panel').hidden || document.documentElement.dataset.view !== 'simple') return;
+    const skill = $('hunt-skill');
+    const source = $('damage-skill-select');
+    const key = [huntStats.ch.job,source.value,source.options.length].join('|');
+    if (key !== huntSource) {
+      huntSource = key;
+      skill.replaceChildren(...[...source.options].filter(o => o.value && !o.disabled).map(o => o.cloneNode(true)));
+      if (source.value) skill.value = source.value;
+    }
+    if (!updateHunt) {
+      updateHunt = createHunt($('hunt-review'),()=>{
+        $('view-full').click();
+        document.querySelector('[data-tab-btn="mapmon"]').click();
+        $('mapmon-map-list').focus();
+      });
+      skill.addEventListener('change',queueHuntReview);
+    }
+    updateHunt(huntEnemy,enemy=>{
+      const {ch,f,ab,barrel,scrolls}=huntStats;
+      if (!skill.value || !$('damage-skill-lv').value) return {reason:'スキルとSLvを選択'};
+      if (!$('damage-auto-sync').checked) return {reason:'左パネル自動取得をオン'};
+      return DamageCalc.compare(ch,f,ab,barrel,scrolls,{...enemy,skill:skill.value});
+    });
+  });
+}
 const DamageCalc = (() => {
   let supplies, support;
 
@@ -23864,6 +24020,7 @@ const DamageCalc = (() => {
   }
 
   function selectTarget(next, automatic = false) {
+    if (!seed && !next) huntEnemy = null;
     const previous = target;
     target = next;
     if (!automatic) manualDef = manualResist = false;
@@ -25027,6 +25184,7 @@ const DamageCalc = (() => {
     if (bonus) bonus.textContent = r?.graceExtra == null ? '' : '恩寵（期待値 +' + fmt(r.graceExtra)
       + (lastEquipped.grace.common || lastEquipped.grace.id === 0 ? '、敵抵抗 ' + r.graceResistance + '%' : '、感電') + '）';
     lastResult = (r && !r.na) ? r : null;
+    if (!seed) queueHuntReview();
     renderScrollEffects(mainDamage);
     const drainBox = $('damage-hp-drain');
     if (drainBox) {
@@ -25546,15 +25704,31 @@ const DamageCalc = (() => {
     recalc();
   }
 
-  function compare(ch, f, ab, barrel, scrolls) {
+  function compare(ch, f, ab, barrel, scrolls, enemy) {
     if (!$('damage-auto-sync').checked) return { skill: 'ダメージ計算の「左パネル自動取得」がオフです' };
-    if (!skillDb || currentJobId !== Number(ch.job) || !$('damage-skill-select').value) return {};
+    if (!skillDb || currentJobId !== Number(ch.job) || !(enemy?.skill || $('damage-skill-select').value)) return {};
     const fragment = document.createDocumentFragment();
     const pane = document.querySelector('[data-tab="damage"]');
     fragment.append(pane.cloneNode(true), $('ch-job').cloneNode(true));
     for (const select of fragment.querySelectorAll('select[id]')) select.value = $(select.id).value;
     const engine = createEngine(id => fragment.getElementById(id), fragment,
       { skillDb, currentJobId, currentCpAuto, weakenAuto, debuffs, ailments:manualAilments() });
+    if (enemy) {
+      fragment.getElementById('damage-skill-select').value = enemy.skill;
+      engine.setSupport(support);
+      engine.setSupplies(supplies);
+      engine.syncFromCharacter(ch,f,ab,barrel,scrolls);
+      const field=id=>fragment.getElementById('dmg-in-'+id);
+      for (const id of ['mobCut','mMobCut']) field(id).value=enemy.cut;
+      const min=field('weaponMin').valueAsNumber, max=field('weaponMax').valueAsNumber;
+      function sample(mode,weapon) {
+        field('mDmgMode').value=mode;
+        field('weaponMax').value=weapon;
+        engine.selectTarget(enemy);
+        return engine.getLastResult();
+      }
+      return {skillLv:$('damage-skill-lv').value,r:sample('avg',(min+max)/2),low:sample('min',min)};
+    }
     engine.syncFromCharacter(ch, f, ab, barrel, scrolls);
     const result = engine.getLastResult();
     const name = $('damage-skill-select').selectedOptions[0]?.textContent;
@@ -26142,7 +26316,9 @@ function bindPvpCalculator() {
 
 async function main() {
   $('initial-spinner').setAttribute('data-started', '');
-  await loader.init({ parallelSearch: true });
+  initOpFilters('op-filters', '', renderOpResults);
+  initOpFilters('edit-op-filters', 'edit-', renderEditOpResults);
+  await loader.init({ parallelSearch: true, deferSearch: true });
 
   const scrollReady = loadScrollDb().then(() => {
     const root = $('scroll-set-list');
@@ -26529,6 +26705,7 @@ async function refreshEditUI() {
     return;
   }
   const rec = await Item.get(inv.itemId);
+  if (inv !== inventory.get(editTargetSlotIdx)) return;
   if (info) {
     const equipTag = inv.equippedSlot ? '（装備中）' : '';
     
@@ -26564,6 +26741,19 @@ async function refreshEditUI() {
   }
 
   
+  opFilters['edit-'].record = rec;
+  if (opFilters['edit-'].active()) refreshEditCurrentOpSearchResults();
+  const price = $('ingot-price');
+  price.value = inv.ingotPrice ?? '';
+  price.onchange = () => {
+    if (inv !== inventory.get(editTargetSlotIdx)) return;
+    if (!price.reportValidity()) { price.value = inv.ingotPrice ?? ''; return; }
+    if (price.value === '') delete inv.ingotPrice;
+    else inv.ingotPrice = price.valueAsNumber;
+    renderEquipmentCost();
+    scheduleAutosave();
+  };
+
   const ultSec = document.getElementById('edit-ult-section');
   if (ultSec) {
     ultSec.style.display = isUltDeepGreen(rec) ? '' : 'none';
@@ -26864,8 +27054,8 @@ function renderEditOpResults(idx, query) {
   const sel = document.querySelector(`.edit-op-search-results[data-eop="${idx}"]`);
   if (!sel) return;
   sel.innerHTML = '';
-  if (!query.trim()) { sel.style.display = 'none'; return; }
-  let results = isNpcopSlot(editState.ops[idx], loader.optionPrefix) ? [] : searchOps(query);
+  let results = filteredOpSearch(query, idx, 'edit-');
+  if (!results) { sel.style.display = 'none'; return; }
 
   const inv = (editTargetSlotIdx >= 0) ? inventory.get(editTargetSlotIdx) : null;
   if (inv) {
@@ -27137,6 +27327,7 @@ async function applyEditToInv() {
       built.nonstandard.openOps[i] = op ? { key: op.key, name: op.name, value: op.value, stage: op.stage } : null;
     }
   }
+  if (inv.ingotPrice !== undefined) built.ingotPrice = inv.ingotPrice;
   built.slotIndex = inv.slotIndex;
   built.equippedSlot = inv.equippedSlot;
   

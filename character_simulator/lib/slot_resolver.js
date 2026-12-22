@@ -158,6 +158,11 @@ const ITEM_WEAPON_JOBS = {
   6756: [61, 20],
 };
 
+export function optionEquipKind(record, master) {
+  return ({ 55: '爪武器', 80: 'チェインアンカー', 81: 'ラム酒' })[record?.kind]
+    ?? master.kinds?.[record?.kind]?.name;
+}
+
 export const PART_LABELS = {
   0: '武器', 1: '職専', 2: '首', 3: '頭', 4: '背・耳', 5: '腰',
   6: '手', 7: '体', 8: '足', 9: '指', 10: 'メインクエスト',

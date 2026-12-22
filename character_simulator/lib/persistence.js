@@ -129,6 +129,12 @@ export function validateSessionData(data) {
   if ((data.inventory?.length || 0) > SESSION_CAPACITY_MODEL.inventoryEntries) {
     throw new Error(`persistence: inventory exceeds ${SESSION_CAPACITY_MODEL.inventoryEntries} entries`);
   }
+  for (const entry of data.inventory || []) {
+    if (entry && Object.hasOwn(entry, 'ingotPrice') &&
+        (!Number.isFinite(entry.ingotPrice) || entry.ingotPrice < 0)) {
+      throw new Error('装備価格は0以上の数値で入力してください');
+    }
+  }
   if (data.inventoryGroups != null) {
     const { sets, favorites, recent, active } = data.inventoryGroups;
     const slots = new Set((data.inventory || []).map(entry => entry?.slotIndex));
@@ -187,6 +193,7 @@ export function serializeSession(character, inventory, opts = {}) {
   for (const inv of inventory.items()) {
     const entry = {
       slotIndex:          inv.slotIndex,
+      ...(inv.ingotPrice !== undefined ? { ingotPrice: inv.ingotPrice } : {}),
       itemId:             inv.itemId,
       revisions:          [...(inv.revisions || [null, null, null])],
       exRevision:         inv.exRevision ?? null,
