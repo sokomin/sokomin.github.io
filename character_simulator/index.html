@@ -212,7 +212,21 @@
       text-align: left; white-space: nowrap;
       pointer-events: none;
     }
-    .sim-stat:hover .sim-stat-popup, .sim-stat:focus-within .sim-stat-popup { display: block; }
+    .sim-stat:not(.dismissed):is(:hover,:has(.sim-stat-input:focus)) .sim-stat-popup { display:block; }
+    button.sim-stat-name {
+      background:none; border:0; padding:0; width:100%; text-align:left; cursor:pointer;
+      text-decoration:underline dotted; text-underline-offset:2px;
+    }
+    .stat-details {
+      box-sizing:border-box; max-width:calc(100vw - 24px); max-height:calc(100dvh - 24px);
+      background:#1a1610; color:#f4e7a2; border:1px solid #d4a300; padding:12px;
+    }
+    .stat-details::backdrop { background:#0009; }
+    .stat-details .sim-stat-popup {
+      position:static; display:block; min-width:0; padding:0; white-space:pre-line;
+      border:0; box-shadow:none; font-size:14px; overflow-wrap:anywhere;
+    }
+    .stat-details button { margin-top:10px; min-height:36px; width:100%; }
     .inv-cell:focus-visible, .equip-slot:focus-visible { outline: 2px solid #ffe066; outline-offset: 1px; }
     .sim-stat-popup .pop-title {
       font-weight: bold; color: #f8f000; border-bottom: 1px solid #8b6a28;
@@ -2940,7 +2954,27 @@
   @media (max-width: 700px) {
     .sim-character-proxy { position: static; width: 100%; min-height: 0; }
     .sim-main-content { margin-left: 0; }
+  }
+  @media (max-width:1100px) {
     [data-tab="item"] .item-tab-layout { grid-template-columns: minmax(0, 1fr); }
+  }
+  .item-detail-popup .idp-title { min-width:0; overflow-wrap:anywhere; }
+  .sim-main-content :focus-visible { scroll-margin-top:var(--tab-clearance, 48px); }
+  @media (max-width:700px) {
+    .sim-character-row { grid-template-columns:24px minmax(0,1fr); }
+    .sim-character-section, .sim-tab-tools, .item-tab-layout > div { min-width:0; }
+    .sim-character-section :is(select,input), button.sim-stat-name { min-height:28px; }
+    .full-build-controls select { width:100%; min-width:0; }
+    .full-build-controls button, #session-panel button, .sim-tab-btn, .inv-tools button { min-height:36px; }
+    .sim-character-section .full-build-controls button {
+      background:#573817; color:#fff1cd; border:1px solid #ad843f; border-radius:4px;
+    }
+    .item-detail-popup { box-sizing:border-box; min-width:0; max-width:calc(100vw - 12px); }
+    .inv-tabs button { white-space:normal; overflow-wrap:anywhere; }
+    #session-panel { overflow-wrap:anywhere; }
+  }
+  @media (max-height:480px) {
+    .sim-tab-tools { position:static; }
   }
   .view-switch { display:inline-flex; background:#2c2015; border:1px solid #95672b; border-radius:7px; padding:3px; gap:2px; }
   .view-switch button, .quick-build button, .quick-build select {
@@ -10702,9 +10736,50 @@ function positionStatPopup(statEl) {
 }
 
 function bindStatPopups() {
-  for (const statEl of document.querySelectorAll('.sim-stat[data-stat]')) {
-    statEl.addEventListener('mouseenter', () => positionStatPopup(statEl));
-    statEl.addEventListener('focusin', () => positionStatPopup(statEl));
+  const dialog = document.createElement('dialog');
+  dialog.className = 'stat-details';
+  dialog.innerHTML = '<div class="sim-stat-popup"></div><button type="button" autofocus>閉じる</button>';
+  document.body.append(dialog);
+  dialog.querySelector('button').onclick = () => dialog.close();
+  for (const statEl of document.querySelectorAll('.sim-stat')) {
+    const label = statEl.querySelector('.sim-stat-name');
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = label.className;
+    trigger.textContent = label.textContent;
+    trigger.setAttribute('aria-label', label.textContent + 'の内訳');
+    trigger.setAttribute('aria-haspopup', 'dialog');
+    label.replaceWith(trigger);
+    const input = statEl.querySelector('input');
+    function showDetails() {
+      statEl.classList.add('dismissed');
+      const content = dialog.firstElementChild;
+      const pop = statEl.querySelector('.sim-stat-popup');
+      if (pop) content.innerHTML = pop.innerHTML;
+      else content.textContent = $('st-points').title;
+      dialog.setAttribute('aria-label', trigger.getAttribute('aria-label'));
+      const origin = document.activeElement === input ? input : trigger;
+      dialog.onclose = () => {
+        origin.focus();
+        statEl.classList.add('dismissed');
+      };
+      dialog.showModal();
+    }
+    trigger.onclick = showDetails;
+    if (!input) continue;
+    const preview = () => {
+      statEl.classList.remove('dismissed');
+      positionStatPopup(statEl);
+    };
+    statEl.addEventListener('mouseenter', preview);
+    input.addEventListener('focus', preview);
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Escape') statEl.classList.add('dismissed');
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        showDetails();
+      }
+    });
   }
 }
 
@@ -14574,6 +14649,15 @@ function bindTabBar() {
   const panes = document.querySelectorAll('.sim-main-content .tab-pane');
   const sessionPanel = $('session-panel');
   const sessionHome = sessionPanel.parentElement;
+  const tools = bar.parentElement;
+  new ResizeObserver(() => {
+    tools.parentElement.style.setProperty('--tab-clearance', (tools.offsetHeight + 8) + 'px');
+    const selected = bar.querySelector('[aria-selected=true]');
+    if (selected && bar.scrollWidth > bar.clientWidth) {
+      const offset = selected.getBoundingClientRect().left - bar.getBoundingClientRect().left;
+      if (offset < 0 || offset + selected.offsetWidth > bar.clientWidth) bar.scrollLeft += offset;
+    }
+  }).observe(tools);
   const settings = document.querySelector('.tab-pane[data-tab="settings"]');
   const help = $('sim-help');
   function syncSelectedTab(selected) {
@@ -18492,6 +18576,18 @@ function bindFullBuildEvents() {
   const cancel = $('full-build-cancel');
   const backup = $('full-build-backup');
   const status = $('full-build-dialog-status');
+  const controls = open.parentElement;
+  const home = controls.parentElement;
+  const narrow = matchMedia('(max-width:700px)');
+  function placeBuildControls() {
+    const focused = document.activeElement;
+    const destination = narrow.matches ? $('ch-job').closest('.sim-character-section') : home;
+    if (controls.parentElement === destination) return;
+    destination.append(controls);
+    if (controls.contains(focused)) focused.focus({preventScroll:true});
+  }
+  narrow.addEventListener('change', placeBuildControls);
+  placeBuildControls();
   const retry = document.createElement('button');
   retry.type = 'button';
   retry.id = 'quick-retry';
