@@ -3,7 +3,6 @@ export const INCOMING_ELEMENTS = ['Fire', 'Water', 'Wind', 'Earth', 'Light', 'Da
 const finite = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const percent = (value) => Math.max(0, Math.min(100, finite(value)));
 
-
 export function calculateIncomingMagicDamage(input) {
   const rawMin = finite(input.rawMin, NaN);
   const rawMax = finite(input.rawMax, NaN);
@@ -15,13 +14,31 @@ export function calculateIncomingMagicDamage(input) {
   const reduction = percent(input.reduction);
   const miss = absorb >= 100;
   const resistFactor = Math.max(0, 1 - resist / 100);
-  const one = (raw) => {
+  const g = input.grace;
+  const evade = g?.hit && g.id === 1;
+  const one = (raw, high) => {
+    if (evade) return { afterResistance: 0, damage: 0, healing: 0, hpLoss: 0 };
     const afterResistance = miss ? raw : raw * resistFactor;
-    const healing = afterResistance * absorb / 100;
+    const recovery = g?.hit && g.id === 2
+      ? finite(input.hpMax) * ((high ? 31 : 9) + Math.floor(g.lv / 100)) / 100 : 0;
+    const absorbed = afterResistance * absorb / 100;
+    const healing = absorbed + recovery;
     const damage = miss ? 0 : afterResistance * (1 - absorb / 100) * (1 - reduction / 100);
-    return { afterResistance, damage, healing, hpLoss: damage - healing };
+    return { afterResistance, damage, healing, hpLoss: damage - healing, ...(recovery ? { absorbed, recovery } : {}) };
   };
-  return { min: one(rawMin), max: one(rawMax), resist, absorb, reduction, miss };
+  const result = { min: one(rawMin, false), max: one(rawMax, true), resist, absorb, reduction, miss };
+  if (!g?.hit) return result;
+  if (evade) result.evade = true;
+  if (g.id === 0 || g.id === 3) {
+    const factor = Math.max(0, 1 - finite(g.resistance) / 100);
+    const counter = (hit, offset) => factor * (g.id === 0 ? g.lv + offset : hit.damage * (g.plus ? .5 : .3));
+    result.counter = [counter(result.min, 5), counter(result.max, 19)];
+  }
+  
+  if (g.id === 2) {
+    result.endpoints = [result.min, result.max, one(rawMin, true), one(rawMax, false)];
+  }
+  return result;
 }
 
 export function incomingDefenseFromStats(stats, wisdomBonus, resistCap) {
@@ -44,7 +61,7 @@ const DEFENSE_FIELDS = ['resist', 'elementAbsorb', 'magicAbsorb', 'reduction'];
 
 export function createIncomingDamageCalculator({ document, onChange, firstAid, showTarget }) {
   const node = (key) => document.getElementById('incoming-' + key);
-  let defense = null;
+  let defense = null, grace;
   let initialized = false;
 
   function getState() {
@@ -85,14 +102,21 @@ export function createIncomingDamageCalculator({ document, onChange, firstAid, s
       for (const key of ['damage', 'healing', 'hpLoss', 'basis']) node(key).textContent = '—';
       return;
     }
-    const result = calculateIncomingMagicDamage(input);
+    const result = calculateIncomingMagicDamage({ ...input, grace, hpMax: grace?.hpMax });
     firstAid?.setDamage(result);
     const range = (key) => {
-      const values = [result.min[key], result.max[key]].sort((a, b) => a - b);
+      const rolls = (result.endpoints ?? [result.min, result.max]).map(hit => hit[key]);
+      const values = [Math.min(...rolls), Math.max(...rolls)];
       return values[0] === values[1] ? format(values[0]) : format(values[0]) + ' 〜 ' + format(values[1]);
     };
-    node('damage').textContent = result.miss ? '0（MISS!!）' : range('damage');
-    node('healing').textContent = range('healing');
+    node('damage').textContent = result.evade ? '0（無効）' : result.miss ? '0（MISS!!）' : range('damage');
+    if (result.counter) {
+      const [lo, hi] = result.counter;
+      node('damage').textContent += (grace.id === 0 ? ' ／ 火反撃 ' : ' ／ 大地反射 ')
+        + format(lo) + (lo === hi ? '' : ' 〜 ' + format(hi)) + '（敵抵抗 ' + (grace.resistance ?? 0) + '%）';
+    }
+    node('healing').textContent = result.min.recovery
+      ? range('absorbed') + ' ／ 風の回復 ' + range('recovery') : range('healing');
     node('hpLoss').textContent = range('hpLoss');
     node('basis').textContent = range('afterResistance');
   }
@@ -133,6 +157,7 @@ export function createIncomingDamageCalculator({ document, onChange, firstAid, s
       render();
     },
     syncFromCharacter(stats, wisdomBonus, resistCap) {
+      grace = stats.grace;
       defense = incomingDefenseFromStats(stats, wisdomBonus, resistCap);
       render();
     },

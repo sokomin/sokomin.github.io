@@ -163,6 +163,17 @@
     }
     
     .sim-stat-input { color: #f8f000; }
+    #grace-panel { font-size:12px; line-height:1.65; padding:4px 0; }
+    #grace-panel label { display:inline-block; margin-right:4px; }
+    #grace-panel output { display:block; white-space:pre-line; color:#ffe895; margin:3px 0; }
+    #grace-panel input[type=checkbox] { min-height:0; vertical-align:middle; }
+    #grace-panel input[type=number] { width:76px; }
+    #enemy-ailments { font-size:12px; line-height:1.7; }
+    #enemy-ailments summary { cursor:pointer; color:#a6d4ff; }
+    #enemy-ailments label { display:flex; align-items:center; justify-content:space-between; gap:4px; margin:3px 0; }
+    #enemy-ailments input { width:76px; }
+    #damage-ailment-result, #pvp-ailment-result { display:block; color:#ffe895; white-space:pre-line; }
+    #grace-panel summary { cursor:pointer; color:#a6d4ff; }
     .sim-character-select { color: #f8f000; }
     .sim-character-input, .sim-stat-input { padding: 0 4px; text-align: right; }
     .sim-character-sub { color: #f8f000; }
@@ -2415,7 +2426,14 @@
       .buff-toolbar { gap:4px; }
       .buff-toolbar select, .buff-toolbar button { padding:4px; }
     }
-    #support-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:6px; padding:2px 8px; }
+    #damage-debuffs { margin-bottom:8px; color:#efce83; font-size:12px; }
+    #damage-debuffs summary { cursor:pointer; font-weight:bold; }
+    #debuff-count, #debuff-linked { color:#9feab1; }
+    #debuff-linked, #debuff-result { display:block; margin:5px 8px; }
+    #debuff-result { color:#ffe895; }
+    #debuff-rate { width:60px; }
+    #debuff-list { max-height:310px; overflow:auto; }
+    #support-list, #debuff-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:6px; padding:2px 8px; }
     .buff-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px; border:1px solid #5b3d12; padding:7px; background:#1a1610; color:#f4e7a2; font-size:12px; line-height:1.4; }
     .buff-row label { display:flex; gap:5px; align-items:center; margin:0; font-size:inherit; cursor:pointer; }
     .buff-row img { flex:none; object-fit:contain; }
@@ -3065,14 +3083,47 @@
               <div id="ch-lv-message" role="status"></div>
               <div id="ch-equipment-message" role="status"></div>
               <div class="sim-character-line">
-                <span class="sim-character-label">恩寵メモ</span>
-                <select class="sim-character-select" id="ch-grace" aria-label="恩寵メモ">
+                <span class="sim-character-label">恩寵</span>
+                <select class="sim-character-select" id="ch-grace" aria-label="恩寵">
                   <option value="-1">なし</option><option value="0">燃え上がる火の恩寵</option>
                   <option value="1">揺れる水の恩寵</option><option value="2">吹き抜ける風の恩寵</option>
                   <option value="3">鼓動する大地の恩寵</option><option value="4">輝かしい光の恩寵</option>
                   <option value="5">静かなる闇の恩寵</option>
                 </select>
               </div>
+              <div id="grace-panel" hidden>
+                <label><input type="checkbox" id="grace-plus">強化</label>
+                <label>共通効果 <select id="grace-common"><option value="">未発動</option><option value="sp">SP獲得</option><option value="kill" disabled>討伐成功 (5%)</option><option value="stone">魔石</option></select></label>
+                <div><label><input type="checkbox" id="grace-attack">打撃時発動</label>
+                <label><input type="checkbox" id="grace-hit">被弾時発動</label></div>
+                <output aria-live="polite"></output>
+                <details><summary>発動条件・ダメージ</summary>
+                  <label>敵Lv <input id="grace-enemy" type="number" min="1" placeholder="同Lv"></label>
+                  <label><input type="checkbox" id="grace-blocked">Gv・特殊フィールド・サバイバル攻撃後</label>
+                  <label><input type="checkbox" id="grace-excluded">対象外スキル</label>
+                  <label>敵の恩寵属性抵抗% <input type="number" id="grace-resistance" placeholder="自動" step="any"></label>
+                  <div>個別試算</div>
+                  <label>元ダメージ（白・魔法の高い方）<input type="number" min="0" id="grace-base"></label>
+                  <label>被ダメージ <input type="number" min="0" id="grace-taken"></label>
+                </details>
+              </div>
+              <details id="enemy-ailments">
+                <summary>敵の状態異常（PvE・PvP）</summary>
+                <label>適用 <select id="dmg-in-ail-phase"><option value="0" selected>なし</option><option value="1">初回（付与前）</option><option value="2">2回目以降</option></select></label>
+                <div>抵抗・重複処理後の効果量</div>
+                <label>防御力低下%<input type="number" min="0" max="100" step="any" value="0" id="dmg-in-ail-def"></label>
+                <label>鎧破壊%（PvE）<input type="number" min="0" max="100" step="any" value="0" id="dmg-in-ail-armor"></label>
+                <label>対象属性の抵抗低下pt<input type="number" min="0" step="any" value="0" id="dmg-in-ail-res"></label>
+                <label>魔法回避低下pt<input type="number" min="0" max="100" step="any" value="0" id="dmg-in-ail-evade"></label>
+                <label>感電・風追加%<input type="number" min="0" step="any" value="0" id="dmg-in-ail-shock"></label>
+                <label>石化・軽減%<input type="number" min="0" max="100" step="any" value="0" id="dmg-in-ail-stone"></label>
+                <label>相手Lv低下（PvP）<input type="number" min="0" step="any" value="0" id="dmg-in-ail-level"></label>
+                <label>出血 DPS<input type="number" min="0" step="any" value="0" id="dmg-in-ail-bleed"></label>
+                <label>中毒 DPS<input type="number" min="0" step="any" value="0" id="dmg-in-ail-poison"></label>
+                <label>ソウルブレイズ DPS<input type="number" min="0" step="any" value="0" id="dmg-in-ail-burn"></label>
+                <label>闇持続 DPS<input type="number" min="0" step="any" value="0" id="dmg-in-ail-dark"></label>
+                <label>攻撃間隔秒（自動値なし時）<input type="number" min="0" step="any" value="0" id="dmg-in-ail-sec"></label>
+              </details>
             </div>
           </section>
 
@@ -5272,6 +5323,19 @@
               <button type="button" id="mapmon-to-damage">与ダメへ</button>
               <button type="button" id="mapmon-to-incoming">被ダメへ</button>
             </div>
+            <details id="damage-debuffs" class="damage-panel">
+              <summary>低下スキル <span id="debuff-count"></span></summary>
+              <div class="buff-toolbar">
+                <label>適用 <select id="debuff-phase"><option value="0">なし</option><option value="1">初回（付与前）</option><option value="2">2回目以降（付与成功）</option></select></label>
+                <label><input id="debuff-auto" type="checkbox"> 攻撃スキルの低下を連動</label>
+                <label>抵抗後の適用率 <input type="number" id="debuff-rate" min="0" max="100" step="any" value="100">%</label>
+                <select id="debuff-filter" aria-label="低下スキルの職業"><option value="">すべての職業</option><option value="active">ONのみ</option></select>
+                <button id="debuff-clear" type="button">全てOFF</button>
+              </div>
+              <output id="debuff-linked"></output>
+              <output id="debuff-result"></output>
+              <div id="debuff-list"></div>
+            </details>
             <div class="damage-tab-layout">
 
               <div class="damage-panel">
@@ -5438,6 +5502,8 @@
                 <div class="damage-dps" id="damage-dps-single">
                   <span id="damage-dps-label">DPS (1秒あたり)</span> <span id="damage-dps-value">-</span>
                 </div>
+                <output id="damage-grace-result"></output>
+                <output id="damage-ailment-result"></output>
                 <div class="damage-expected" id="damage-hp-drain" hidden>
                   HP吸収期待値（1発） <span id="damage-hp-drain-value"></span>
                 </div>
@@ -5579,6 +5645,7 @@
                     <tr><th>必要耐久HIT</th><td id="pvp-r-hits-to-kill">-</td></tr>
                   </tbody>
                 </table>
+                <output id="pvp-ailment-result"></output>
                 <div id="pvp-hit-reason" class="damage-warnings" role="status"></div>
                 <details style="margin-top:6px;">
                   <summary style="cursor:pointer; color:#b0944c; font-size:11.5px;">計算詳細を表示</summary>
@@ -5799,7 +5866,7 @@
   "imports": {
     "./lib/data_loader.js": "./lib/data_loader.js?v=beaaaa860b8e",
     "./lib/map_monster.js": "./lib/map_monster.js?v=024288946610",
-    "./lib/incoming_damage.js": "./lib/incoming_damage.js?v=bdddcb8d2544",
+    "./lib/incoming_damage.js": "./lib/incoming_damage.js?v=92df23f085a7",
     "./lib/map_monster_modifiers.js": "./lib/map_monster_modifiers.js?v=afa61339fbdf",
     "./lib/secret_map.js": "./lib/secret_map.js?v=85a2042d888a",
     "./lib/equipment_presets.js": "./lib/equipment_presets.js?v=e2f681a977f8",
@@ -5850,7 +5917,7 @@ import { getEffectiveLv, PRIMARY_STAT_IDS } from './lib/character.js';
 import { computeAbilities } from './lib/abilities.js';
 import { buildPvpProfile } from './lib/pvp_profile.js';
 import { createIncomingDamageCalculator } from './lib/incoming_damage.js';
-import { createFirstAidCalculator } from './lib/first_aid.js';
+import { createFirstAidCalculator } from './lib/first_aid.js?v=a88adccb02b6';
 const FirstAidCalc = createFirstAidCalculator({ document, onChange: () => scheduleAutosave() });
 const IncomingDamageCalc = createIncomingDamageCalculator({ document, onChange: () => scheduleAutosave(), firstAid: FirstAidCalc,
   showTarget: label => { document.querySelector('[data-tab="incoming"] .monster-target').textContent = label; }
@@ -7470,6 +7537,7 @@ function buildOpSearchIndex() {
   const searchLabels = {
     physCritRate: '物理致命打', physCritResist: '致命抵抗', statDownResist: '低下抵抗',
     fieldStatDownResist: 'ステ低下耐性', fieldAttrCapResist: '属性低下耐性',
+    atkMinFlat: '最小攻撃力', atkMaxFlat: '最大攻撃力',
     uniDrop: 'Uドロップ', mfDrop: '魔法ドロップ',
   };
   for (const fk of Object.keys(opPrefix.families)) {
@@ -9523,7 +9591,7 @@ function renderPotionRecovery(equipped, lifeSpeedPercent) {
 let supportLoading;
 async function loadSupport() {
   if (!supportSettings) {
-    supportLoading ??= import('./lib/support_skills.js?v=04f96a68ed24').catch(error => {
+    supportLoading ??= import('./lib/support_skills.js?v=a9af246ea8f0').catch(error => {
       supportLoading = null;
       throw error;
     });
@@ -9751,6 +9819,9 @@ function collectMagicLimitBreak(equipped, nativePct, setPct, titlePct, potential
 
 async function recalcAllNow({ trialValues = false, strict = false, preview, validateSet, statsOnly, validOnly = false } = {}) {
   const ch = readCharacter();
+  const graceId = Number($('ch-grace').value);
+  const gs = graceState();
+  const grace = graceEffects(graceId, ch.realLv, gs);
   const barrelAttackPct = DamageCalc.barrelAttackPct(ch.job);
 
   const equipped = preview || [];
@@ -9817,7 +9888,13 @@ async function recalcAllNow({ trialValues = false, strict = false, preview, vali
   
   applyJobPassivesToSTTemp(T, ch);
   supplyWarning = Supplies.apply(T);
-  supportSettings?.apply(T);
+  supportSettings?.apply(T, grace.wind);
+  if (grace.speed) T.sum.mvspd = (T.sum.mvspd || 0) + grace.speed;
+  if (grace.skill) T.sum.skillLv = (T.sum.skillLv || 0) + grace.skill;
+  if (grace.resist) for (const attr of ['Fire','Water','Wind','Earth','Light','Dark']) {
+    const key = 'attr' + attr + 'Resist';
+    T.sum[key] = (T.sum[key] || 0) + grace.resist;
+  }
   if (barrelAttackPct) T.sum.physDamagePercent = (T.sum.physDamagePercent || 0) + barrelAttackPct;
   }, (T, ch) => {
   const f = finalizeStats(T);
@@ -9830,6 +9907,8 @@ async function recalcAllNow({ trialValues = false, strict = false, preview, vali
   }, validOnly ? applyBfDedupSuppress : undefined);
   if (!preview && creatureDb && creatureBookUIInitialized) renderCreatureBookSummary();
 
+  if (grace.common || grace.attack || grace.hit) f.equipped.grace = grace;
+  if (grace.defense !== 1) f.equipped.graceDefense = grace.defense;
   const preMapFinalStats = { ...f.equipped };
   const preMapEquippedStats = Object.create(null);
   for (const s of STAT_KEYS) preMapEquippedStats[s] = Number(f.equipped[s]) || 0;
@@ -10210,7 +10289,9 @@ async function recalcAllNow({ trialValues = false, strict = false, preview, vali
       const cMxV = T.consumableMax[s] || 0;
       const cLvV = T.consumableLvMax[s] || 0;
       const fixCap = T.fixedCap[s + 'FixedCap'] || 0;
-      const corrTotal = sumV + lvLV + setV + cMxV + cLvV + fixCap;
+      const additive = sumV + lvLV + setV + cMxV + cLvV;
+      const fixedDelta = fixCap > 0 ? fixCap - (baseV + additive) : 0;
+      const corrTotal = additive + fixedDelta;
       const mapRawDown = Number(f.equipped.__mapStatDownRaw) || 0;
       const mapResist = Number(f.equipped.__mapStatDownResist) || 0;
       const mapAppliedResist = Number(f.equipped.__mapStatDownAppliedResist) || 0;
@@ -10223,7 +10304,8 @@ async function recalcAllNow({ trialValues = false, strict = false, preview, vali
         ['Lv 連動', lvLV],
         ['セットボーナス', setV],
         ['消耗品 max', cMxV],
-        ['ステータス固定', fixCap],
+        ...(fixCap ? [['固定値', String(fixCap)]] : []),
+        ['ステータス固定', fixedDelta],
         ['補正値合計', corrTotal],
       ];
       if (mapRawDown > 0 || mapResist > 0) {
@@ -10279,6 +10361,7 @@ async function recalcAllNow({ trialValues = false, strict = false, preview, vali
 
   
   const ab = computeAbilitiesWithOmni(ch, f, equipped, loader);
+  showGrace(graceId, ch.realLv, gs, grace, ab, f.equipped);
   $('supply-warning').textContent = supplyWarning;
   $('ab-hp').textContent  = String(ab.hpMax);
   $('ab-cp').textContent  = String(ab.cpMax);
@@ -10309,6 +10392,7 @@ async function recalcAllNow({ trialValues = false, strict = false, preview, vali
   const neutralAbilities_sokomin = computeAbilitiesWithOmni(ch, { ...f, equipped: neutralStats }, equipped, loader);
   lastPvpProfile = buildPvpProfile({ ...ch, realLv: getEffectiveLv(ch) }, pvpStats, neutralAbilities_sokomin);
 
+  if (grace.hit && grace.id === 2) grace.hpMax = ab.hpMax;
   IncomingDamageCalc.syncFromCharacter(f.equipped, wisdomBonus, ATTR_RESIST_CAP);
   FirstAidCalc.syncFromCharacter(f.equipped, ab.hpMax);
   try { DamageCalc.syncFromCharacter(ch, f, ab, barrelAttackPct, scrollSummary); }
@@ -10760,6 +10844,13 @@ function bindEvents() {
     const budget = computeAvailablePoints(readSelectedJobId(), readSelectedRealLv(), Number($('ch-rebirth').value));
     return [floor, floor + budget.total - statTotal(currentStatFloor)];
   }
+  $('ch-grace').addEventListener('change', () => restoreGrace({plus:$('ch-grace').value !== '-1' && $('grace-plus').checked}));
+  $('grace-panel').addEventListener('change', () => {
+    syncGrace();
+    invalidateFeasibleCache();
+    recalcAll().catch(console.error);
+    scheduleAutosave();
+  });
   const chInputs = ['ch-job','ch-lv','ch-rebirth','ch-grace','st-str','st-agi','st-con','st-int','st-wiz','st-chs','st-luc'];
   for (const id of chInputs) {
     const el = $(id);
@@ -10856,6 +10947,79 @@ const SESSION_KEY = 'rs-character-simulator.session.v1';
 
 const MANUAL_SESSION_KEY = SESSION_KEY + '.manual';
 
+function graceEffects(id, lv, s) {
+  const duration = Math.floor(lv / 100) * 30 + (lv < 500 ? 30 : lv < 800 ? 150 : 180);
+  const enemy = s.enemy === '' ? lv : Number(s.enemy);
+  const blocked = s.blocked || !Number.isInteger(enemy) || enemy < 1 || enemy <= lv - 50;
+  const active = !blocked && id >= 0 && id <= 5;
+  const common = active && (s.common === 'sp' || s.common === 'stone' || (s.plus && s.common === 'kill'));
+  const attack = active && s.attack && !s.excluded;
+  const hit = active && s.hit;
+  const wind = hit && id === 2;
+  return {id, lv, plus: !!s.plus, excluded: !!s.excluded, resistance: s.resistance ? Number(s.resistance) : null,
+    blocked, duration, common, attack, hit, wind,
+    speed:(common ? 125 : 0) + (wind ? 225 : 0),
+    skill:attack && id === 4 ? 1 : 0,
+    resist:hit && id === 5 ? 15 : 0,
+    defense:attack && id === 3 ? (s.plus ? 0.8 : 0.9) : 1};
+}
+
+const graceKeys = ['plus','common','attack','hit','blocked','excluded','enemy','resistance','base','taken'];
+function graceState() {
+  return Object.fromEntries(graceKeys.map(k => {
+    const el = $('grace-' + k);
+    return [k, el.type === 'checkbox' ? el.checked : el.value];
+  }));
+}
+function restoreGrace(s = {}) {
+  for (const k of graceKeys) {
+    const el = $('grace-' + k);
+    if (el.type === 'checkbox') el.checked = s?.[k] === true;
+    else el.value = typeof s?.[k] === 'string' ? s[k] : '';
+  }
+  syncGrace();
+}
+function syncGrace() {
+  $('grace-panel').hidden = Number($('ch-grace').value) < 0;
+  const select = $('grace-common');
+  select.options[2].disabled = !$('grace-plus').checked;
+  if (!select.value || select.selectedOptions[0].disabled) select.value = '';
+}
+function showGrace(id, lv, s, g, ab, eq) {
+  if (id < 0) return;
+  const n = value => Number(value.toFixed(2)).toLocaleString('ja-JP');
+  const a = s.plus;
+  const pct = a ? 20 : 10;
+  const heal = Math.floor(lv / 100);
+  const attack = [
+    '10% 火追加 +' + pct + '%', '10% 敵攻速・移速 −' + (a?40:20) + '% 5秒',
+    '15% スタン ' + (a?50:30) + 'F', '10% 敵防御 −' + pct + '% 5秒',
+    (a?15:10) + '% スキルLv +1 5秒', (a?10:5) + '% CP回復 5%'
+  ];
+  const hit = [
+    (a?10:5) + '% 火反撃 ' + (lv+5) + '～' + (lv+19),
+    (a?7:5) + '% 次の1撃を無効化',
+    (a?8:5) + '% 移速 +225% 5秒・HP回復 ' + (9+heal) + '～' + (31+heal) + '%',
+    '10% 大地反射 ' + (a?50:30) + '%', (a?7:5) + '% 感電 500秒・追加10%',
+    (a?10:5) + '% 全属性抵抗 +15%'
+  ];
+  const lines = [g.blocked ? '発動対象外' : '移動速度合計 ' + n(eq.mvspd || 0) + '%',
+    (g.attack?'●':'○') + ' 打撃 ' + attack[id], (g.hit?'●':'○') + ' 被弾 ' + hit[id]];
+  if (g.common) lines.push('移速 +125%' + (s.common==='sp'?'・'+g.duration+'秒':'') + (s.excluded?'':'・属性追加 30%'));
+  if (g.hit && id===1 && s.taken && +s.taken>=0) lines.push('次の被ダメージ ' + n(+s.taken) + ' → 0');
+  if (g.wind) lines.push('HP回復量 ' + n(ab.hpMax*(9+heal)/100) + '～' + n(ab.hpMax*(31+heal)/100));
+  if (g.attack && id===5) lines.push('CP回復量 ' + n(ab.cpMax/20));
+  if (g.skill) lines.push('スキル補正合計 +' + n(eq.skillLv || 0));
+  if (s.base && +s.base >= 0 && !s.excluded) {
+    if (g.common) lines.push('属性追加（抵抗前）' + n(s.base*0.3));
+    if (g.attack && id===0) lines.push('火追加（抵抗前）' + n(s.base*pct/100));
+  }
+  if (g.hit && id===3 && s.taken && +s.taken>=0) lines.push('反射（抵抗前）' + n(s.taken*(a?0.5:0.3)));
+  const out = $('grace-panel').querySelector('output');
+  const text = lines.join('\n');
+  if (out.textContent !== text) out.textContent = text;
+}
+
 function readGraceRebirth() {
   return {
     rebirth: Number($('ch-rebirth')?.value) || 0,
@@ -10866,6 +11030,7 @@ function readGraceRebirth() {
 function buildSnapshot() {
   const character = readCharacter();
   const snap = serializeSession({ ...character, lvRevision: 0 }, inventory, readGraceRebirth());
+  if (snap.character.grace >= 0) snap.character.graceState = graceState();
   snap.inventoryGroups = inventory.snapshotGroups();
   snap.settings = getSettingsState();
   snap.settings.marketShop = marketShop.snapshot();
@@ -11738,7 +11903,8 @@ async function applySnapshot(data, { parsed, restoredInventory }, { damageDb, st
   }
   Costume.refreshAppearance();
   if (c.rebirth != null && $('ch-rebirth')) $('ch-rebirth').value = c.rebirth;
-  if (c.grace != null && $('ch-grace'))     $('ch-grace').value = c.grace;
+  $('ch-grace').value = Number.isInteger(c.grace) && c.grace >= 0 && c.grace <= 5 ? c.grace : -1;
+  restoreGrace(c.grace >= 0 ? c.graceState : undefined);
   if (c.base) {
     for (const s of STAT_KEYS) {
       if (c.base[s] != null && $(`st-${s}`)) $(`st-${s}`).value = c.base[s];
@@ -11765,6 +11931,7 @@ async function applySnapshot(data, { parsed, restoredInventory }, { damageDb, st
     DamageCalc.resetCannonInputs();
     DamageCalc.resetRanzanDistance();
     DamageCalc.resetScrollInputs();
+    DamageCalc.resetAilments?.();
   }
   if (mapMonsterInitialized && mapMonsterDataLoaded && gvgMapDataLoaded && secretMapDataLoaded) {
     $('mapmon-map-source').value = mapMonsterState.source;
@@ -17045,6 +17212,7 @@ function bindSessionEvents() {
       $('ch-lv-message').textContent = '';
       $('ch-rebirth').value = '0';
       $('ch-grace').value = '-1';
+      restoreGrace();
       Guild.reset();
       $('ch-lv').value = '1250';
       const resetFloor = computeBaseStatFloor(readSelectedJobId(), 1250, loader);
@@ -17080,6 +17248,7 @@ function bindSessionEvents() {
     DamageCalc.resetCannonInputs();
     DamageCalc.resetRanzanDistance();
     DamageCalc.resetScrollInputs();
+  DamageCalc.resetAilments?.();
     DamageCalc.selectTarget(null);
     IncomingDamageCalc.reset();
     Titles.reset();
@@ -22974,6 +23143,44 @@ const DamageCalc = (() => {
     return 1.50 + 0.02 * Math.floor((intParam - 7126) / 400);
   }
 
+  
+  const debuffSkills = [
+    [339,'リトルウィッチ','ウルトラノヴァ',339,1,50,l=>({def:Math.min(20,10+l),all:l,chance:25+l*.5})],
+    [1213,'リトルウィッチ','ウルトラスーパーノヴァ',339,0,50,l=>({def:25,all:Math.min(90,50+l),chance:50+l*.5})],
+    [1211,'リトルウィッチ','ギャラクシーシャワー',329,0,50,l=>({def:Math.min(50,30+l*.5)})],
+    [308,'プリンセス','特薬処方（ボトル）',790,1,191,l=>({all:(9+l)/10})],
+    [361,'ネクロマンサー','悪口',361,1,50,l=>({all:5+l*.5})],
+    [362,'ネクロマンサー','悪態',362,1,100,l=>({def:10+l*.2})],
+    [164,'シーフ','有毒ガス',164,1,50,l=>({all:5+l*.2})],
+    [1831,'シーフ','ポイズンミスト',164,0,50,l=>({all:15+l*.2})],
+    [431,'闘士','鷹の目拳',431,1,50,l=>({def:10+l*.1,all:10+l*.1})],
+    [1852,'闘士','覇鷹拳',431,0,50,l=>({def:15+l*.1,all:15+l*.1})],
+    [1308,'マスケッティア','ヘフティ・オプレス',631,1,50,l=>({def:10+l*.2})],
+    [1318,'マスケッティア','インセンディアリーシェル',616,1,125,l=>({fire:10+l*.2})],
+    [1327,'アルケミスト','フライングエンバー',683,1,50,l=>({fire:5+l*.3})],
+    [2080,'キャノニア','ダスクネパーム',917,1,7,()=>({fire:50,light:50})],
+    [1362,'キャプテン','レインフォッグ',829,1,90,l=>({water:5+l*.5})],
+    [1298,'キャプテン','スチームフォッグ',829,0,40,l=>({water:30+l*.5})],
+    [386,'悪魔','ポイズンガス',386,1,150,l=>({earth:10+l*.2})],
+    [399,'悪魔','裏切りの契約（契約中・PvE）',399,1,110,l=>({def:5+l*.5,dark:5+l*.5})],
+    [1914,'悪魔','ダイナマイトボディ',376,0,50,()=>({fire:40})],
+    [1711,'黒魔術師','魔力フィールド：疫病',592,1,90,l=>({dark:5+l*.5})],
+    [1185,'光奏師','バウンドライト',451,0,50,()=>({light:30})],
+    [1870,'霊術師','ソウルバーン',424,0,50,()=>({fire:20})],
+    [494,'獣人','ユニコーンズロア',576,1,50,l=>({light:10+l*.6})],
+    [859,'獣人','ユニコーンズクライング',576,0,25,l=>({light:40+l*.6})],
+    [126,'追放天使','ブレスドハンマー',126,1,50,l=>({light:5+l*.2})],
+    [142,'追放天使','デストロイングアンホーリー（不死・悪魔）',142,1,50,l=>({light:5+l*.5})],
+    [1263,'追放天使','サブミッションアンホーリー（不死・悪魔）',142,0,50,l=>({light:30+l*.5})],
+    [46,'戦士','アーマークラッシャー（被弾時）',46,1,50,l=>({def:10+l*.1})],
+    [1165,'剣士','メトルデュエリング',17,0,50,()=>({def:30})],
+  ].map(([id,job,name,icon,min,max,effect])=>({id,job,name,icon,min,max,effect}));
+  const debuffById = new Map(debuffSkills.map(s=>[s.id,s]));
+  const debuffLevel = (s,lv) => Math.min(s.max,Math.max(s.min,Math.trunc(Number(lv) || 0)));
+  const debuffText = effects => Object.entries(effects).map(([k,v]) =>
+    ({def:'防御',all:'全属性抵抗',fire:'火抵抗',water:'水抵抗',earth:'大地抵抗',light:'光抵抗',dark:'闇抵抗',chance:'発動率'}[k])
+    + (k==='chance'?' ':' −') + Number(v.toFixed(2)) + '%').join(' ／ ');
+
   return createEngine(id => $(id), globalThis.document);
 
   function createEngine($, document, seed) {
@@ -22982,6 +23189,7 @@ const DamageCalc = (() => {
   let manualDef = false;
   let manualResist = false;
   let skillDb = seed?.skillDb ?? null;
+  let debuffs = seed?.debuffs ?? {auto:false, rate:100, levels:{}};
   let currentJobId = seed?.currentJobId ?? null;
   let lastResult = null;
   let initialized = false;
@@ -23715,6 +23923,10 @@ const DamageCalc = (() => {
     if (table.innerHTML !== content) table.innerHTML = content;
   }
 
+  function excludesGrace(skill) {
+    return /^(バインドブレイズ|ポイズンガス|モータルクラウド)$/.test(skill?.name);
+  }
+
   function readPhysInputs() {
     const num = (id) => Number($(id)?.value || 0) || 0;
     const ignore = $('damage-auto-sync')?.checked
@@ -23741,7 +23953,9 @@ const DamageCalc = (() => {
       physCapBase: num('dmg-in-physCapBase'),
       attackSpd: num('dmg-in-attackSpd'),
       skillCdReduce: num('dmg-in-skillCdReduce'),
-      mobDef: num('dmg-in-mobDef') * (1 - ignore / 100),
+      mobDef: num('dmg-in-mobDef') * (1 - ignore / 100) * Math.min(
+        initialStatus || excludesGrace(getSelectedSkill()) ? 1 : lastEquipped?.graceDefense ?? 1,
+        Math.max(0, 1 - Math.max(activeStatus?.def || 0, activeStatus?.armor || 0) / 100)),
       mobCut: num('dmg-in-mobCut'),
     };
   }
@@ -24024,8 +24238,12 @@ const DamageCalc = (() => {
     }
   }
 
-  function calculateMagicComponent(skill, lvRow, attackCount, musketSpec) {
+  function calculateMagicComponent(skill, lvRow, attackCount, musketSpec, status=activeStatus) {
     const inputs = readMagicInputs();
+    if (status) {
+      inputs.enemyResist -= status.res;
+      inputs.evasion = Math.max(0, inputs.evasion - status.evade);
+    }
     const keys = ['mCharisma', 'mAccuracy', 'mEvasion', 'mCurrentCp', 'mMaxCp', 'mThirst'];
     if (keys.some(key => !(key === 'mCurrentCp' && supplies?.active('heart')) && !String($('dmg-in-' + key)?.value ?? '').trim())) {
       throw new RangeError('計算条件に数値を入力してください。');
@@ -24063,14 +24281,149 @@ const DamageCalc = (() => {
     };
   }
 
+  const ailmentKeys = ['phase','def','armor','res','evade','shock','stone','level','bleed','poison','burn','dark','sec'];
+  function restoreDebuffs(saved) {
+    const levels = {};
+    for (const s of debuffSkills) {
+      const lv = saved?.levels?.[s.id];
+      if (Number.isInteger(lv)) levels[s.id] = debuffLevel(s,lv);
+    }
+    debuffs = {auto:saved?.auto === true, levels,
+      rate:Number.isFinite(saved?.rate) ? Math.min(100,Math.max(0,saved.rate)) : 100};
+    if (listReady) for (const s of debuffSkills) $('debuff-lv-'+s.id).value = levels[s.id] ?? defaultLevel(s);
+  }
+  function linkedSkill(skill) {
+    return [46,142,308,1263,399].includes(skill?.id) ? null : debuffById.get(skill?.id);
+  }
+  function effectiveDebuffLevel(skill) {
+    return readDamageSkillLevel() + (Number(lastSkillBonus) || 0)
+      - (excludesGrace(skill) ? lastEquipped?.grace?.skill || 0 : 0);
+  }
+  function readAilments(skill=getSelectedSkill(), lv=effectiveDebuffLevel(skill), attr=targetAttribute(skill), pvp=false) {
+    const state = {...manualAilments()};
+    const levels = {...debuffs.levels};
+    const linked = debuffs.auto && linkedSkill(skill);
+    if (linked) levels[linked.id] = debuffLevel(linked,lv);
+    const reductions = {def:state.def,all:state.res};
+    for (const [id,level] of Object.entries(levels)) {
+      if (pvp && [142,1263,399].includes(Number(id))) continue;
+      for (const [key,value] of Object.entries(debuffById.get(Number(id)).effect(level))) {
+        if (key !== 'chance') reductions[key] = Math.max(reductions[key] || 0,value * debuffs.rate / 100);
+      }
+    }
+    state.def = reductions.def;
+    state.resByAttr = Object.fromEntries(['fire','water','earth','wind','light','dark'].map(k=>
+      [k,Math.max(reductions.all,reductions[k] || 0)]));
+    state.res = state.resByAttr[attr] ?? reductions.all;
+    return state;
+  }
+  const defaultLevel = s => s.min ? Math.min(50,s.max) : 0;
+  let listReady = false;
+  function syncDebuffs(status) {
+    if (seed || !document?.createElement || !$('damage-debuffs')) return;
+    $('debuff-phase').value = status.phase;
+    $('debuff-auto').checked = debuffs.auto;
+    if (document.activeElement !== $('debuff-rate')) $('debuff-rate').value = debuffs.rate;
+    const skill = getSelectedSkill(), linked = linkedSkill(skill);
+    const n = Object.keys(debuffs.levels).length;
+    const lv = linked && debuffLevel(linked,effectiveDebuffLevel(skill));
+    $('debuff-count').textContent = [n ? n+'件' : '',linked ? linked.name+(debuffs.auto?' 連動中':' 連動可') : '',
+      status.phase && (n || linked && debuffs.auto) ? (status.phase===1?'初回':'2回目以降') : ''].filter(Boolean).join(' ／ ');
+    $('debuff-linked').textContent = (linked && debuffs.auto ? linked.name+' '+(linked.min?'SLv':'補正+')+lv+'　'+debuffText(linked.effect(lv))+' ｜ ' : '')
+      + '同種は最大値を採用。連動時は攻撃側のLvを優先。';
+    if (!listReady) return;
+    const filter = $('debuff-filter').value;
+    for (const s of debuffSkills) {
+      const check = $('debuff-on-'+s.id), input = $('debuff-lv-'+s.id);
+      check.checked = Object.hasOwn(debuffs.levels,s.id);
+      check.closest('.buff-row').hidden = filter==='active' ? !check.checked : !!filter && filter!==s.job;
+      $('debuff-out-'+s.id).textContent = debuffText(s.effect(debuffLevel(s,input.value)));
+    }
+  }
+  function bindDebuffs() {
+    const panel = $('damage-debuffs');
+    if (seed || !document?.createElement || !panel) return;
+    function update(enable) {
+      const phase = $('dmg-in-ail-phase');
+      if (enable && Number(phase.value)===0) phase.value='2';
+      if (enable===false && !debuffs.auto && !Object.keys(debuffs.levels).length && !ailmentKeys.some(k=>k!=='phase' && Number($('dmg-in-ail-'+k)?.value))) phase.value='0';
+      recalc();
+      scheduleAutosave();
+    }
+    $('debuff-phase').onchange = e => { $('dmg-in-ail-phase').value=e.target.value; update(); };
+    $('debuff-auto').onchange = e => { debuffs.auto=e.target.checked; update(debuffs.auto); };
+    $('debuff-rate').oninput = e => { debuffs.rate=100*clamp01(Number(e.target.value)/100); update(); };
+    $('debuff-rate').onblur = e => { e.target.value=debuffs.rate; };
+    $('debuff-clear').onclick = () => { restoreDebuffs(); update(false); };
+    $('debuff-filter').onchange = () => syncDebuffs(readAilments());
+    panel.addEventListener('toggle',()=>{
+      if (!panel.open || listReady) return;
+      for (const job of new Set(debuffSkills.map(s=>s.job))) $('debuff-filter').add(new Option(job,job));
+      $('debuff-list').innerHTML = debuffSkills.map(s=>
+        `<div class="buff-row"><label><input type="checkbox" id="debuff-on-${s.id}">
+        <img loading="lazy" width="32" height="32" alt="" src="https://sokomin.github.io/skill/design/image/skill/iconSkill_${String(s.icon).padStart(4,'0')}.png">
+        <span><small>${s.job}</small>${s.name}</span></label>
+        <label class="buff-level">${s.min?'SLv':'補正+'}<input id="debuff-lv-${s.id}" aria-label="${s.name} ${s.min?'SLv':'覚醒補正'}" type="number" min="${s.min}" max="${s.max}" value="${debuffs.levels[s.id] ?? defaultLevel(s)}"></label>
+        <output id="debuff-out-${s.id}"></output></div>`).join('');
+      for (const s of debuffSkills) {
+        const check = $('debuff-on-'+s.id), input = $('debuff-lv-'+s.id);
+        check.onchange = () => {
+          if (check.checked) debuffs.levels[s.id]=debuffLevel(s,input.value);
+          else delete debuffs.levels[s.id];
+          update(check.checked);
+        };
+        input.oninput = () => {
+          if (check.checked) { debuffs.levels[s.id]=debuffLevel(s,input.value); update(); }
+          else syncDebuffs(readAilments());
+        };
+        input.onblur = () => { input.value=debuffLevel(s,input.value); };
+      }
+      listReady = true;
+      syncDebuffs(readAilments());
+    });
+  }
+  function manualAilments() {
+    if (seed?.ailments) return seed.ailments;
+    const state = {};
+    for (const key of ailmentKeys) {
+      const value = Number($('dmg-in-ail-' + key)?.value);
+      state[key] = Number.isFinite(value) ? Math.max(0, value) : 0;
+    }
+    if (![1,2].includes(state.phase)) state.phase = 0;
+    state.dot = state.bleed + state.poison + state.burn + state.dark;
+    return state;
+  }
+  function resetAilments() {
+    restoreDebuffs();
+    for (const key of ailmentKeys) {
+      const input = $('dmg-in-ail-' + key);
+      if (input) input.value = '0';
+    }
+  }
+  let activeStatus = null, samplingFirst = false, firstCast = null, initialStatus = false;
   function recalc() {
+    const status = readAilments();
+    syncDebuffs(status);
+    firstCast = null;
+    initialStatus = status.phase !== 0;
+    activeStatus = null;
+    if (status.phase === 2) {
+      samplingFirst = true;
+      try { calculateCast(); } finally { samplingFirst = false; }
+      initialStatus = false;
+      activeStatus = status;
+    }
+    calculateCast();
+  }
+
+  function calculateCast() {
     const skill = getSelectedSkill();
     const { jobEffect, fixedCooldownReductionSec } = TransSkill.getDamageModifiers(currentJobId, skill?.id);
     const ranzanSettings = $('damage-ranzan-settings');
     const hasDistanceCondition = jobEffect?.damageRangeM != null;
     ranzanSettings.hidden = !hasDistanceCondition;
     const baseLv = readDamageSkillLevel();
-    const skillBonus = Number(lastSkillBonus) || 0;
+    const skillBonus = (Number(lastSkillBonus) || 0) - (excludesGrace(skill) ? lastEquipped?.grace?.skill || 0 : 0);
     const effectiveLv = baseLv + skillBonus;
     const bonusLabel = $('damage-skill-lv-bonus');
     if (bonusLabel) {
@@ -24290,12 +24643,115 @@ const DamageCalc = (() => {
     return s.charAt(0).toUpperCase() + s.slice(1);
   }
 
+
+  function withGrace(r, main) {
+    const g = lastEquipped?.grace;
+    if (!g || !main || g.excluded || excludesGrace(getSelectedSkill())) return r;
+    const fire = g.id === 0 && g.attack;
+    const shock = !initialStatus && g.id === 4 && g.hit;
+    if (!g.common && !fire && !shock) return r;
+    const phys = main.physical ?? (main.mode === 'phys' ? main : null);
+    const magic = main.wind ?? (main.mode === 'magic' ? main : null);
+    const hits = Math.max(1, main.attackCount || 1);
+    const attr = ['fire','water','wind','earth','light','dark'][g.id];
+    const resistance = g.resistance == null && magic?.skillAttr === attr ? magic.inputs.enemyResist
+      : (g.resistance ?? target?.resist?.[attr] ?? 0) - (activeStatus?.resByAttr?.[attr] ?? activeStatus?.res ?? 0);
+    const factor = Math.max(0, 1 - resistance / 100);
+    const magicInputs = magic?.inputs ?? readMagicInputs();
+    const cap = Math.max(0, (magicInputs.capBase || 20000) + magicInputs.limitFlat);
+    const elemental = base => {
+      const part = rate => Math.min(cap, Math.max(0, base * rate * factor));
+      return (g.common ? part(.3) : 0) + (fire ? part(g.plus ? .2 : .1) : 0);
+    };
+    const white = (phys?.normal || 0) / hits;
+    const enchant = phys ? ((r.physical ?? r).expected - phys.expected) / hits : 0;
+    const physicalBase = Math.max(white, enchant);
+    const hitChance = magic ? magic.hitChance / 100 : 1;
+    let normalExtra = 0, expectedExtra = 0;
+    function addHits(base, count) {
+      const amount = elemental(Math.max(physicalBase, base)) * count;
+      normalExtra += amount;
+      expectedExtra += amount * hitChance + elemental(physicalBase) * count * (1 - hitChance);
+    }
+    if (magic) {
+      const i = magic.inputs;
+      const raw = { ...i, magicDmgPct: 0, enemyWeaken: 0, enemyResist: 0, mysticWater: 0, bladeOil: 0 };
+      const pure = base => magicDamageFor('normal', raw, base, 1);
+      if (magic.musketSpec) {
+        addHits(pure(magic.musketBaseSkillDmg), i.mainHits);
+        addHits(pure(magic.musketBaseSkillDmg * i.extraScalePct / 100), i.extraHits);
+      } else addHits(pure(magic.baseSkillDmg), hits);
+    } else addHits(0, hits);
+    const extra = expectedExtra + (shock ? main.expected * .1 : 0);
+    const out = { ...r, expected: r.expected + extra, graceExtra: extra, graceResistance: resistance,
+      beforeGraceExpected: r.expected, beforeGraceOnHit: r.expectedOnHit };
+    if (r.expectedOnHit != null) out.expectedOnHit = r.expectedOnHit + normalExtra + (shock ? main.expectedOnHit * .1 : 0);
+    for (const key of ['normal','crit','double','strong']) {
+      if (r[key] != null) out[key] = r[key] + normalExtra + (shock ? main[key] * .1 : 0);
+    }
+    const interval = phys ? phys.timing.activationIntervalSec : Math.max(.001, magic.interval);
+    for (const key of ['dps','dpsPerHit']) if (r[key] != null) out[key] = out.expected / interval;
+    return out;
+  }
+
+  function applyEnemyStatus(r, main) {
+    const s = activeStatus;
+    if (!s || !main) return r;
+    const g = lastEquipped?.grace;
+    const alreadyShocked = g?.id === 4 && g.hit && !g.excluded && !excludesGrace(getSelectedSkill());
+    const shock = Math.max(0, s.shock - (alreadyShocked ? 10 : 0)) / 100;
+    const factor = Math.max(0, 1 - s.stone / 100);
+    const out = { ...r };
+    if (r.mode === 'magic') {
+      const pvp = readAilments(undefined,undefined,undefined,true);
+      out.statusMagicPower = pvp.res === s.res ? main.expectedOnHit
+        : calculateMagicComponent(getSelectedSkill(),main.lvRow,main.attackCount,main.musketSpec,pvp).expectedOnHit;
+    }
+    for (const key of ['normal','crit','double','strong','expected','expectedOnHit']) {
+      if (r[key] != null) out[key] = (r[key] + main[key] * shock) * factor;
+    }
+    if (r.graceExtra != null) out.graceExtra *= factor;
+    const interval = r.timing?.activationIntervalSec ?? r.interval;
+    for (const key of ['dps','dpsPerHit']) {
+      if (r[key] != null && interval > 0) out[key] = out.expected / Math.max(.001, interval) + s.dot;
+    }
+    return out;
+  }
+
+  function statusSummary(r) {
+    const s = readAilments();
+    if (!s.phase || !r || r.na) return '';
+    const first = firstCast ?? r;
+    const interval = (r.dps != null ? r.timing?.activationIntervalSec ?? r.interval : 0) || s.sec;
+    const text = ['初回 ' + fmt(first.expected)];
+    if (activeStatus) text.push('2回目以降 ' + fmt(r.expected));
+    if (interval > 0) {
+      text.push('初回DPS ' + fmt(first.expected / interval));
+      if (activeStatus) text.push('継続DPS ' + fmt(r.expected / interval + s.dot));
+    }
+    if (activeStatus && s.dot) text.push('持続 ' + fmt(s.dot) + ' DPS');
+    return text.join(' ／ ');
+  }
+
   function renderResults(r) {
     const siegeResult = $('damage-siege-result');
     const siegeHtml = r?.rotation ? damageBreakdownTable(siegeRotationRows(r.rotation, r.effectiveLv)) : '';
     if (siegeResult.innerHTML !== siegeHtml) siegeResult.innerHTML = siegeHtml;
     const mainDamage = r && !r.na ? r : null;
     if (support && $('damage-auto-sync')?.checked) r = support.damage(r);
+    r = withGrace(r, mainDamage);
+    if (samplingFirst) {
+      firstCast = r && !r.na ? r : null;
+      return;
+    }
+    r = applyEnemyStatus(r, mainDamage);
+    const summary = $('damage-ailment-result');
+    if (summary) summary.textContent = statusSummary(r);
+    const preview = $('debuff-result');
+    if (preview) preview.textContent = summary?.textContent || '';
+    const bonus = $('damage-grace-result');
+    if (bonus) bonus.textContent = r?.graceExtra == null ? '' : '恩寵（期待値 +' + fmt(r.graceExtra)
+      + (lastEquipped.grace.common || lastEquipped.grace.id === 0 ? '、敵抵抗 ' + r.graceResistance + '%' : '、感電') + '）';
     lastResult = (r && !r.na) ? r : null;
     renderScrollEffects(mainDamage);
     const drainBox = $('damage-hp-drain');
@@ -24706,6 +25162,7 @@ const DamageCalc = (() => {
     initialized = true;
     const inputIds = [
       
+      ...ailmentKeys.map(key => 'dmg-in-ail-' + key),
       'dmg-in-weaponMin','dmg-in-weaponMax','dmg-in-nonWeapon','dmg-in-str',
       'dmg-in-physDmgPct','dmg-in-vsTypePct','dmg-in-finalAtkPct','dmg-in-finalPhysPct',
       'dmg-in-bloodFieldDmg',
@@ -24751,6 +25208,7 @@ const DamageCalc = (() => {
       scheduleAutosave();
     });
 
+    bindDebuffs();
     if (loadSkills) loadForJob(Number($('ch-job')?.value) || 0);
   }
 
@@ -24768,12 +25226,14 @@ const DamageCalc = (() => {
     for (const node of document.querySelectorAll('[id^="dmg-in-"]')) inputs[node.id] = node.value;
     return { auto: !!$('damage-auto-sync')?.checked, currentCpAuto, weakenAuto, skill: $('damage-skill-select')?.value || '',
       ...(target ? { manualDef, manualResist } : {}),
+      ...(debuffs.auto || debuffs.rate!==100 || Object.keys(debuffs.levels).length ? {debuffs:{...debuffs,levels:{...debuffs.levels}}} : {}),
       baseLv: readDamageSkillLevel(), inputs };
   }
 
   async function setState(state, preparedDb) {
     if (!state) return; 
     init({ loadSkills: false });
+    restoreDebuffs(state.debuffs);
     const job = Number($('ch-job')?.value) || 0;
     if (preparedDb === undefined) {
       await loadForJob(job);
@@ -24799,7 +25259,7 @@ const DamageCalc = (() => {
       const initial = node.tagName === 'SELECT'
         ? ([...node.options].find((option) => option.defaultSelected) || node.options[0])?.value
         : node.defaultValue;
-      const value = state.inputs?.[node.id] ?? siegeInputDefaults[node.id]
+      const value = state.inputs?.[node.id] ?? (node.id.startsWith('dmg-in-ail-') ? '0' : undefined) ?? siegeInputDefaults[node.id]
         ?? (node.id === 'dmg-in-ranzanDistance' || Object.hasOwn(scrollInputRows, node.id) ? node.defaultValue : undefined)
         ?? (hasZeroDefault ? 0 : preparedDb !== undefined ? initial : undefined);
       if (value == null) continue;
@@ -24820,7 +25280,7 @@ const DamageCalc = (() => {
     fragment.append(pane.cloneNode(true), $('ch-job').cloneNode(true));
     for (const select of fragment.querySelectorAll('select[id]')) select.value = $(select.id).value;
     const engine = createEngine(id => fragment.getElementById(id), fragment,
-      { skillDb, currentJobId, currentCpAuto, weakenAuto });
+      { skillDb, currentJobId, currentCpAuto, weakenAuto, debuffs, ailments:manualAilments() });
     engine.syncFromCharacter(ch, f, ab, barrel, scrolls);
     const result = engine.getLastResult();
     const name = $('damage-skill-select').selectedOptions[0]?.textContent;
@@ -24829,7 +25289,7 @@ const DamageCalc = (() => {
   }
 
   let skillLoadRevision = 0;
-  return { init, compare, selectTarget, setSupport: value => { support = value; }, setSupplies: value => { supplies = value; }, syncFromCharacter, loadForJob, getLastResult, refresh, getState, setState,
+  return { init, compare, readAilments, resetAilments, getFirstCast: () => firstCast, selectTarget, setSupport: value => { support = value; }, setSupplies: value => { supplies = value; }, syncFromCharacter, loadForJob, getLastResult, refresh, getState, setState,
     getAutomaticInputs: () => [...automaticInputs].filter(id => $(id)?.classList.contains('is-auto')),
     prepareState, fetchSkillDb, getSkillDb: () => skillDb, barrelAttackPct, resetCannonInputs, resetRanzanDistance, resetScrollInputs };
   }
@@ -25243,8 +25703,9 @@ function pvpSyncAttackerFromDamageCalc() {
       pvpDamageRefreshInProgress = false;
     }
   }
-  const selectedResult = DamageCalc.getLastResult ? DamageCalc.getLastResult() : null;
-  const result = selectedResult?.physical ?? selectedResult;
+  const selectedResult = DamageCalc.getFirstCast?.() ?? DamageCalc.getLastResult?.();
+  const result = selectedResult?.physical ?? (selectedResult?.beforeGraceExpected == null ? selectedResult
+    : { ...selectedResult, expected: selectedResult.beforeGraceExpected, expectedOnHit: selectedResult.beforeGraceOnHit });
   const status = $('pvp-atk-sync-status');
   if (!result || !Number.isFinite(Number(result.expected))) {
     if (status) status.textContent = $('damage-skill-select').value
@@ -25333,19 +25794,33 @@ function updatePvpCalculator() {
   const defExtra = pvpReadNumber('pvp-def-extra');
   const humanReduce = pvpReadNumber('pvp-def-human-reduce');
 
-  const atk = atkPower * (1 + pvpAtk / 100) * (1 + humanAtk / 100) * (1 + finalDmg / 100);
-  const selectedResult = $('pvp-auto-attacker')?.checked ? DamageCalc.getLastResult() : null;
+  const auto = $('pvp-auto-attacker')?.checked;
+  const status = DamageCalc.readAilments(auto ? undefined : null,undefined,undefined,true);
+  const selectedResult = auto ? DamageCalc.getFirstCast() ?? DamageCalc.getLastResult() : null;
   const damageResult = selectedResult?.physical ?? selectedResult;
   const ignore = damageResult?.mode === 'phys' && $('damage-auto-sync')?.checked
     ? Math.max(0, Math.min(100, Number(lastFinalStats?.targetFinalDefenseIgnorePercent) || 0)) : 0;
-  const def = defBase * (1 + pvpDef / 100) * (1 + defExtra / 100) * (1 - ignore / 100);
-  const raw = atk > 0 ? atk / (1 + def / atk) : 0;
-  const base = Math.sqrt(Math.max(0, raw));
-  const lvCoef = pvpLevelCoefficient(atkLv, defLv);
   const reduceCoef = Math.max(0, 1 - humanReduce / 100);
-  const perHit = base * lvCoef * reduceCoef;
-  const hitChance = damageResult?.mode === 'magic' ? damageResult.hitChance / 100 : 1;
-  const total = perHit * hits * hitChance;
+  function cast(s) {
+    const magic = damageResult?.mode === 'magic';
+    const power = s && magic ? DamageCalc.getLastResult()?.statusMagicPower ?? atkPower : atkPower;
+    const atk = power * (1 + pvpAtk / 100) * (1 + humanAtk / 100) * (1 + finalDmg / 100);
+    const def = defBase * (1 + pvpDef / 100) * (1 + defExtra / 100) * (1 - ignore / 100)
+      * (magic ? 1 : Math.max(0, 1 - (s?.def || 0) / 100));
+    const raw = atk > 0 ? atk / (1 + def / atk) : 0;
+    const base = Math.sqrt(Math.max(0, raw));
+    const lvCoef = pvpLevelCoefficient(atkLv, s?.level ? Math.max(1, defLv - s.level) : defLv);
+    const perHit = base * lvCoef * reduceCoef * (1 + (s?.shock || 0) / 100) * Math.max(0,1 - (s?.stone || 0) / 100);
+    const hitChance = magic ? (s ? DamageCalc.getLastResult()?.hitChance ?? damageResult.hitChance : damageResult.hitChance) / 100 : 1;
+    return {power,atk,def,raw,base,lvCoef,perHit,total:perHit * hits * hitChance};
+  }
+  const first = cast(null);
+  const {power,atk,def,raw,base,lvCoef,perHit,total} = status.phase === 2 ? cast(status) : first;
+  const interval = damageResult?.timing?.activationIntervalSec || damageResult?.interval || status.sec;
+  const lines = ['初回 ' + pvpFmt(first.total,2)];
+  if (status.phase === 2) lines.push('2回目以降 ' + pvpFmt(total,2));
+  if (interval > 0) lines.push('DPS ' + pvpFmt(total / interval + (status.phase === 2 ? status.dot : 0),2));
+  pvpSetText('pvp-ailment-result', status.phase ? lines.join(' ／ ') : '');
   const hpLeft = hp ? hp - total : 0;
   const hitsToKill = perHit > 0 && hp > 0 ? Math.ceil(hp / perHit) : 0;
 
@@ -25367,11 +25842,14 @@ function updatePvpCalculator() {
 
   const detail = $('pvp-breakdown');
   if (detail) {
+    const active = status.phase === 2;
+    const defenseNote = active && status.def && damageResult?.mode !== 'magic' ? ' × 防御低下後 ' + pvpFmt(Math.max(0, 1 - status.def / 100), 3) : '';
+    const finalNote = active ? ' × 感電 ' + pvpFmt(1 + status.shock / 100, 3) + ' × 石化 ' + pvpFmt(Math.max(0, 1 - status.stone / 100), 3) : '';
     detail.innerHTML = [
-      `A = 基準ダメージ ${pvpFmt(atkPower)} × PVP ${pvpFmt(1 + pvpAtk / 100, 3)} × 対人 ${pvpFmt(1 + humanAtk / 100, 3)} × 最終 ${pvpFmt(1 + finalDmg / 100, 3)} = ${pvpFmt(atk)}`,
-      `D = 防御力 ${pvpFmt(defBase)} × PVP防御 ${pvpFmt(1 + pvpDef / 100, 3)} × 防御補正 ${pvpFmt(1 + defExtra / 100, 3)}${ignore ? ` × 最終防御 ${pvpFmt(1 - ignore / 100, 3)}` : ''} = ${pvpFmt(def)}`,
+      `A = 基準ダメージ ${pvpFmt(power)} × PVP ${pvpFmt(1 + pvpAtk / 100, 3)} × 対人 ${pvpFmt(1 + humanAtk / 100, 3)} × 最終 ${pvpFmt(1 + finalDmg / 100, 3)} = ${pvpFmt(atk)}`,
+      `D = 防御力 ${pvpFmt(defBase)} × PVP防御 ${pvpFmt(1 + pvpDef / 100, 3)} × 防御補正 ${pvpFmt(1 + defExtra / 100, 3)}${ignore ? ` × 最終防御 ${pvpFmt(1 - ignore / 100, 3)}` : ''}${defenseNote} = ${pvpFmt(def)}`,
       `base = sqrt(A / (1 + D / A)) = ${pvpFmt(base, 2)}`,
-      `perHit = base × Lv補正 ${pvpFmt(lvCoef, 4)} × 人間型被ダメ係数 ${pvpFmt(reduceCoef, 3)} = ${pvpFmt(perHit, 2)}`,
+      `perHit = base × Lv補正 ${pvpFmt(lvCoef, 4)} × 人間型被ダメ係数 ${pvpFmt(reduceCoef, 3)}${finalNote} = ${pvpFmt(perHit, 2)}`,
     ].map(esc).join('<br>');
   }
 }

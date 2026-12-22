@@ -61,10 +61,10 @@ export function createFirstAidCalculator({ document, onChange }) {
       node(key).textContent = '—';
     }
     if (error) return;
-    const results = [received.min, received.max].map(({ damage, healing }) => calculateFirstAid({ damage, healing, ...state }));
+    const results = (received.endpoints ?? [received.min, received.max]).map(({ damage, healing }) => calculateFirstAid({ damage, healing, ...state }));
     const range = (key) => {
       const values = results.map((result) => result[key]).sort((a, b) => a - b);
-      return values[0] === values[1] ? format(values[0]) : format(values[0]) + ' 〜 ' + format(values[1]);
+      return values[0] === values.at(-1) ? format(values[0]) : format(values[0]) + ' 〜 ' + format(values.at(-1));
     };
     node('effective').textContent = format(results[0].effectiveAmount) + '%（装備・入力合計 ' + format(state.amount) + '%）';
     node('chance').textContent = range('chance') + '%';

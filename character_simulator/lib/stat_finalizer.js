@@ -44,8 +44,8 @@ export function finalizeStats(STTemp, opts = {}) {
     
     let result = naturalTotal;
     if (PRIMARY_STAT_IDS.includes(sid)) {
-      const capFloor = STTemp.fixedCap[sid + 'FixedCap'] || 0;
-      if (capFloor > result) result = capFloor;
+      const fixed = STTemp.fixedCap[sid + 'FixedCap'] || 0;
+      if (fixed > 0) result = fixed;
     }
     
     const meta = statMeta && statMeta[sid];
@@ -89,7 +89,7 @@ export function finalizeStats(STTemp, opts = {}) {
     for (const sid of PRIMARY_STAT_IDS) {
       const perStat = numOr0(STTemp.sum[PURE_PER_STAT_KEY[sid]]);
       const bonusPct = pureAll + perStat;
-      if (bonusPct === 0) continue;
+      if (bonusPct === 0 || STTemp.fixedCap[sid + 'FixedCap'] > 0) continue;
       equipped[sid] = Math.floor(equipped[sid] * (1 + bonusPct / 100));
     }
   }

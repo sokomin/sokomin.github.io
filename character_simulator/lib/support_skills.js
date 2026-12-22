@@ -103,11 +103,12 @@ export function normalize(raw) {
   return {levels,party:party??1};
 }
 
-export function bonuses({levels,party},pvp=false) {
+export function bonuses({levels,party},pvp=false,wind=false) {
   const best={}, added={};
   for (const {id,calc,group} of skills) {
     if (!(id in levels)) continue;
     const effects=calc(levels[id],party);
+    if (wind && id===64) delete effects.mvspd;
     if (pvp && group==='element') {
       effects.resist/=10;
       effects.statusResist=cap(95,effects.statusResist);
@@ -277,8 +278,9 @@ export function createSupport(onChange) {
     },
     snapshot:()=>Object.keys(state.levels).length||state.party!==1?structuredClone(state):undefined,
     level:()=>Math.floor(current.level||0),
-    apply(T) {
-      for (const [key,value] of Object.entries(current)) {
+    apply(T,wind=false) {
+      const active=wind && 64 in state.levels ? bonuses(state,false,true) : current;
+      for (const [key,value] of Object.entries(active)) {
         if (key==='level' || (separate.has(key) && key!=='blockRate')) continue;
         T.sum[key]=(T.sum[key]||0)+value;
       }
