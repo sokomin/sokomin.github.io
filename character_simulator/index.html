@@ -3033,6 +3033,13 @@
   #hunt-panel [role] { white-space:pre-line; font-variant-numeric:tabular-nums; }
   #hunt-review { margin:8px 0 12px; padding:8px; background:#211708; border:1px solid #82653a; }
   #hunt-skill { max-width:100%; }
+  #solo-results section { margin-top:8px; border-top:1px solid #82653a; padding-top:6px; }
+  #solo-results .solo-heading { display:flex; gap:8px; align-items:center; padding:5px 0; }
+  #solo-results .solo-heading img { object-fit:contain; background:#241b10; border:1px solid #82653a; border-radius:6px; }
+  #solo-results .solo-heading small { display:block; color:#eee0c5; font-weight:normal; }
+  #solo-results > details { border-top:1px solid #82653a; margin-top:6px; }
+  #solo-results > details > summary::after { content:'＋'; margin-left:auto; }
+  #solo-results > details[open] > summary::after { content:'−'; }
   #hunt-panel summary { cursor:pointer; color:#aee1fa; }
   #hunt-panel label { display:inline-flex; gap:5px; margin:3px; align-items:center; flex-wrap:wrap; }
   #hunt-panel input { width:9em; color:#302010; background:#fff6dc; }
@@ -3443,8 +3450,10 @@
           <div id="quick-items"></div>
           <div id="hunt-panel">
             <strong>試算スキル</strong>
-            <select id="hunt-skill" aria-label="狩場判定の試算スキル"></select>
+            <select id="hunt-skill" aria-label="狩場・ソロ討伐の試算スキル"></select>
             <div id="hunt-review"></div>
+            <strong>ソロ討伐の目安</strong>
+            <div id="solo-results"></div>
           </div>
         </section>
         <div class="sim-main-content">
@@ -6083,6 +6092,7 @@
 </script>
 <script type="module">
 import { createHunt } from './lib/hunt95.js';
+import { createSoloReview } from './lib/solo95.js';
 import { createShop, restoreShopAvailability, serializeShopAvailability, restoreShopBf, serializeShopBf, renderShopBfEditor, restoreShopNx, serializeShopNx, preserveShopNx, renderShopNxSelection, shopSeirenFamily, shopItemRecord, restoreShopNative, serializeShopNative, preserveShopNative, restoreShopNonstandard, serializeShopNonstandard, restoreShopSeiren, serializeShopSeiren, renderShopGameNative, restoreShopGameCorrections, serializeShopGameCorrections } from './lib/market_shop.js';
 import { mountMarketShop } from './lib/market_shop_search_ui.js';
 
@@ -10669,6 +10679,16 @@ async function recalcAllNow({ trialValues = false, strict = false, preview, vali
   IncomingDamageCalc.syncFromCharacter(f.equipped, wisdomBonus, ATTR_RESIST_CAP);
   FirstAidCalc.syncFromCharacter(f.equipped, ab.hpMax);
   huntStats = {ch,f,ab,barrel:barrelAttackPct,scrolls:scrollSummary};
+  const soloFinal = {...f,equipped:{...neutralStats}};
+  applyMapEffectsToCharacter(soloFinal,{st_down:30,lbd:50,dfi:200,dwa:200,dwi:200,dea:200,dli:200,dda:200});
+  soloStats = {ch,f,ab,forBoss(b) {
+    if (!b.down) return this;
+    const stats={...f,equipped:{...neutralStats}};
+    const a=b.attr;
+    applyMapEffectsToCharacter(stats,{st_down:b.down,lbd:0,dfi:a,dwa:a,dwi:a,dea:a,dli:a,dda:a});
+    return {stats,abilities:computeAbilitiesWithOmni(ch,stats,equipped,loader)};
+  },stats:soloFinal,abilities:computeAbilitiesWithOmni(ch,soloFinal,equipped,loader),
+    barrel:barrelAttackPct,scrolls:scrollSummary};
   queueHuntReview();
   try { DamageCalc.syncFromCharacter(ch, f, ab, barrelAttackPct, scrollSummary); }
   catch (e) {
@@ -12256,6 +12276,10 @@ async function applySnapshot(data, { parsed, restoredInventory }, { damageDb, st
   invalidateFeasibleCache();
   huntEnemy = null;
   huntSource = null;
+  const soloResults = $('solo-results');
+  if (soloResults?.querySelectorAll) {
+    for (const input of soloResults.querySelectorAll('input')) input.value = input.defaultValue;
+  }
   if (data.damageCalc) await DamageCalc.setState(data.damageCalc, damageDb);
   else {
     DamageCalc.selectTarget(null);
@@ -23546,6 +23570,7 @@ const OmniSkill = (() => {
 
 
 let huntEnemy, updateHunt, huntStats, huntFrame, huntSource;
+let soloStats, updateSolo;
 function queueHuntReview() {
   if (huntFrame || !huntStats || document.documentElement.dataset.view !== 'simple') return;
   huntFrame = requestAnimationFrame(() => {
@@ -23573,6 +23598,18 @@ function queueHuntReview() {
       if (!$('damage-auto-sync').checked) return {reason:'左パネル自動取得をオン'};
       return DamageCalc.compare(ch,f,ab,barrel,scrolls,{...enemy,skill:skill.value});
     });
+    updateSolo ??= createSoloReview($('solo-results'),skill,(enemy,boss) => {
+      const {ch,barrel,scrolls} = soloStats;
+      const {stats,abilities} = soloStats.forBoss(boss);
+      const base = {level:ch.realLv,life:abilities.hpMax,skillLv:$('damage-skill-lv').value};
+      if (supportSettings?.snapshot()) return {level:ch.realLv,reason:'支援・PT設定を解除'};
+      if (Supplies.active('heart')) return {level:ch.realLv,reason:'心臓を解除'};
+      if (!$('damage-auto-sync').checked) return {level:ch.realLv,reason:'左パネル自動取得をオン'};
+      if (!skill.value) return {...base,reason:'攻撃スキルを選択'};
+      const damage = DamageCalc.compare(ch,stats,abilities,barrel,scrolls,{...enemy,skill:skill.value,soloBoss:true});
+      return {...base,...damage,reason:Number.isFinite(damage.dps)?'':'継続DPSを算出できないスキル'};
+    });
+    updateSolo();
   });
 }
 const DamageCalc = (() => {
@@ -25811,6 +25848,19 @@ const DamageCalc = (() => {
       { skillDb, currentJobId, currentCpAuto, weakenAuto, debuffs, ailments:manualAilments() });
     if (enemy) {
       fragment.getElementById('damage-skill-select').value = enemy.skill;
+      if (enemy.soloBoss) {
+        engine.syncFromCharacter(ch, f, ab, barrel, scrolls);
+        for (const id of ['dmg-in-mobCut','dmg-in-mMobCut']) fragment.getElementById(id).value = enemy.cut;
+        engine.selectTarget({label:'ソロ',def:enemy.def,resist:Object.fromEntries(
+          ['fire','water','wind','earth','light','dark','magic'].map(k=>[k,enemy.res]))});
+        const r = engine.getLastResult();
+        if (r?.mode === 'mixed' && r.attackCount > 0 && !r.singleHit) {
+          const timing = r.physical.timing;
+          const interval = Math.max(timing.activationIntervalSec, timing.durationSec ?? 0);
+          return {dps:r.expected / interval,interval,nonOverlap:true};
+        }
+        return {dps:r?.dps,interval:r?.timing?.activationIntervalSec ?? r?.interval};
+      }
       engine.setSupport(support);
       engine.setSupplies(supplies);
       engine.syncFromCharacter(ch,f,ab,barrel,scrolls);
