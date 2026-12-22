@@ -5554,6 +5554,7 @@
                 <label class="damage-auto-toggle" style="float:none; display:inline-flex; margin:0 0 6px 0;">
                   <input type="checkbox" id="pvp-auto-defender">左パネル自動取得
                 </label>
+                <div id="pvp-def-sync-status" style="color:#9aa68b; font-size:11px; margin-bottom:6px;"></div>
                 <table class="damage-input-table"><tbody>
                   <tr><th>最大HP</th><td><input type="number" id="pvp-def-hp" value="0" step="1"></td></tr>
                   <tr><th>防御力</th><td><input type="number" id="pvp-def-defense" value="0" step="1"></td></tr>
@@ -5578,6 +5579,7 @@
                     <tr><th>必要耐久HIT</th><td id="pvp-r-hits-to-kill">-</td></tr>
                   </tbody>
                 </table>
+                <div id="pvp-hit-reason" class="damage-warnings" role="status"></div>
                 <details style="margin-top:6px;">
                   <summary style="cursor:pointer; color:#b0944c; font-size:11.5px;">計算詳細を表示</summary>
                   <div id="pvp-breakdown" class="damage-breakdown"></div>
@@ -23433,7 +23435,10 @@ const DamageCalc = (() => {
         + (mode === 'phys' ? '' : ' ／ ' + name + '抵抗% ' + value(resist, manualResist));
       if ($('damage-target').textContent !== summary) $('damage-target').textContent = summary;
     }
-    return (mode !== 'magic' && def.value === '') || (mode !== 'phys' && resist.value === '');
+    const missing = [];
+    if (mode !== 'magic' && def.value === '') missing.push('Mob防御力');
+    if (mode !== 'phys' && resist.value === '') missing.push(mode === 'mixed' ? '敵の風抵抗%' : '敵の属性抵抗%');
+    return missing.join('と');
   }
 
   function applyModeUI(mode, standalone = false) {
@@ -24086,7 +24091,7 @@ const DamageCalc = (() => {
     }
     if (missingTarget && skill) {
       renderSkillInfo(skill, null);
-      renderResults({ na: true, msg: '敵の未設定の項目を入力してください。' });
+      renderResults({ na: true, msg: missingTarget + 'を入力してください。' });
       return;
     }
     const cannonAmmo = readCannonAmmo(skill);
@@ -25226,7 +25231,10 @@ let pvpDamageRefreshInProgress = false;
 
 function pvpSyncAttackerFromDamageCalc() {
   const auto = $('pvp-auto-attacker');
-  if (!auto || !auto.checked) return;
+  if (!auto || !auto.checked) {
+    pvpSetText('pvp-atk-sync-status', '手動設定（表示中の値で計算）');
+    return;
+  }
   if (!pvpDamageRefreshInProgress && DamageCalc.refresh) {
     pvpDamageRefreshInProgress = true;
     try {
@@ -25239,7 +25247,9 @@ function pvpSyncAttackerFromDamageCalc() {
   const result = selectedResult?.physical ?? selectedResult;
   const status = $('pvp-atk-sync-status');
   if (!result || !Number.isFinite(Number(result.expected))) {
-    if (status) status.textContent = 'ダメージ計算タブでスキルを選択すると自動入力します。';
+    if (status) status.textContent = $('damage-skill-select').value
+      ? 'スキルのダメージを計算できないため、表示中の値で計算します。'
+      : 'スキル未選択のため、表示中の値で計算します。ダメージ計算タブでスキルを選択すると自動入力します。';
     return;
   }
 
@@ -25260,7 +25270,7 @@ function pvpSyncAttackerFromDamageCalc() {
   if (status) {
     const modeLabel = result.mode === 'magic' ? '知識/魔法' : '物理';
     const skillLv = result.effectiveLv ? ` / スキルLv ${pvpFmt(result.effectiveLv)}` : '';
-    status.textContent = `${modeLabel}: 期待値1発 ${pvpFmt(result.expected)} / HIT ${pvpFmt(hits)}${skillLv}`;
+    status.textContent = `自動取得（${selectedResult.physical ? '混合の物理分・' : ''}最終補正込み） ${modeLabel}: 期待値1発 ${pvpFmt(result.expected)} / HIT ${pvpFmt(hits)}${skillLv}`;
   }
 }
 
@@ -25269,6 +25279,7 @@ function pvpSyncDefenderFromCharacter() {
   const auto = $('pvp-auto-defender');
   if (!auto) return;
   if (!auto.checked) {
+    pvpSetText('pvp-def-sync-status', '手動設定（表示中の値で計算）');
     if (manualDefender) {
       for (const [field, value] of manualDefender) {
         field.value = value;
@@ -25287,6 +25298,9 @@ function pvpSyncDefenderFromCharacter() {
   }
   const ch = readCharacter();
   const st = lastFinalStats || {};
+  pvpSetText('pvp-def-sync-status', Number.isFinite(lastAbilitySummary?.hpMax) && Number.isFinite(lastAbilitySummary?.def)
+    ? '左パネルから自動取得（防御補正%は手動）'
+    : '最大HP・防御力を取得できない場合は表示中の値で計算します。');
   pvpSetNumber('pvp-def-hp', lastAbilitySummary?.hpMax);
   pvpSetNumber('pvp-def-defense', lastAbilitySummary?.def);
   pvpSetNumber('pvp-def-lv', getEffectiveLv(ch));
@@ -25343,6 +25357,13 @@ function updatePvpCalculator() {
   pvpSetText('pvp-r-total', pvpFmt(total));
   pvpSetText('pvp-r-hp-left', hp ? pvpFmt(hpLeft) : '-');
   pvpSetText('pvp-r-hits-to-kill', hitsToKill ? pvpFmt(hitsToKill) : '-');
+
+  const hpField = $('pvp-def-hp');
+  pvpSetText('pvp-hit-reason', hitsToKill ? ''
+    : perHit === 0 ? '1HITのダメージが0のため、必要耐久HITは算出できません。'
+    : hpField.validity?.badInput || hpField.valueAsNumber < 0 ? '最大HPに正の数を入力してください。'
+    : hpField.value === '' ? '必要耐久HITを求めるには最大HPを入力してください。'
+    : '最大HPが0のため、必要耐久HITは算出できません。');
 
   const detail = $('pvp-breakdown');
   if (detail) {
