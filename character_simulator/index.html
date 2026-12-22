@@ -5847,6 +5847,10 @@
               </div>
               <table class="form-table"><tbody>
                 <tr>
+                  <td class="tdtext">ワンクリック装備</td>
+                  <td><button type="button" id="settings-spirit" disabled>霊術師 Lv1250</button></td>
+                </tr>
+                <tr>
                   <td class="tdtext"><label for="startup-view">起動時の表示</label></td>
                   <td>
                     <select id="startup-view" aria-describedby="startup-view-error">
@@ -17638,7 +17642,7 @@ function validateFullBuild(data, job) {
 }
 
 async function loadFullBuild(option) {
-  const response = await fetch(`./data/full-builds/${option.value}.json`);
+  const response = await fetch(`./data/full-builds/${option.value}.json`, {integrity:option.dataset.integrity || ""});
   if (!response.ok) throw Error('ビルドを取得できません');
   const data = await response.json();
   validateFullBuild(data, Number(option.dataset.job));
@@ -18091,7 +18095,23 @@ function quickQuestions(data) {
   return steps;
 }
 
-function bindBuildViews(showBuild) {
+function bindBuildViews(showBuild, restored) {
+  const model = new Option('霊術師 Lv1250', 'soulbringer-wind-1250');
+  model.dataset.job = '16';
+  model.dataset.integrity = 'sha256-5sruSnBM2lLB1wXVg+wJqYOFU/B0tWBW6Ij39bmdGsk=';
+  const signature = () => JSON.stringify({...buildSnapshot(), saved:undefined});
+  const initial = restored ? null : signature();
+  function equipSpirit(fromStart) {
+    let fresh = false;
+    try {
+      fresh = fromStart && initial === signature() && !suppressAutosave &&
+        !localStorage.getItem(SESSION_KEY) && !localStorage.getItem(MANUAL_SESSION_KEY);
+    } catch { /* Keep the confirmation when storage is unavailable. */ }
+    showBuild(model, {fixed:true, immediate:fresh, finish:() => openTab('item')});
+  }
+  $('settings-spirit').disabled = false;
+  $('settings-spirit').addEventListener('click', () => equipSpirit(false));
+
   const root = document.documentElement;
   const picker = $('quick-job');
   const builds = $('full-build-select');
@@ -18144,7 +18164,9 @@ function bindBuildViews(showBuild) {
       document.querySelector('.equip-grid-frame').scrollIntoView({block:'nearest'});
     });
     resume.id = 'quick-edit';
-    screen('キャラビルド', [create, resume], 'start', focus);
+    const spirit = button('ワンクリック装備', model.textContent, () => equipSpirit(true));
+    spirit.id = 'quick-spirit';
+    screen('キャラビルド', [create, resume, spirit], 'start', focus);
     renderQuickItems();
   }
 
@@ -18351,14 +18373,17 @@ function bindFullBuildEvents() {
       row.textContent = text;
       return row;
     }));
-    apply.textContent = guide ? '完成して詳細表示' : '適用';
-    $('full-build-enhance').checked = !!guide;
+    apply.textContent = guide && !guide.fixed ? '完成して詳細表示' : '適用';
+    $('full-build-enhance').parentElement.style.display = guide?.fixed ? 'none' : '';
+    $('full-build-enhance').checked = !!guide && !guide.fixed;
+    $('full-build-inventory').disabled = !!guide?.fixed;
     $('full-build-title').textContent = option.textContent;
-    $('full-build-inventory').value = 'add';
+    $('full-build-inventory').value = guide?.fixed ? 'replace' : 'add';
     status.textContent = '';
     $('full-build-status').textContent = '';
     $('quick-status').textContent = '';
     dialog.showModal();
+    if (guide?.immediate) apply.click();
   }
   cancel.addEventListener('click', () => dialog.close());
   dialog.addEventListener('cancel', (event) => {
@@ -26245,7 +26270,7 @@ async function main() {
 
   marketShopUI = mountMarketShop({ root: $('market-shop'), shop: marketShop, getRecord: id => Item.get(id), loader, inventory });
   const showBuild = bindFullBuildEvents();
-  bindBuildViews(showBuild);
+  bindBuildViews(showBuild, !!auto);
   bindSessionHistory();
   document.documentElement.classList.remove('restoring');
 }
