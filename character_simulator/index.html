@@ -1569,6 +1569,13 @@
       .sim-main-content:has(> :is([data-tab="damage"], [data-tab="pet"]).is-active) { margin-left: 0; }
       .damage-tab-layout { grid-template-columns: minmax(0, 1fr); }
     }
+    #duel { margin-bottom: 8px; overflow-wrap: anywhere; }
+    #duel select { max-width: 100%; }
+    #duel input { width: 6em; }
+    #duel [hidden], #duel-classic[hidden] { display: none !important; }
+    #duel-sides { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit,minmax(min(100%,260px),1fr)); }
+    #duel-sides section { min-width: 0; padding: 8px; background: #0003; }
+    #duel output { display: block; color: #ffd070; margin-top: 6px; }
     .damage-panel {
       background: #1a1610;
       border: 1px solid #5b3d12;
@@ -5598,7 +5605,24 @@
           </div>
 
           <div class="tab-pane" data-tab="pvp">
-            <div class="damage-tab-layout">
+            <div class="damage-panel" id="duel">
+              <button type="button" id="duel-open">対戦相手のJSONを選択</button>
+              <input hidden type="file" id="duel-file" accept=".json,application/json">
+              <button type="button" id="duel-clear" hidden>解除</button>
+              <span role="status" id="duel-status"></span>
+              <div id="duel-fill" hidden>
+                <label>相手の職業 <select id="duel-job"></select></label>
+                <label>Lv <input type="number" id="duel-level" min="1" max="2000"></label>
+                <div id="duel-stats"></div>
+                <button type="button" id="duel-apply">反映</button>
+              </div>
+              <div id="duel-match" hidden>
+                <details><summary id="duel-summary"></summary><div id="duel-items"></div></details>
+                <label>フィールド <select id="duel-map"><option>補正なし</option></select></label>
+                <div id="duel-sides"></div>
+              </div>
+            </div>
+            <div id="duel-classic" class="damage-tab-layout">
               <div class="damage-panel">
                 <h4>スキルダメージ</h4>
                 <label class="damage-auto-toggle" style="float:none; display:inline-flex; margin:0 0 6px 0;">
@@ -5915,6 +5939,9 @@ import { calcOpValue, applyOpToSTTemp, aggregateAllOpsForItem } from './lib/op_c
 import { npcSource, buildNpcopSlot, npcEffect, renderNpcopControls, npcAttachment, npcAttachmentIssue, isNpcopSlot, validateNpcAttachments, removeOptionAt, optionSearchGroup } from './lib/npcop_enhancement.js';
 import { getEffectiveLv, PRIMARY_STAT_IDS } from './lib/character.js';
 import { computeAbilities } from './lib/abilities.js';
+import { bindDuel } from './lib/pvp_duel.js';
+let refreshDuel;
+const duelFrame = window !== parent && location.hash === '#opponent';
 import { buildPvpProfile } from './lib/pvp_profile.js';
 import { createIncomingDamageCalculator } from './lib/incoming_damage.js';
 import { createFirstAidCalculator } from './lib/first_aid.js?v=a88adccb02b6';
@@ -10391,6 +10418,7 @@ async function recalcAllNow({ trialValues = false, strict = false, preview, vali
   const pvpStats = supportSettings?.pvpStats(neutralStats) ?? neutralStats;
   const neutralAbilities_sokomin = computeAbilitiesWithOmni(ch, { ...f, equipped: neutralStats }, equipped, loader);
   lastPvpProfile = buildPvpProfile({ ...ch, realLv: getEffectiveLv(ch) }, pvpStats, neutralAbilities_sokomin);
+  refreshDuel?.();
 
   if (grace.hit && grace.id === 2) grace.hpMax = ab.hpMax;
   IncomingDamageCalc.syncFromCharacter(f.equipped, wisdomBonus, ATTR_RESIST_CAP);
@@ -12057,7 +12085,7 @@ function refreshJsonText(data) {
 }
 
 function scheduleAutosave() {
-  if (suppressAutosave) return;
+  if (duelFrame || suppressAutosave) return;
   recordHistory();
   if (!$('json-text-panel').hidden) $('session-json-text').value = '';
   clearTimeout(autosaveTimer);
@@ -25883,7 +25911,7 @@ async function main() {
   bindStatPopups();
   Supplies.init();
   bindSkillPanels();
-  bindSessionEvents();
+  if (!duelFrame) bindSessionEvents();
   bindSettingsEvents();
   bindPresetEvents();
   bindInventoryGridEvents();
@@ -25950,6 +25978,35 @@ async function main() {
     EquipmentOptimizer.init();
   };
   
+  if (duelFrame) {
+    await Promise.all([scrollReady, seirenReady, costumeReady]);
+    const policy = document.createElement('meta');
+    policy.httpEquiv = 'Content-Security-Policy';
+    policy.content = "script-src 'self'; img-src data: blob:; frame-src 'none'; form-action 'none'; connect-src 'self'";
+    document.head.append(policy);
+    window.resolveOpponent = async input => {
+      const data = structuredClone(input);
+      const prepared = await prepareSnapshot(data);
+      if (prepared.calculationDataFailures.length) throw Error(prepared.calculationDataFailures.join('・') + 'の読込失敗');
+      const c = prepared.parsed.character;
+      c.base = { ...computeBaseStatFloor(c.job, c.realLv, loader), ...c.base };
+      c.rebirth ??= 0;
+      await applySnapshot(data, prepared, { strict: true, deferSkillFrame: true });
+      for (const inv of inventory.items()) {
+        if (!inv.equippedSlot) continue;
+        const item = await Item.get(inv.itemId);
+        const validSlot = resolveItemPart(item) === 9
+          ? /^ring_[0-9]$/.test(inv.equippedSlot)
+          : resolveEquipSlot(item, readCharacter()) === inv.equippedSlot;
+        if (!validSlot || !inv.canEquip) throw Error(stripGameTags(item.name) + '：装備位置・装備条件を確認してください');
+      }
+      const rows = await buildEquipmentReportRows(readCharacter());
+      if (rows.length !== data.inventory.filter(i => i.equippedSlot).length) throw Error('装備位置の重複または不一致');
+      return { profile: lastPvpProfile, rows };
+    };
+    return;
+  }
+  refreshDuel = bindDuel(() => lastPvpProfile, STAT_KEYS, POINTS_STAT_LABEL);
   let auto;
   try {
     auto = await loadBrowser(SESSION_KEY);
@@ -27131,7 +27188,9 @@ function initEnhanceTab() {
   renderEditInventoryGrid().catch(() => {  });
 }
 
-main().catch((err) => {
+const startupReady = main();
+if (duelFrame) window.opponentReady = startupReady;
+startupReady.catch((err) => {
   document.documentElement.classList.remove('restoring');
   console.error(err);
   document.body.insertAdjacentHTML('beforeend',
