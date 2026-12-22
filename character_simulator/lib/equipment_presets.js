@@ -156,3 +156,14 @@ export async function equipEquipmentPreset({ prepared, inventory, canEquip, reca
     throw error;
   }
 }
+
+export function comparisonValues(a, b, key, unit, goal) {
+  const damage = key === 'expected' || key === 'dps';
+  const mismatch = damage && (!a?.context || a.context !== b?.context);
+  const [x, y] = [a, b].map(side => {
+    const value = side?.values?.[key];
+    return mismatch || !Number.isFinite(value) ? null : unit === '%' ? value : Math.round(value);
+  });
+  const gap = value => value == null || !Number.isFinite(goal) ? null : value - goal;
+  return [x, y, x == null || y == null ? null : y - x, gap(x), gap(y)];
+}

@@ -1,3 +1,4 @@
+import { comparisonValues } from './equipment_presets.js';
 import { resolveEquipSlot, resolveItemPart } from './slot_resolver.js';
 
 const PAGE = 84;
@@ -28,17 +29,6 @@ function revealSelectedTab(tabs) {
   const box = active.getBoundingClientRect(), area = tabs.getBoundingClientRect();
   if (box.right > area.right) tabs.scrollLeft += box.right - area.right;
   else if (box.left < area.left) tabs.scrollLeft += box.left - area.left;
-}
-
-function comparisonValues(a, b, key, unit, goal) {
-  const damage = key === 'expected' || key === 'dps';
-  const mismatch = damage && (!a?.context || a.context !== b?.context);
-  const [x, y] = [a, b].map(side => {
-    const value = side?.values?.[key];
-    return mismatch || !Number.isFinite(value) ? null : unit === '%' ? value : Math.round(value);
-  });
-  const gap = value => value == null || !Number.isFinite(goal) ? null : value - goal;
-  return [x, y, x == null || y == null ? null : y - x, gap(x), gap(y)];
 }
 
 const comparisonFields = [
@@ -344,17 +334,19 @@ function enhancementDialog(enhance, opener) {
   update();
 }
 
-function comparisonDialog(sets, active, compare) {
+function comparisonDialog(sets, active, compare, opener) {
   const modal = document.createElement('dialog');
   modal.className = 'inv-compare';
   modal.setAttribute('aria-label', '装備セット比較');
   modal.innerHTML = `<header>装備セット比較<button autofocus>閉じる</button></header>
     <div><label><span></span><select aria-label="比較元"></select></label> → <label><span></span><select aria-label="比較先"></select></label></div>
     <label class="inv-compare-mode"><input type="checkbox"> 条件を満たす装備だけで比較</label>
-    <p role="status"></p><table><thead><tr><th>項目</th><th>比較元</th><th>比較先</th><th>差</th></tr></thead><tbody></tbody></table>`;
+    <p role="status"></p><table><thead><tr><th>項目</th><th>比較元</th><th>比較先</th><th>差</th><th>目標</th></tr></thead><tbody></tbody></table>`;
   const [left, right] = modal.querySelectorAll('select');
   const validOnly = modal.querySelector('input');
   const status = modal.querySelector('p'), body = modal.querySelector('tbody');
+  const headings = modal.querySelector('thead tr').cells;
+  const goals = new Map();
   let revision = 0;
   async function update() {
     const run = ++revision;
@@ -379,15 +371,36 @@ function comparisonDialog(sets, active, compare) {
       const rows = a?.values || b?.values;
       if (!rows) return;
       body.closest('table').hidden = false;
-      for (const label of Object.keys(rows)) {
-        const row = body.insertRow();
-        row.insertCell().textContent = label;
-        const x = Number.isFinite(a?.values?.[label]) ? Math.round(a.values[label]) : null;
-        const y = Number.isFinite(b?.values?.[label]) ? Math.round(b.values[label]) : null;
-        const delta = x == null || y == null ? null : y - x;
-        for (const n of [x, y, delta]) row.insertCell().textContent = n == null ? '—' : n.toLocaleString('ja-JP');
-        if (delta) row.lastChild.className = delta > 0 ? 'gain' : 'loss';
-        if (delta > 0) row.lastChild.prepend('+');
+      for (const [key, label, unit = '', editable] of comparisonFields) {
+        const { row, cells, suffix, format } = comparisonRow(body, headings, a, b, key, label, unit);
+        if (!editable) {
+          row.insertCell();
+          continue;
+        }
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.step = unit ? 'any' : '1';
+        input.setAttribute('aria-label', label + 'の目標' + unit);
+        input.value = goals.get(key) ?? '';
+        const target = row.insertCell();
+        target.dataset.label = headings[4].textContent;
+        target.append(input);
+        function updateGoal() {
+          const goal = input.validity.valid ? input.valueAsNumber : NaN;
+          goals.set(key, input.value);
+          const gaps = comparisonValues(a, b, key, unit, goal).slice(3);
+          gaps.forEach((gap, i) => {
+            cells[i].querySelector('small')?.remove();
+            if (gap == null) return;
+            const note = document.createElement('small');
+            const n = Number(gap.toFixed(6));
+            note.className = n < 0 ? 'loss' : 'gain';
+            note.textContent = n === 0 ? '達成' : (n < 0 ? '不足' : '超過') + format(Math.abs(n)) + suffix;
+            cells[i].append(note);
+          });
+        }
+        input.oninput = updateGoal;
+        updateGoal();
       }
     } catch (error) {
       if (run === revision) status.textContent = error.message;
@@ -401,7 +414,10 @@ function comparisonDialog(sets, active, compare) {
   right.value = active;
   validOnly.onchange = update;
   modal.querySelector('button').onclick = () => modal.close();
-  modal.onclose = () => modal.remove();
+  modal.onclose = () => {
+    modal.remove();
+    if (opener.isConnected) opener.focus();
+  };
   document.body.append(modal);
   modal.showModal();
   update();
@@ -475,7 +491,7 @@ export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, sa
     trial.onclick = () => enhancementDialog(enhance, trial);
     find('[data-set=compare]').onclick = () => {
       const { sets, active } = inventory.groups;
-      comparisonDialog(sets, active, compare);
+      comparisonDialog(sets, active, compare, find('[data-set=compare]'));
     };
     find('[data-set=equip]').onclick = async () => {
       if (busy) return;

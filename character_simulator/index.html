@@ -832,7 +832,7 @@
     }
     .inv-tools output:not(:empty) { display:block; margin-top:4px; color:#ffe4a6; overflow-wrap:anywhere; }
     .inv-tools [data-set=equip]:enabled { border-color:#dba65a; background:#654019; }
-    .inv-compare { box-sizing:border-box; width:min(480px,96vw); max-height:92dvh; padding:12px; border:1px solid #ad843f; border-radius:6px; background:#20170f; color:#fff1cd; font:14px/1.45 sans-serif; }
+    .inv-compare { box-sizing:border-box; width:min(610px,96vw); max-height:92dvh; padding:12px; border:1px solid #ad843f; border-radius:6px; background:#20170f; color:#fff1cd; font:14px/1.45 sans-serif; }
     .inv-enhance { width:min(610px,96vw); }
     @media (max-width:700px) {
     .inv-enhance { font-size:14px; }
@@ -892,6 +892,10 @@
     .inv-compare :is(th,td) { text-align:right; padding:4px; }
     .inv-compare :is(th,td):first-child { text-align:left; }
     .inv-compare :is(thead,tr:nth-child(even)) { background:#392b1a; }
+    .inv-compare small { display:block; font-size:0.9em; }
+    .inv-compare input[type=number] { box-sizing:border-box; width:clamp(54px,15vw,92px); background:#160f09; color:inherit; border:1px solid #ad843f; border-radius:3px; padding:4px; text-align:right; font:inherit; appearance:textfield; }
+    .inv-compare input::-webkit-inner-spin-button { appearance:none; }
+    .inv-compare input:invalid { border-color:#ffa58a; }
     .inv-compare .gain { color:#99eac0; }
     .inv-compare .loss { color:#ffa58a; }
     @media (max-width:480px) {
@@ -2911,7 +2915,25 @@
     .guild-flag-value { color: #00ff66; white-space: nowrap; text-align: right !important; }
     @media (max-width: 900px) { .guild-tab-layout { grid-template-columns: 1fr; } }
     @media (max-width: 640px) { .guild-statue-grid { grid-template-columns: 1fr; } }
-  </style>
+    .inv-compare p { overflow-wrap:anywhere; }
+  @media (max-width:700px) {
+    .inv-compare { font-size:14px; }
+    .inv-compare button, .inv-compare input[type=number] { min-height:36px; }
+    .inv-compare table:not([hidden]), .inv-compare tbody { display:block; }
+    .inv-compare thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
+    .inv-compare tbody tr {
+      display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:6px;
+      border-top:1px solid #886634; overflow-wrap:anywhere;
+    }
+    .inv-compare td:first-child { grid-column:1/-1; color:#ffd784; font-weight:bold; }
+    .inv-compare td[data-label]::before {
+      content:attr(data-label); display:block; color:#dbbc82; font-size:12px;
+    }
+    .inv-compare td:last-child { grid-column:1/-1; display:flex; align-items:center; justify-content:flex-end; gap:8px; }
+    .inv-compare td:last-child:empty { display:none; }
+    .inv-compare td input[type=number] { width:9em; max-width:70%; }
+  }
+</style>
 <style>
   .full-build-controls, .full-build-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .full-build-controls { margin-top: 8px; }
@@ -5973,13 +5995,13 @@
     "./lib/incoming_damage.js": "./lib/incoming_damage.js?v=92df23f085a7",
     "./lib/map_monster_modifiers.js": "./lib/map_monster_modifiers.js?v=afa61339fbdf",
     "./lib/secret_map.js": "./lib/secret_map.js?v=85a2042d888a",
-    "./lib/equipment_presets.js": "./lib/equipment_presets.js?v=e2f681a977f8",
+    "./lib/equipment_presets.js": "./lib/equipment_presets.js?v=d95d1f78434e",
     "./lib/guild.js": "./lib/guild.js?v=2d54635a29b9",
     "./lib/market_shop.js": "./lib/market_shop.js?v=0e1c47f8fb47",
     "./lib/market_shop_search.js": "./lib/market_shop_search.js?v=b5196a3aac87",
     "./lib/market_shop_search_ui.js": "./lib/market_shop_search_ui.js?v=40c73e31005d",
     "./lib/inventory.js": "./lib/inventory.js?v=224cc3516bc2",
-    "./lib/inventory_view.js": "./lib/inventory_view.js?v=f4e07fa59b61",
+    "./lib/inventory_view.js": "./lib/inventory_view.js?v=719f4910a2f0",
     "./lib/persistence.js": "./lib/persistence.js?v=f336d5a352db",
     "./lib/stat_aggregator.js": "./lib/stat_aggregator.js?v=7239d80c5d57",
     "./lib/op_convert.js": "./lib/op_convert.js?v=e105e92c675d",
@@ -10077,7 +10099,6 @@ async function recalcAllNow({ trialValues = false, strict = false, preview, vali
     if (validateSet && validOnly && !validEquipment.length) return { excluded, total: equipped.length };
     const ab = computeAbilitiesWithOmni(ch, f, validEquipment, loader);
     const damage = DamageCalc.compare(ch, f, ab, barrelAttackPct, summarizeActiveScrolls(validEquipment));
-    if (trialValues) {
       const ATTR_RESIST_CAP  = Math.min(90, (Number(f.equipped.__attrResistCap) || 90) + (Number(f.equipped.fieldAttrCapResist) || 0));
       const resistance = k => (f.equipped['attr' + k + 'Resist'] || 0) + wisdomBonus;
       const ATKSPD_BASE = 20;
@@ -10088,19 +10109,13 @@ async function recalcAllNow({ trialValues = false, strict = false, preview, vali
       const supported = [75, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180].includes(weaponSpeedCs);
       const sec = weaponSpeedCs / 100;
       const frame = supported ? (100 + atkTotal > 0 ? Math.floor(Math.floor(16 * sec) * 100 / (100 + atkTotal)) : 0) : null;
-        return { excluded, total: equipped.length, skill: damage.skill, context: damage.skill, values: {
+        return { excluded, total: equipped.length, skill: damage.skill, context: damage.context, values: {
           expected: damage.expected, dps: damage.dps, hpMax: ab.hpMax, cpMax: ab.cpMax,
           atkMin: ab.atkMin, atkMax: ab.atkMax, def: ab.def, skillLv: f.equipped.skillLv || 0,
           hit: f.equipped.hit ?? 0, atkspd: atkTotal, frame,
           ...Object.fromEntries(ATTR_KEYS.map(k => ['attr' + k + 'Resist', Math.min(ATTR_RESIST_CAP, resistance(k))])),
           ...Object.fromEntries(STAT_KEYS.map(key => [key, f.equipped[key] || 0])),
         } };
-    }
-    return { excluded, total: equipped.length, skill: damage.skill, values: {
-      '期待値': damage.expected, DPS: damage.dps, HP: ab.hpMax, CP: ab.cpMax,
-      '最小攻撃': ab.atkMin, '最大攻撃': ab.atkMax, '防御': ab.def, 'スキル＋': f.equipped.skillLv || 0,
-      ...Object.fromEntries(STAT_KEYS.map(key => [STAT_LABEL[key], f.equipped[key] || 0])),
-    } };
   }
   const resistTds  = document.querySelectorAll('#resist-row td');
   const absorbTds  = document.querySelectorAll('#absorb-row td');
@@ -25544,6 +25559,7 @@ const DamageCalc = (() => {
     const result = engine.getLastResult();
     const name = $('damage-skill-select').selectedOptions[0]?.textContent;
     return { skill: result ? name : name + '（ダメージ計算対象外）',
+      context: result && JSON.stringify([currentJobId, getState(), target, getCurrentMapSubInfo()]),
       expected: result?.expected, dps: result?.dps ?? result?.dpsPerHit };
   }
 
