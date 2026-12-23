@@ -50,9 +50,10 @@ export function createShopSearch({ fetcher = (...args) => fetch(...args), dataRo
             if (typeof row.display_name !== 'string' || row.display_name.length > 1000 || typeof row.item_type !== 'string') throw Error('商品名が不正です');
             if (!normalized(row.display_name + ' ' + row.item_type).includes(term)) continue;
             const source = parseShopUrl(`https://sokomin.github.io/market/item-detail.html?${new URLSearchParams({server,date:chosen,key:row.item_key,id:row.id})}`);
-            if (!Number.isSafeInteger(row.price?.amount) || row.price.amount < 0 || !['ingot','gold'].includes(row.price.currency) || !Number.isSafeInteger(row.quantity) || row.quantity < 1 || !Number.isInteger(row.item_id)) throw Error('商品の価格・個数が不正です');
-            const gold = row.price.amount * (row.price.currency === 'ingot' ? 100000000 : 1);
-            if (!Number.isSafeInteger(gold)) throw Error('商品価格が大きすぎます');
+            const missing = row.price?.amount == null;
+            if ((!missing && (!Number.isSafeInteger(row.price.amount) || row.price.amount < 0 || !['ingot','gold'].includes(row.price.currency))) || !Number.isSafeInteger(row.quantity) || row.quantity < 1 || !Number.isInteger(row.item_id)) throw Error('商品の価格・個数が不正です');
+            const gold = missing ? null : row.price.amount * (row.price.currency === 'ingot' ? 100000000 : 1);
+            if (!missing && !Number.isSafeInteger(gold)) throw Error('商品価格が大きすぎます');
 
             if (typeof row.variant_key === 'string' && /^[a-f0-9]{64}$/.test(row.variant_key)) {
               const identity = JSON.stringify([row.variant_key, row.item_id, row.item_key, row.display_name, row.item_type, gold, row.quantity]);
@@ -63,7 +64,7 @@ export function createShopSearch({ fetcher = (...args) => fetch(...args), dataRo
           }
         }
       }
-      items.sort((a,b) => b.source.date.localeCompare(a.source.date) || a.name.localeCompare(b.name,'ja') || a.gold-b.gold || a.source.id.localeCompare(b.source.id));
+      items.sort((a,b) => b.source.date.localeCompare(a.source.date) || a.name.localeCompare(b.name,'ja') || (a.gold || Infinity)-(b.gold || Infinity) || a.source.id.localeCompare(b.source.id));
       return { items, dates, date:choice };
     },
   };

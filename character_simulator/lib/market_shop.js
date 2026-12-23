@@ -296,7 +296,25 @@ export function createShop({ inventory, restore, recalculate, changed, sourceOpt
   const seirenData = () => seirenDataPromise ||= (sourceOptions.loadSeirenData || loadShopSeirenData)().catch(error => { seirenDataPromise = null; throw error; });
   let scrollDataPromise;
   const scrollData = () => scrollDataPromise ||= (sourceOptions.loadScrollData || loadShopScrollData)().catch(error => { scrollDataPromise = null; throw error; });
+  async function prepare(product, record, loader, isCurrent, revision = generation) {
+    const data = product.detail.smelting_level > 0 ? await seirenData() : undefined;
+    if (revision !== generation || !isCurrent()) fail('購入を中断しました');
+    const scrolls = product.detail.groups.some(group => group.name === '魔力注入') ? await scrollData() : undefined;
+    if (revision !== generation || !isCurrent()) fail('購入を中断しました');
+    const entry = detailToShopEntry(product.detail,record,loader,data,scrolls);
+    const inv = await restore(entry);
+    if (!inv || revision !== generation || !isCurrent()) fail('購入を中断しました');
+    restoreShopAvailability(inv, entry);
+    restoreShopBf(inv, entry);
+    restoreShopNx(inv, entry);
+    restoreShopNative(inv, entry);
+    restoreShopNonstandard(inv, entry,loader);
+    restoreShopSeiren(inv,entry,loader);
+    restoreShopGameCorrections(inv,entry);
+    return inv;
+  }
   return {
+    prepare,
     snapshot: () => JSON.parse(JSON.stringify(ledger)),
     reset(rows = []) {
       if (!Array.isArray(rows) || rows.length > 84) fail('露店の保存形式が不正です');
@@ -353,20 +371,8 @@ export function createShop({ inventory, restore, recalculate, changed, sourceOpt
           const character = { job, gender };
           return isJobAllowed(record, character) && (resolveItemPart(record) === 9 || resolveEquipSlot(record, character));
         })) fail('このアイテムは装備できません');
-        const data = product.detail.smelting_level > 0 ? await seirenData() : undefined;
+        inv = await prepare(product, record, loader, isCurrent, revision);
         if (revision !== generation || !isCurrent()) fail('購入を中断しました');
-        const scrolls = product.detail.groups.some(group => group.name === '魔力注入') ? await scrollData() : undefined;
-        if (revision !== generation || !isCurrent()) fail('購入を中断しました');
-        const entry = detailToShopEntry(product.detail,record,loader,data,scrolls);
-        inv = await restore(entry);
-        if (!inv || revision !== generation || !isCurrent()) fail('購入を中断しました');
-        restoreShopAvailability(inv, entry);
-        restoreShopBf(inv, entry);
-        restoreShopNx(inv, entry);
-        restoreShopNative(inv, entry);
-        restoreShopNonstandard(inv, entry,loader);
-        restoreShopSeiren(inv,entry,loader);
-        restoreShopGameCorrections(inv,entry);
         if (!inventory.add(inv)) fail('インベントリに空きがありません');
         inv.equippedSlot = null;
         await recalculate();

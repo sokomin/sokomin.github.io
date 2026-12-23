@@ -4319,8 +4319,14 @@
     <select id="shop-date" aria-label="撮影日"><option value="recent" selected>直近半年</option><option value="latest">最新</option></select>
     <button type="button" id="shop-search">検索</button>
   </div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+    <label>現在装備比 <select id="shop-stat"><option value="hpMax">最大HP</option><option value="atkMax">最大攻撃</option><option value="def">防御</option></select></label>
+    <label>交換先 <select id="shop-ring"><option value="ring_0">指1</option><option value="ring_1">指2</option><option value="ring_2">指3</option><option value="ring_3">指4</option><option value="ring_4">指5</option><option value="ring_5">指6</option><option value="ring_6">指7</option><option value="ring_7">指8</option><option value="ring_8">指9</option><option value="ring_9">指10</option></select></label>
+    <label>並び順 <select id="shop-order"><option value="date">撮影日が新しい順</option><option value="price">価格が安い順</option><option value="gain">強化量が大きい順</option><option value="value">費用対効果が高い順</option></select></label>
+    <output id="shop-progress"></output>
+  </div>
   <div id="shop-error" role="alert" style="color:#fff"></div>
-  <div style="overflow-x:auto;margin:10px 0"><table style="width:100%;border-collapse:collapse;text-align:left;color:#fff"><thead><tr><th>商品</th><th>価格</th><th>撮影日</th><th></th></tr></thead><tbody id="shop-results"></tbody></table></div>
+  <div style="overflow-x:auto;margin:10px 0"><table style="width:100%;border-collapse:collapse;text-align:left;color:#fff"><thead><tr><th>商品</th><th>価格（1本＝1億Gold）</th><th>撮影日</th><th></th></tr></thead><tbody id="shop-results"></tbody></table></div>
   <div><button type="button" id="shop-prev" disabled>前へ</button> <output id="shop-count" style="color:#fff"></output> <button type="button" id="shop-next" disabled>次へ</button></div>
   <p style="color:#fff">購入費用 <output id="shop-total" style="color:#fff">0本</output></p><ul id="shop-history" style="overflow-wrap:anywhere;color:#fff"></ul>
 </div>
@@ -6142,9 +6148,9 @@
     "./lib/secret_map.js": "./lib/secret_map.js?v=85a2042d888a",
     "./lib/equipment_presets.js": "./lib/equipment_presets.js?v=d95d1f78434e",
     "./lib/guild.js": "./lib/guild.js?v=2d54635a29b9",
-    "./lib/market_shop.js": "./lib/market_shop.js?v=0e1c47f8fb47",
-    "./lib/market_shop_search.js": "./lib/market_shop_search.js?v=b5196a3aac87",
-    "./lib/market_shop_search_ui.js": "./lib/market_shop_search_ui.js?v=40c73e31005d",
+    "./lib/market_shop.js": "./lib/market_shop.js?v=e586b4af3a9e",
+    "./lib/market_shop_search.js": "./lib/market_shop_search.js?v=4e81f6ad4df8",
+    "./lib/market_shop_search_ui.js": "./lib/market_shop_search_ui.js?v=df0f48dacc5e",
     "./lib/inventory.js": "./lib/inventory.js?v=acf8d88b7f3f",
     "./lib/inventory_view.js": "./lib/inventory_view.js?v=719f4910a2f0",
     "./lib/persistence.js": "./lib/persistence.js?v=f1052f4aa83f",
@@ -6170,7 +6176,7 @@ import { setLoader, Item, Op, OpPrefix, iterateAllOps } from './lib/item_api.js'
 import { inventoryView, bindTryOn } from './lib/inventory_view.js';
 import { optionSearchValue, matchesOption } from './lib/native_option_defs.js';
 import { Inventory, newInventoryItem, equipmentCost } from './lib/inventory.js';
-import { planEquipmentSet, presetsForJob, defaultPresetForJob, validateEquipmentPresets, distributeEquipmentPreset, equipEquipmentPreset } from './lib/equipment_presets.js';
+import { comparisonValues, planEquipmentSet, presetsForJob, defaultPresetForJob, validateEquipmentPresets, distributeEquipmentPreset, equipEquipmentPreset } from './lib/equipment_presets.js';
 import { SLOT_DEFINITIONS } from './lib/preset_codec.js';
 import { resolveEquipSlot, resolveItemPart, optionEquipKind } from './lib/slot_resolver.js';
 import { makeItem, seirenUnlockedCount } from './lib/make_item.js';
@@ -7875,6 +7881,7 @@ function buildOpSearchIndex() {
     }
   }
   opSearchIndex.sort((a, b) => a.familyId - b.familyId || a.sortid - b.sortid);
+  for (const state of Object.values(opFilters)) state.populateIfOpen();
 }
 
 const opFilters = {};
@@ -7910,7 +7917,7 @@ function initOpFilters(id, prefix, render) {
     minimum.placeholder = '固定下限';
     refresh();
   };
-  panel.addEventListener('focusin', () => {
+  const populate = () => {
     if (effect.options.length > 1) return;
     if (!opSearchIndex.length) return;
     prepareOpFilters();
@@ -7925,7 +7932,11 @@ function initOpFilters(id, prefix, render) {
       effect.add(new Option(name + (entry.roll ? ' (' + entry.roll.unit + ')' : '') + ' #' + entry.familyId, entry.effectKey));
     }
     for (const kind of kinds) part.add(new Option(kind, kind));
-  });
+  };
+  const details = panel.parentElement;
+  state.populateIfOpen = () => { if (details.open) populate(); };
+  details.addEventListener('toggle', state.populateIfOpen);
+  panel.addEventListener('focusin', populate);
 }
 
 function filteredOpSearch(query, idx, prefix = '') {
@@ -9395,7 +9406,7 @@ async function renderInventoryGrid() {
   }
 }
 
-async function prepareTryOn(candidate) {
+async function prepareTryOn(candidate, detached = false) {
   hideItemDetailPopup();
   if (recalcDebounce != null) {
     clearTimeout(recalcDebounce);
@@ -9407,7 +9418,7 @@ async function prepareTryOn(candidate) {
   const character = readCharacter();
   const original = new Map([...inventory.items()].map(inv => [inv, inv.equippedSlot]));
   function check() {
-    if (inventory.get(candidate.slotIndex) !== candidate || candidate.equippedSlot ||
+    if ((!detached && inventory.get(candidate.slotIndex) !== candidate) || candidate.equippedSlot ||
         initial !== signature() || [...original].some(([inv, slot]) =>
           inventory.get(inv.slotIndex) !== inv || inv.equippedSlot !== slot))
       throw Error('装備や条件が変更されました。もう一度試着してください');
@@ -10357,6 +10368,7 @@ async function recalcAllNow({ trialValues = false, strict = false, preview, vali
           ...Object.fromEntries(STAT_KEYS.map(key => [key, f.equipped[key] || 0])),
         } };
   }
+  marketShopUI?.recompare();
   const resistTds  = document.querySelectorAll('#resist-row td');
   const absorbTds  = document.querySelectorAll('#absorb-row td');
   const enhanceTds = document.querySelectorAll('#enhance-row td');
@@ -26853,7 +26865,19 @@ async function main() {
     void refreshItemList();
   }
 
-  marketShopUI = mountMarketShop({ root: $('market-shop'), shop: marketShop, getRecord: id => Item.get(id), loader, inventory });
+  marketShopUI = mountMarketShop({ root: $('market-shop'), shop: marketShop, getRecord: id => Item.get(id), loader,
+    async compare(candidate, ring, live) {
+      candidate.slotIndex = inventory.findEmptySlot() ?? INVENTORY_MAX;
+      candidate.equippedSlot = null;
+      const {options} = await prepareTryOn(candidate, true);
+      const target = options.find(o => !o.slot.startsWith('ring_') || o.slot === ring);
+      if (!target || target.disabled) return null;
+      const result = await target.preview(live);
+      if (!result) return null;
+      return Object.fromEntries(['hpMax','atkMax','def'].map(key =>
+        [key, comparisonValues(result.current, result.after, key, '')[2]]));
+    }
+  });
   const showBuild = bindFullBuildEvents();
   bindBuildViews(showBuild, !!auto);
   bindSessionHistory();
