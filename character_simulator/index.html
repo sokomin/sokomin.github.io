@@ -94,6 +94,24 @@
       background: transparent; text-align: left;
     }
     .restoring .sim-frame-shell { visibility: hidden; }
+    #share-dialog { box-sizing:border-box; width:min(640px,96vw); max-width:96vw; max-height:92dvh; padding:16px; color:#302216; background:#fffbef; border:2px solid #946326; border-radius:10px; font:15px/1.5 sans-serif; }
+    #share-dialog::backdrop { background:#171006b8 }
+    #share-dialog header,#share-dialog footer { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:8px }
+    #share-dialog header { justify-content:space-between }
+    #share-dialog button { font:inherit; background:#62421e; color:white; border:0; border-radius:5px; padding:6px 10px; cursor:pointer }
+    #share-dialog button:disabled { opacity:.5 }
+    #share-dialog [role=status]:not(:empty) { margin:8px 0; color:#84340c }
+    #share-dialog textarea { width:95% }
+    :is(#share-dialog,#share-print) :is(h2,h3) { font:bold 18px/1.4 sans-serif; margin:12px 0 6px }
+    :is(#share-dialog,#share-print) section { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr)); gap:4px; padding:8px; background:#f4e8ce; overflow-wrap:anywhere }
+    :is(#share-dialog,#share-print) p { display:grid; grid-template-columns:5em 1fr; border-bottom:1px solid #dbc6a1; padding:4px; font:inherit; margin:0; overflow-wrap:anywhere; break-inside:avoid }
+    #share-return { position:fixed; inset:40% auto auto 50%; transform:translateX(-50%); background:#62421e; color:white; padding:12px; border-radius:6px; white-space:nowrap; z-index:1000 }
+    #share-print { display:none }
+    @media print {
+      html:has(#share-print),body:has(#share-print) { height:auto!important; overflow:visible!important; display:block!important; margin:0!important; padding:0!important }
+      body:has(#share-print)>:not(#share-print),#share-dialog::backdrop { display:none!important }
+      #share-print { display:block; font:10pt/1.35 sans-serif; color:black }
+    }
     #initial-spinner {
       position: fixed; top: 50%; left: 50%; z-index: 100;
       width: 32px; height: 32px; margin: -20px;
@@ -1890,6 +1908,7 @@
       .mapmon-tab-layout { grid-template-columns: 1fr; }
     }
     .mapmon-panel {
+      min-width: 0;
       background: #1a1610; border: 1px solid #5b3d12;
       padding: 6px 8px; color: #f4e7a2; font-size: 12px;
     }
@@ -2977,7 +2996,7 @@
     .sim-tab-tools { position:static; }
   }
   .view-switch { display:inline-flex; background:#2c2015; border:1px solid #95672b; border-radius:7px; padding:3px; gap:2px; }
-  .view-switch button, .quick-build button, .quick-build select {
+  .view-switch button, .quick-build button, .quick-build select, #hunt-skill, :is(#hunt-review,#solo-results) button {
     font:inherit; color:#fff3d4; background:#39291b; border:1px solid #98703b;
     border-radius:5px; padding:7px 14px; cursor:pointer; min-height:38px;
   }
@@ -2997,7 +3016,7 @@
   .quick-build { background:linear-gradient(145deg,#291d13,#100d09); color:#fff3d4; padding:20px; font:15px/1.5 sans-serif; }
   .quick-line { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; }
   .quick-build h2 { font:bold 20px/1.4 sans-serif; margin:0; color:#ffda88; }
-  .quick-build select { max-width:100%; color:#382709; background:#fff5dc; }
+  .quick-build select, #hunt-skill { max-width:100%; color:#382709; background:#fff5dc; }
   .quick-build [hidden], .sim-frame-shell:has(#quick-review:not([hidden])) .sim-character-proxy { display:none; }
   #quick-progress { width:100%; height:6px; accent-color:#f4c679; margin:5px 0 14px; }
   #quick-step { color:#ffda88; font-size:13px; }
@@ -3025,14 +3044,14 @@
   #quick-choices .book-rates button::after { content:none; }
   #quick-choices .book-rates span { font-size:12px; }
   #quick-choices .book-rate-title { margin:6px 0 0; font:inherit; color:#ffda88; }
-  .quick-build button:hover, .view-switch button:hover { background-color:#594129; border-color:#edbd65; }
+  :is(#hunt-review,#solo-results) button:hover, .quick-build button:hover, .view-switch button:hover { background-color:#594129; border-color:#edbd65; }
   :is(.quick-build,.view-switch) :focus-visible { outline:2px solid #ffa92d; outline-offset:2px; }
   .quick-footer { padding-top:12px; border-top:1px solid #755634; }
-  #hunt-panel { margin-top:12px; font-size:14px; overflow-wrap:anywhere; }
-  #hunt-panel strong, #hunt-panel a { color:#ffda88; }
-  #hunt-panel [role] { white-space:pre-line; font-variant-numeric:tabular-nums; }
+  #hunt-panel > #mapmon-detail { font-size:12px; margin-bottom:12px; }
+  #hunt-panel { font-size:14px; overflow-wrap:anywhere; }
+  #hunt-panel > strong, #hunt-panel :is(#hunt-review,#solo-results) strong, #hunt-panel :is(#hunt-review,#solo-results) a { color:#ffda88; }
+  #hunt-panel :is(#hunt-review,#solo-results) [role] { white-space:pre-line; font-variant-numeric:tabular-nums; }
   #hunt-review { margin:8px 0 12px; padding:8px; background:#211708; border:1px solid #82653a; }
-  #hunt-skill { max-width:100%; }
   #solo-results section { margin-top:8px; border-top:1px solid #82653a; padding-top:6px; }
   #solo-results .solo-heading { display:flex; gap:8px; align-items:center; padding:5px 0; }
   #solo-results .solo-heading img { object-fit:contain; background:#241b10; border:1px solid #82653a; border-radius:6px; }
@@ -3040,9 +3059,9 @@
   #solo-results > details { border-top:1px solid #82653a; margin-top:6px; }
   #solo-results > details > summary::after { content:'＋'; margin-left:auto; }
   #solo-results > details[open] > summary::after { content:'−'; }
-  #hunt-panel summary { cursor:pointer; color:#aee1fa; }
-  #hunt-panel label { display:inline-flex; gap:5px; margin:3px; align-items:center; flex-wrap:wrap; }
-  #hunt-panel input { width:9em; color:#302010; background:#fff6dc; }
+  #hunt-panel :is(#hunt-review,#solo-results) summary { cursor:pointer; color:#aee1fa; }
+  #hunt-panel :is(#hunt-review,#solo-results) label { display:inline-flex; gap:5px; margin:3px; align-items:center; flex-wrap:wrap; }
+  #hunt-panel :is(#hunt-review,#solo-results) input { width:9em; color:#302010; background:#fff6dc; }
   #quick-items { display:flex; flex-wrap:wrap; gap:4px; }
   #quick-items:not(:empty) { margin-top:12px; }
   #quick-items img { width:32px; height:32px; border:1px solid #785734; background:#080705; }
@@ -3186,7 +3205,7 @@
           document.getElementById('history-error').textContent = 'シミュレーターを読み込めませんでした。';
         }, { once: true });
         try {
-          if (localStorage.getItem('rs-character-simulator.session.v1')) document.documentElement.classList.add('restoring');
+          if (!/^#share(?:=|$)/.test(location.hash) && localStorage.getItem('rs-character-simulator.session.v1')) document.documentElement.classList.add('restoring');
         } catch {}
       </script>
       <div class="sim-frame-shell">
@@ -3448,13 +3467,6 @@
             <button type="button" id="quick-reset">最初に戻る</button>
           </div>
           <div id="quick-items"></div>
-          <div id="hunt-panel">
-            <strong>試算スキル</strong>
-            <select id="hunt-skill" aria-label="狩場・ソロ討伐の試算スキル"></select>
-            <div id="hunt-review"></div>
-            <strong>ソロ討伐の目安</strong>
-            <div id="solo-results"></div>
-          </div>
         </section>
         <div class="sim-main-content">
 
@@ -4247,6 +4259,9 @@
                   <div class="session-tools">
                     <button id="btn-save-file" title="現在のキャラ + インベントリを .json として保存">📥 ファイル保存</button>
                     <button id="btn-json-text" aria-expanded="false" aria-controls="json-text-panel">JSON本文を表示</button>
+                    <button id="btn-share">共有</button>
+                    <button id="btn-open-share">共有JSONを開く</button>
+                    <input type="file" id="share-file" accept=".json,application/json" hidden>
                     <button id="btn-export-excel" title="現在の装備構成・ステータス・装備外補正を .xlsx レポートとして保存">📊 Excelレポート出力</button>
                     <button id="btn-load-file" title=".json を読み込んで現状に置き換え">📤 ファイル読込</button>
                     <span style="border-left:1px solid #8b6a28; height:14px; margin:0 2px;"></span>
@@ -5904,9 +5919,16 @@
 
               
               <div class="mapmon-panel">
-                <h4>モンスター詳細</h4>
-                <div id="mapmon-detail">
-                  <div class="mapmon-empty">モンスターを選択してください</div>
+                <div id="hunt-panel">
+                  <strong>試算スキル</strong>
+                  <select id="hunt-skill" aria-label="狩場・ソロ討伐の試算スキル"></select>
+                  <div id="hunt-review"></div>
+                  <h4>モンスター詳細</h4>
+                  <div id="mapmon-detail">
+                    <div class="mapmon-empty">モンスターを選択してください</div>
+                  </div>
+                  <strong>ソロ討伐の目安</strong>
+                  <div id="solo-results"></div>
                 </div>
               </div>
 
@@ -6091,7 +6113,7 @@
 }
 </script>
 <script type="module">
-import { createHunt } from './lib/hunt95.js';
+import { createHunt } from './lib/hunt95.js?v=36576d7a';
 import { createSoloReview } from './lib/solo95.js';
 import { createShop, restoreShopAvailability, serializeShopAvailability, restoreShopBf, serializeShopBf, renderShopBfEditor, restoreShopNx, serializeShopNx, preserveShopNx, renderShopNxSelection, shopSeirenFamily, shopItemRecord, restoreShopNative, serializeShopNative, preserveShopNative, restoreShopNonstandard, serializeShopNonstandard, restoreShopSeiren, serializeShopSeiren, renderShopGameNative, restoreShopGameCorrections, serializeShopGameCorrections } from './lib/market_shop.js';
 import { mountMarketShop } from './lib/market_shop_search_ui.js';
@@ -14841,7 +14863,10 @@ function bindTabBar() {
         OmniSkill.rerender();
       }
       if (tab === 'pvp')      updatePvpCalculator();
-      if (tab === 'mapmon')   initMapMonsterTab();
+      if (tab === 'mapmon') {
+        initMapMonsterTab();
+        queueHuntReview();
+      }
     });
   });
   syncSelectedTab(buttons.find((button) => button.classList.contains('is-active')));
@@ -17571,8 +17596,66 @@ function bindNamedBuilds() {
   if ($('named-builds').closest('.is-active')) refresh();
 }
 
+const isShareLink = () => /^#share(?:=|$)/.test(location.hash);
+const shareStats = () => buildStatReportRows(readCharacter()).slice(0,11).map(row=>row.final);
+const shareApi = {
+  job:jobNameById, gender:genderForJobName, slots:reportEquipmentSlotEntries, prefix:reportPrefixName,
+  async items(entries) {
+    if (entries.length) await loader.init({parallelSearch:true});
+    return Promise.all(entries.map(async entry => {
+      const item = await Item.get(entry.itemId);
+      const slot = entry.equippedSlot;
+      if (!item || !(slot.startsWith('ring_') ? resolveItemPart(item) === 9 : resolveEquipSlot(item) === slot)) {
+        throw Error('装備と部位が一致しません。');
+      }
+      return stripGameTags(item.name);
+    }));
+  },
+  async current() {
+    while (recalcDebounce != null) await new Promise(resolve=>setTimeout(resolve,40));
+    await recalcAll({settleOnly:true});
+    const equipped = [...inventory.items()].filter(x=>x.equippedSlot);
+    return {session:serializeSession(readCharacter(),{items:()=>equipped},readGraceRebirth()),stats:shareStats()};
+  }
+};
+async function showSharedBuild(input, close) {
+  try {
+    const {showShare} = await import('./lib/share_view.js');
+    return await showShare(shareApi,input,close);
+  } catch {
+    $('history-error').textContent = '共有画面を開けませんでした。';
+  }
+}
+function openShareLink() {
+  $('initial-spinner')?.setAttribute('data-started','');
+  const standalone = !shareApi.localStats;
+  if (standalone) {
+    document.querySelector('.sim-frame-shell').hidden = true;
+    document.querySelector('#share-return')?.remove();
+  }
+  return showSharedBuild(location.href,()=>{
+    history.replaceState(null,'',location.pathname + location.search);
+    if (standalone) {
+      const go = document.createElement('a');
+      go.href = location.pathname;
+      go.textContent = 'シミュレーターを開く';
+      go.id = 'share-return';
+      document.body.append(go);
+    }
+  });
+}
+window.addEventListener('hashchange',()=>{ if (isShareLink()) openShareLink(); });
+
 function bindSessionEvents() {
   bindNamedBuilds();
+  shareApi.localStats = shareStats;
+  $('btn-share').onclick = () => showSharedBuild();
+  $('btn-open-share').onclick = () => $('share-file').click();
+  $('share-file').onchange = event => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (file) showSharedBuild(file);
+  };
   $('btn-export-excel').addEventListener('click', async () => {
     const button = $('btn-export-excel');
     button.disabled = true;
@@ -18397,8 +18480,6 @@ function bindBuildViews(showBuild, restored) {
     $('quick-reset').hidden = page !== 'question';
     review.hidden = step.hidden = progress.hidden = page !== 'question';
     $('quick-items').hidden = page !== 'start';
-    $('hunt-panel').hidden = page !== 'start';
-    queueHuntReview();
     $('quick-status').textContent = '';
     if (focus) title.focus({preventScroll:true});
   }
@@ -18573,6 +18654,7 @@ function bindBuildViews(showBuild, restored) {
       request++;
       draft = null;
       review.hidden = true;
+      queueHuntReview();
     }
     try { localStorage.setItem('rs-character-simulator.view', view); } catch {}
     if (manual) {
@@ -23571,11 +23653,15 @@ const OmniSkill = (() => {
 
 let huntEnemy, updateHunt, huntStats, huntFrame, huntSource;
 let soloStats, updateSolo;
+function mapReviewVisible() {
+  return document.documentElement.dataset.view === 'full' &&
+    $('hunt-review').closest('.tab-pane').classList.contains('is-active');
+}
 function queueHuntReview() {
-  if (huntFrame || !huntStats || document.documentElement.dataset.view !== 'simple') return;
+  if (huntFrame || !huntStats || !mapReviewVisible()) return;
   huntFrame = requestAnimationFrame(() => {
     huntFrame = null;
-    if ($('hunt-panel').hidden || document.documentElement.dataset.view !== 'simple') return;
+    if (!mapReviewVisible()) return;
     const skill = $('hunt-skill');
     const source = $('damage-skill-select');
     const key = [huntStats.ch.job,source.value,source.options.length].join('|');
@@ -23586,9 +23672,8 @@ function queueHuntReview() {
     }
     if (!updateHunt) {
       updateHunt = createHunt($('hunt-review'),()=>{
-        $('view-full').click();
-        document.querySelector('[data-tab-btn="mapmon"]').click();
-        $('mapmon-map-list').focus();
+        const mobs = $('mapmon-mob-list');
+        (mobs.options.length && !mobs.disabled ? mobs : $('mapmon-map-list')).focus();
       });
       skill.addEventListener('change',queueHuntReview);
     }
@@ -27772,7 +27857,7 @@ function initEnhanceTab() {
   renderEditInventoryGrid().catch(() => {  });
 }
 
-const startupReady = main();
+const startupReady = (isShareLink() ? openShareLink() : main());
 if (duelFrame) window.opponentReady = startupReady;
 startupReady.catch((err) => {
   document.documentElement.classList.remove('restoring');

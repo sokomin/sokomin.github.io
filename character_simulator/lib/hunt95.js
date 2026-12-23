@@ -56,7 +56,7 @@ export function createHunt(root,choose) {
   function render(){
     detail.textContent='';
     root.querySelector('details').hidden=!current;
-    if (!current) {status.textContent='マップと敵を選択 → 簡易';return;}
+    if (!current) {status.textContent='マップと敵を選択してください';return;}
     const [hp,cut,accuracy,delay,def,res]=fields.map(f=>f.valueAsNumber);
     const phase=current.phase;
     const manual=fields.some((f,i)=>f.value!==String([current.hp,current.cut,100,0,current.def,''][i] ?? ''));
