@@ -1551,6 +1551,23 @@
       grid-template-columns: minmax(0, 1fr) 260px;
       gap: 6px;
     }
+    .creature-book-filters, #mapmon-mob-tools {
+      display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px;
+    }
+    .creature-book-filters select, #mapmon-mob-tools select, #mapmon-mob-search {
+      width: auto; height: auto;
+      background: #120c04; color: #f4e7a2; border: 1px solid #8b6a28;
+      font: inherit; min-width: 0; padding: 2px;
+    }
+    #mapmon-mob-search { flex: 1 1 110px; }
+    #mapmon-mob-tools[hidden] { display: none; }
+    @media (max-width: 760px) {
+      .creature-book-layout { grid-template-columns: minmax(0, 1fr); }
+      .creature-book-list .creature-book-row {
+        grid-template-columns: 20px 28px minmax(0, 1fr) 24px 44px;
+      }
+      .creature-book-row .creature-book-bonus { grid-column: 3 / -1; }
+    }
     .creature-book-tools {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto auto;
@@ -5070,6 +5087,14 @@
                   <button type="button" class="creature-book-clear" id="creature-book-clear">全解除</button>
                 </div>
                 <div class="creature-rank-filter" id="creature-book-rank-filter"></div>
+                <div class="creature-book-filters">
+                  <select id="creature-book-type" aria-label="種別"><option value="">全種別</option></select>
+                  <select id="creature-book-effect" aria-label="効果"><option value="">全効果</option></select>
+                  <select id="creature-book-state" aria-label="登録状態">
+                    <option value="">登録状態すべて</option><option value="yes">登録済み</option><option value="no">未登録</option>
+                  </select>
+                  <button type="button" class="creature-book-clear" id="creature-book-reset">絞り込み解除</button>
+                </div>
                 <div class="creature-book-list" id="creature-book-list">
                   <div class="creature-book-empty">読み込み中…</div>
                 </div>
@@ -5913,7 +5938,15 @@
                 </div>
 
                 <h4 id="mapmon-monster-title" style="margin-top:8px;">モンスター一覧</h4>
-                <select id="mapmon-mob-list" class="mapmon-mob-list" size="14">
+                <div id="mapmon-mob-tools">
+                  <input type="search" id="mapmon-mob-search" placeholder="モンスター名で検索" aria-label="モンスター名" autocomplete="off">
+                  <select id="mapmon-mob-sort" aria-label="モンスターの並び順">
+                    <option value="">標準順</option><option value="name">名前順</option>
+                    <option value="asc">Lv昇順</option><option value="desc">Lv降順</option>
+                  </select>
+                  <button type="button" class="creature-book-clear" id="mapmon-reset">検索解除</button>
+                </div>
+                <select id="mapmon-mob-list" aria-label="モンスター一覧" class="mapmon-mob-list" size="14">
                   <option value="">マップを選択してください</option>
                 </select>
               </div>
@@ -13125,9 +13158,17 @@ function bindMapMonsterControls() {
   const search  = $('mapmon-map-search');
   const mapSel  = $('mapmon-map-list');
   const mobSel  = $('mapmon-mob-list');
+  $('mapmon-mob-search').addEventListener('input', refreshMonsterOptions);
+  $('mapmon-mob-sort').addEventListener('change', refreshMonsterOptions);
+  $('mapmon-reset').addEventListener('click', () => {
+    search.value = $('mapmon-mob-search').value = $('mapmon-mob-sort').value = '';
+    refreshMapList('');
+    refreshMonsterOptions();
+  });
   if (source) {
     source.addEventListener('change', () => {
       DamageCalc.selectTarget(null, true);
+      $('mapmon-mob-search').value = '';
       mapMonsterState.source = ['collapsed', 'gvg', 'secret'].includes(source.value) ? source.value : 'mapdb';
       if (mapMonsterState.source === 'collapsed' && !getCollapsedMirrorMapType(mapMonsterState.mapId)) {
         mapMonsterState.mapId = null;
@@ -13149,6 +13190,7 @@ function bindMapMonsterControls() {
   if (mapSel) {
     mapSel.addEventListener('change', () => {
       if (!mapSel.value) return;
+      $('mapmon-mob-search').value = '';
       DamageCalc.selectTarget(null, true);
       if (mapMonsterState.source === 'gvg') {
         const gvgMapId = mapSel.value;
@@ -13189,7 +13231,8 @@ function bindMapMonsterControls() {
   if (mobSel) {
     
     mobSel.addEventListener('change', () => {
-      const idx = mobSel.selectedIndex;
+      if (!mobSel.value) return;
+      const idx = Number(mobSel.value);
       if (idx < 0 || idx >= currentMapMobs.length) return;
       const row = currentMapMobs[idx];
       if (!row || !row.monster) return;
@@ -13214,6 +13257,25 @@ function mapLevelRange(min, max) {
   return min ? min + '以上' : '';
 }
 
+const duplicateMapNames = new Map();
+function mapDisplayName(map) {
+  const source = mapMonsterState.source;
+  if (!duplicateMapNames.has(source)) {
+    const maps = source === 'secret' ? searchSecretMaps('') : source === 'collapsed'
+      ? getCollapsedMirrorMapList() : source === 'gvg' ? gvgMaps : getMapList();
+    const seen = new Set();
+    const duplicates = new Set();
+    for (const item of maps) {
+      if (seen.has(item.name)) duplicates.add(item.name);
+      seen.add(item.name);
+    }
+    duplicateMapNames.set(source, duplicates);
+  }
+  if (!duplicateMapNames.get(source).has(map.name)) return map.name;
+  const id = source === 'secret' ? getSecretMapMeta(map.id).secretId : map.id;
+  return map.name + ' [ID ' + id + ']';
+}
+
 function refreshMapList(query) {
   if (!mapMonsterDataLoaded || !gvgMapDataLoaded || !secretMapDataLoaded) return;
   const sel = $('mapmon-map-list');
@@ -13222,7 +13284,7 @@ function refreshMapList(query) {
   if (mapMonsterState.source === 'gvg') {
     const needle = String(query || '').trim().toLowerCase();
     const hits = gvgMaps.filter((map) => !needle || map.name.toLowerCase().includes(needle));
-    sel.innerHTML = hits.map((map) => '<option value="' + esc(map.id) + '">' + esc(map.name) + '</option>').join('')
+    sel.innerHTML = hits.map((map) => '<option value="' + esc(map.id) + '">' + esc(mapDisplayName(map)) + '</option>').join('')
       || '<option value="">該当マップなし</option>';
     if (count) count.textContent = hits.length + ' 件';
     sel.value = mapMonsterState.gvgMapId ?? '';
@@ -13232,7 +13294,7 @@ function refreshMapList(query) {
     const hits = searchSecretMaps(query);
     sel.innerHTML = hits.map((map) => {
       const floor = map.rmdIndex && map.rmdIndex !== '000' ? ` [${map.rmdIndex}]` : '';
-      return '<option value="' + esc(map.id) + '">' + esc(map.name + floor) + '</option>';
+      return '<option value="' + esc(map.id) + '">' + esc(mapDisplayName(map) + floor) + '</option>';
     }).join('') || '<option value="">該当マップなし</option>';
     if (count) count.textContent = hits.length + ' 件';
     sel.value = mapMonsterState.secretMapId ?? '';
@@ -13242,18 +13304,17 @@ function refreshMapList(query) {
     const hits = getCollapsedMirrorMapList(query);
     sel.innerHTML = hits.map((map) => {
       const typeLabel = getCollapsedMirrorMapType(map.id) === 'high' ? '高経験値' : '標準経験値';
-      return '<option value="' + map.id + '">[' + typeLabel + '] ' + esc(map.name) + '</option>';
+      return '<option value="' + map.id + '">[' + typeLabel + '] ' + esc(mapDisplayName(map)) + '</option>';
     }).join('') || '<option value="">該当マップなし</option>';
     if (count) count.textContent = hits.length + ' 件';
     sel.value = String(mapMonsterState.mapId ?? '');
     return;
   }
   const hits = searchMaps(query);
-
   let html = '';
   for (const m of hits) {
     const lv = mapLevelLabel(m.lvmin, m.lvmax);
-    html += '<option value="' + m.id + '">' + esc(m.name) + lv + '</option>';
+    html += '<option value="' + m.id + '">' + esc(mapDisplayName(m)) + lv + '</option>';
   }
   sel.innerHTML = html || '<option value="">該当マップなし</option>';
   if (count) count.textContent = hits.length + ' 件';
@@ -13282,6 +13343,7 @@ function renderCurrentMapSelection() {
 }
 
 function showAppliedMap(name) {
+  $('mapmon-mob-tools').hidden = mapMonsterState.source === 'gvg';
   const applied = $('mapmon-map-applied');
   if (applied) applied.textContent = '適用中：' + name;
 }
@@ -13308,7 +13370,7 @@ function renderGvgMapSelection(gvgMapId) {
     renderEmptyMapSelection('該当するGvG専用フィールドがありません');
     return;
   }
-  showAppliedMap(map.name);
+  showAppliedMap(mapDisplayName(map));
   const info = $('mapmon-map-info');
   if (info) {
     info.innerHTML = '<div>GvG専用フィールド / マップID ' + esc(map.mapId) + ' / サイズ ' + esc(map.size || '-') + '</div>'
@@ -13336,7 +13398,7 @@ function renderSecretMapSelection(secretMapId) {
     renderEmptyMapSelection('該当する秘密ダンジョンがありません');
     return;
   }
-  showAppliedMap(map.name);
+  showAppliedMap(mapDisplayName(map));
   const si = map.subInfo;
   const modifier = getSecretMapMonsterModifier(map.key);
   const info = $('mapmon-map-info');
@@ -13356,31 +13418,48 @@ function renderSecretMapSelection(secretMapId) {
   currentMapMobs = mobs;
   const title = $('mapmon-monster-title');
   if (title) title.textContent = 'モンスター一覧';
-  const mobSel = $('mapmon-mob-list');
-  if (mobSel) {
-    mobSel.disabled = false;
-    mobSel.innerHTML = mobs.map((row, index) => {
-      const lv = row.lvMin ? ` [初期Lv${row.lvMin}]` : '';
-      const name = (row.mapMobName || row.monster.name) + (row.bossEstimate ? '（試算）' : '');
-      return '<option value="' + index + '">' + esc(name + lv) + '</option>';
-    }).join('') || '<option value="">取得可能なモンスター情報なし</option>';
-    let restoreIdx = -1;
-    if (mapMonsterState.selectedRowKey) {
-      restoreIdx = mobs.findIndex((row) => mobRowKey(row) === mapMonsterState.selectedRowKey);
-    }
-    if (restoreIdx < 0 && mapMonsterState.selectedMobid != null) {
-      restoreIdx = mobs.findIndex((row) => row.monster.id === Number(mapMonsterState.selectedMobid));
-    }
-    if (restoreIdx >= 0) {
-      mobSel.selectedIndex = restoreIdx;
-      renderMonsterDetailFromRow(mobs[restoreIdx]);
-      return;
-    }
+  const selected = refreshMonsterOptions();
+  if (selected) {
+    renderMonsterDetailFromRow(selected);
+    return;
   }
   const detail = $('mapmon-detail');
   if (detail) detail.innerHTML = '<div class="mapmon-empty">モンスターを選択してください</div>';
 }
 
+
+function refreshMonsterOptions() {
+  const select = $('mapmon-mob-list');
+  const mobs = currentMapMobs;
+  const secret = mapMonsterState.source === 'secret';
+  const collapsed = mapMonsterState.source === 'collapsed';
+  if (mapMonsterState.source === 'gvg') return;
+  if (!mobs.length && (secret ? !mapMonsterState.secretMapId : mapMonsterState.mapId == null)) return;
+  select.disabled = false;
+  const query = $('mapmon-mob-search').value.trim().normalize('NFKC').toLowerCase();
+  const sort = $('mapmon-mob-sort').value;
+  const choices = mobs.map((row, index) => ({
+    row, index, name: row.mapMobName || row.monster.name,
+    lv: collapsed ? 1250 : row.lvMin || row.lvMax || 1,
+  })).filter(({name, row}) => !query || [name, row.monster.name].some(
+    text => String(text).normalize('NFKC').toLowerCase().includes(query)));
+  if (sort === 'name') choices.sort((a, b) => a.name.localeCompare(b.name, 'ja') || a.lv - b.lv);
+  if (sort === 'asc' || sort === 'desc') choices.sort((a, b) => (a.lv - b.lv) * (sort === 'asc' ? 1 : -1));
+  select.replaceChildren(...choices.map(({row, index, name}) => {
+    const lv = collapsed ? ' [崩壊時 Lv1250-1600]' : secret
+      ? (row.lvMin ? ` [初期Lv${row.lvMin}]` : '') : mapLevelLabel(row.lvMin, row.lvMax);
+    return new Option(name + (row.bossEstimate ? '（試算）' : '') + lv, String(index));
+  }));
+  if (!choices.length) {
+    select.add(new Option(mobs.length ? '該当なし' : secret ? '取得可能なモンスター情報なし' : '出現モンスターなし', ''));
+  }
+  let index = mobs.findIndex(row => mobRowKey(row) === mapMonsterState.selectedRowKey);
+  if (index < 0 && mapMonsterState.selectedMobid != null) {
+    index = mobs.findIndex(row => row.monster.id === Number(mapMonsterState.selectedMobid));
+  }
+  select.value = String(index);
+  return mobs[index];
+}
 
 function mobRowKey(row) {
   return row.monster.id + ':' + row.lvMin + '-' + row.lvMax + ':' + (row.mapMobName || '');
@@ -13394,7 +13473,7 @@ function renderMapSelection(mapId) {
     renderEmptyMapSelection('該当マップなし');
     return;
   }
-  showAppliedMap(meta.name);
+  showAppliedMap(mapDisplayName(meta));
   const title = $('mapmon-monster-title');
   if (title) title.textContent = 'モンスター一覧';
   
@@ -13432,39 +13511,11 @@ function renderMapSelection(mapId) {
   
   const mobs = getMonstersForMap(isCollapsed ? getCollapsedMirrorMonsterSourceMapId(mapId) : mapId);
   currentMapMobs = mobs;
-  const mobSel = $('mapmon-mob-list');
-  if (mobSel) {
-    mobSel.disabled = false;
-    if (mobs.length === 0) {
-      mobSel.innerHTML = '<option value="">出現モンスターなし</option>';
-    } else {
-      let html = '';
-      for (let i = 0; i < mobs.length; i++) {
-        const row = mobs[i];
-        const m = row.monster;
-        const lv = isCollapsed
-          ? ' [崩壊時 Lv1250-1600]'
-          : mapLevelLabel(row.lvMin, row.lvMax);
-        const label = (row.mapMobName || m.name) + lv;
-        html += '<option value="' + i + '">' + esc(label) + '</option>';
-      }
-      mobSel.innerHTML = html;
-      
-      let restoreIdx = -1;
-      if (mapMonsterState.selectedRowKey) {
-        restoreIdx = mobs.findIndex((r) => mobRowKey(r) === mapMonsterState.selectedRowKey);
-      }
-      if (restoreIdx < 0 && mapMonsterState.selectedMobid != null) {
-        restoreIdx = mobs.findIndex((r) => r.monster.id === Number(mapMonsterState.selectedMobid));
-      }
-      if (restoreIdx >= 0) {
-        mobSel.selectedIndex = restoreIdx;
-        renderMonsterDetailFromRow(mobs[restoreIdx]);
-        return;
-      }
-    }
+  const selected = refreshMonsterOptions();
+  if (selected) {
+    renderMonsterDetailFromRow(selected);
+    return;
   }
-  
   const detail = $('mapmon-detail');
   if (detail) detail.innerHTML = '<div class="mapmon-empty">モンスターを選択してください</div>';
 }
@@ -17080,8 +17131,16 @@ function renderCreatureBookList() {
   }
   const q = (creatureBookFilter.text || '').trim().toLowerCase();
   const rf = creatureBookFilter.rank;
+  const type = $('creature-book-type').value;
+  const effect = $('creature-book-effect').value;
+  const state = $('creature-book-state').value;
+  const registered = creatureState.book?.registered || {};
   const entries = getCreatureBookEntries().filter((c) => {
     if (rf && c.rank !== rf) return false;
+    if (type && c.type !== type) return false;
+    if (state && !!registered[c.id] !== (state === 'yes')) return false;
+    if (effect && !(CREATURE_BOOK_BONUS_OVERRIDES[c.id]?.some(e => e.statId === effect)
+      ?? (getCreatureBookStatId(c) === effect))) return false;
     if (q && !c.name.toLowerCase().includes(q)) return false;
     return true;
   });
@@ -17090,7 +17149,6 @@ function renderCreatureBookList() {
     root.innerHTML = '<div class="creature-book-empty">該当なし</div>';
     return;
   }
-  const registered = creatureState.book && creatureState.book.registered ? creatureState.book.registered : {};
   for (const c of entries) {
     const row = document.createElement('label');
     row.className = 'creature-book-row';
@@ -17108,6 +17166,7 @@ function renderCreatureBookList() {
       if (!creatureState.book) creatureState.book = newCreatureBookState();
       if (input.checked) creatureState.book.registered[c.id] = true;
       else delete creatureState.book.registered[c.id];
+      if (state) renderCreatureBookList();
       renderCreatureBookSummary();
       scheduleAutosave();
       await recalcAll();
@@ -17117,6 +17176,12 @@ function renderCreatureBookList() {
 }
 
 function renderCreatureBookTab() {
+  const types = $('creature-book-type');
+  if (creatureDb && types.options.length === 1) {
+    for (const type of new Set(getCreatureBookEntries().map(c => c.type).filter(Boolean))) {
+      types.add(new Option(type, type));
+    }
+  }
   renderCreatureBookRankFilter();
   renderCreatureBookList();
   renderCreatureBookSummary();
@@ -17142,6 +17207,17 @@ function bindCreatureSearchInput() {
 }
 
 function bindCreatureBookControls() {
+  const filters = [...document.querySelectorAll('.creature-book-filters select')];
+  for (const [key, label] of Object.entries(CREATURE_BOOK_STAT_LABELS)) {
+    $('creature-book-effect').add(new Option(label, key));
+  }
+  for (const select of filters) select.addEventListener('change', renderCreatureBookList);
+  $('creature-book-reset').addEventListener('click', () => {
+    for (const select of filters) select.value = '';
+    $('creature-book-search-input').value = '';
+    creatureBookFilter = { text: '', rank: '' };
+    renderCreatureBookTab();
+  });
   const input = $('creature-book-search-input');
   if (input) {
     input.addEventListener('input', () => {
