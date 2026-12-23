@@ -11811,7 +11811,7 @@ async function buildBonusReportRows(character) {
     const alloc = Object.entries(blood.alloc || {}).filter(([, value]) => Number(value) > 0)
       .map(([key, value]) => `${STAT_LABEL[key] || key}: ${value}`).join('\n');
     const field = selectedOptionText('blood-field-select');
-    pushReportRow(rows, '血の記録', '記録', '血の記録', `Lv ${blood.lv}`, alloc, field ? `現在のフィールド: ${field}` : '');
+    pushReportRow(rows, 'ブラッドレコード', '記録', 'ブラッドレコード', `Lv ${blood.lv}`, alloc, field ? `現在のフィールド: ${field}` : '');
   }
 
   if (supportSettings) rows.push(...supportSettings.report());
@@ -17627,8 +17627,10 @@ const isShareLink = () => /^#share(?:=|$)/.test(location.hash);
 const shareStats = () => buildStatReportRows(readCharacter()).slice(0,11).map(row=>row.final);
 const shareApi = {
   job:jobNameById, gender:genderForJobName, slots:reportEquipmentSlotEntries, prefix:reportPrefixName,
+  scrollName:id=>scrollById(id)?.name,
   async items(entries) {
     if (entries.length) await loader.init({parallelSearch:true});
+    if (entries.some(entry=>entry.scroll?.id)) await loadScrollDb();
     return Promise.all(entries.map(async entry => {
       const item = await Item.get(entry.itemId);
       const slot = entry.equippedSlot;
@@ -17642,12 +17644,53 @@ const shareApi = {
     while (recalcDebounce != null) await new Promise(resolve=>setTimeout(resolve,40));
     await recalcAll({settleOnly:true});
     const equipped = [...inventory.items()].filter(x=>x.equippedSlot);
-    return {session:serializeSession(readCharacter(),{items:()=>equipped},readGraceRebirth()),stats:shareStats()};
+    const character = readCharacter();
+    const session = serializeSession(character,{items:()=>equipped},readGraceRebirth());
+    const stats = shareStats();
+    const titles = Titles.getState();
+    const books = MissionBook.getState();
+    const cleared = ['mb1','mb2','mb3'].filter(key=>books[key]===MissionBook.DATA[key].chapters.length);
+    const achievements = [
+      titles.limitBreakPhysLv && '限凸'+titles.limitBreakPhysLv,
+      titles.limitBreakMagicLv && '魔法限凸'+titles.limitBreakMagicLv,
+      titles.fifthRebirthOn && '5転',
+      cleared.length && 'MB'+cleared.map(key=>key.slice(2)).join(',')+'クリア',
+      titles.ringQuestComplete && '指輪枠',
+      titles.mqOn && 'MQ',
+      titles.skillMasterOn && 'スキルマスター',
+      titles.alchemyLv && '錬金術'+titles.alchemyLv,
+      titles.berserkOn && 'ベルセルク'+titles.berserkLv,
+      titles.esotericLv && '密教'+titles.esotericLv,
+      titles.alignmentFirst && [titles.alignmentFirst,titles.alignmentSecond].filter(Boolean).map(k=>Titles.factions[k]).join('＞')+' '+titles.alignmentValue,
+    ].filter(Boolean).join('・');
+    const detail = Promise.all([
+      buildCharacterExcelReport(),
+      Promise.all(equipped.map(async inv=>({inv,item:await Item.get(inv.itemId)})))
+    ]).then(([report,entries])=>{
+      const slots = new Map(reportEquipmentSlotEntries(character));
+      const rolls = new Map();
+      for (const {inv,item} of entries) {
+        const values = [];
+        for (const [index,range] of (item.revisions || []).entries()) {
+          const value = inv.revisions?.[index];
+          if (range && range[0] !== range[1] && value != null) {
+            values.push(`補正${index+1}　${value}（${range[0]}～${range[1]}）`);
+          }
+        }
+        rolls.set(slots.get(inv.equippedSlot),values.join('　'));
+      }
+      const sets = summarizeActiveSetOps(countSetOpsEquipped(entries)).map(s=>({
+        name:s.def.name, count:s.count, active:s.activeTier?.count, summary:s.def.summary
+      }));
+      return {...report,achievements,rolls,sets,scrolls:summarizeActiveScrolls(entries)};
+    })
+      .catch(error=>{console.warn('[Report]',error); return null});
+    return {session,stats,detail};
   }
 };
 async function showSharedBuild(input, close) {
   try {
-    const {showShare} = await import('./lib/share_view.js');
+    const {showShare} = await import('./lib/share_view.js?report=3');
     return await showShare(shareApi,input,close);
   } catch {
     $('history-error').textContent = '共有画面を開けませんでした。';
