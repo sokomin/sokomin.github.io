@@ -5664,6 +5664,7 @@
                     <tr id="damage-scroll-hp-ratio" hidden><th><label for="dmg-in-scrollHpPct">敵の残りHP (%)</label></th><td><input type="number" id="dmg-in-scrollHpPct" min="0" max="100" step="any" value="100"></td></tr>
                     <tr id="damage-scroll-enemy-hp" hidden><th><label for="dmg-in-scrollEnemyHp">敵の最大HP</label></th><td><input type="number" id="dmg-in-scrollEnemyHp" min="1" step="any" value=""></td></tr>
                     <tr id="damage-scroll-attack" hidden><th><label for="dmg-in-scrollAttack">自身の攻撃力</label></th><td><input type="number" id="dmg-in-scrollAttack" min="0" step="any" value=""></td></tr>
+                    <tr id="damage-scroll-anger-rate" hidden><th><label for="dmg-in-scrollAngerPct">怒りの発動率 (%)</label></th><td><input type="number" id="dmg-in-scrollAngerPct" min="0" max="100" step="any" value=""></td></tr>
                   </tbody></table>
                   <div id="damage-scroll-error" class="damage-warnings" role="status" hidden></div>
                   <table class="damage-result-table">
@@ -16119,13 +16120,13 @@ const CREATURE_PASSIVE_OP_FLAG0 = {
   429: { statId: 'mfDrop',                    layer: 'sum' },  
   460: { statId: 'physDamagePercent',         layer: 'sum' },  
   461: { statId: 'magicCritRate',             layer: 'sum' },  
-  462: { statId: 'physStrikeRate',            layer: 'sum' },  
+  462: { statId: 'physStrongRate',            layer: 'sum' },  
   464: { statId: 'doubleCritDamage',          layer: 'sum' },  
   574: { statId: 'skillCooldownReduce',       layer: 'sum' },  
   623: { statId: 'enemyPhysCritResistReduce', layer: 'sum' },  
   682: { statId: 'petFinalDamage',            layer: 'sum' },  
   716: { statId: 'petAtkSpeed',               layer: 'sum' },  
-  755: { statId: 'physStrikeDamage',          layer: 'sum' },  
+  755: { statId: 'physStrongDamage',          layer: 'sum' },  
 
 };
 
@@ -18454,7 +18455,7 @@ function quickQuestions(data) {
 function bindBuildViews(showBuild, restored) {
   const model = new Option('霊術師 Lv1250', 'soulbringer-wind-1250');
   model.dataset.job = '16';
-  model.dataset.integrity = 'sha256-5sruSnBM2lLB1wXVg+wJqYOFU/B0tWBW6Ij39bmdGsk=';
+  model.dataset.integrity = 'sha256-cH1nUPA5+F7mM9GscT5wzmOCy9fk9GmbgPSFrBwmMrY=';
   const signature = () => JSON.stringify({...buildSnapshot(), saved:undefined});
   const initial = restored ? null : signature();
   function equipSpirit(fromStart) {
@@ -23878,6 +23879,7 @@ const DamageCalc = (() => {
     'dmg-in-scrollHpPct': 'damage-scroll-hp-ratio',
     'dmg-in-scrollEnemyHp': 'damage-scroll-enemy-hp',
     'dmg-in-scrollAttack': 'damage-scroll-attack',
+    'dmg-in-scrollAngerPct': 'damage-scroll-anger-rate',
   };
   const supportedScrollEffects = new Set(['yuumou', 'sen', 'junsui', 'rei', 'yuuki', 'junkan', 'oga_no_soudou']);
 
