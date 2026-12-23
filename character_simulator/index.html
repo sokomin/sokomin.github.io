@@ -2983,9 +2983,9 @@
     .sim-character-row { grid-template-columns:24px minmax(0,1fr); }
     .sim-character-section, .sim-tab-tools, .item-tab-layout > div { min-width:0; }
     .sim-character-section :is(select,input), button.sim-stat-name { min-height:28px; }
-    .full-build-controls select { width:100%; min-width:0; }
+    .full-build-controls select { width:100%; min-width:0; min-height:28px; }
     .full-build-controls button, #session-panel button, .sim-tab-btn, .inv-tools button { min-height:36px; }
-    .sim-character-section .full-build-controls button {
+    #session-panel .full-build-controls button {
       background:#573817; color:#fff1cd; border:1px solid #ad843f; border-radius:4px;
     }
     .item-detail-popup { box-sizing:border-box; min-width:0; max-width:calc(100vw - 12px); }
@@ -5997,6 +5997,19 @@
                   <td></td>
                   <td class="tdtext" id="settings-option-name-status" style="color:#9aa68b; font-size:11px;"></td>
                 </tr>
+                <tr>
+                  <td class="tdtext" style="width:140px;">魔法ダメージ計算モデル</td>
+                  <td>
+                    <label class="tdtext" style="display:inline-flex; align-items:center; gap:4px; margin-right:16px; cursor:pointer;">
+                      <input type="radio" name="setting-damage-model" value="2005-2026" checked>
+                      2005-2026
+                    </label>
+                    <label class="tdtext" style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;">
+                      <input type="radio" name="setting-damage-model" value="2027-">
+                      2027-
+                    </label>
+                  </td>
+                </tr>
               </tbody></table>
             </div>
             </div>
@@ -6327,6 +6340,7 @@ function getSettingsState() {
     ...(Object.keys(supplies).length ? { supplies } : {}),
     ...(support ? { support } : {}),
     optionNameMode: normalizeOptionNameMode(appSettings.optionNameMode),
+    damageModel: DamageCalc.getModel(),
   };
 }
 
@@ -6334,6 +6348,7 @@ function setSettingsState(state) {
   supplySettings?.restore(state?.supplies);
   supportSettings?.restore(state?.support);
   appSettings.optionNameMode = normalizeOptionNameMode(state && state.optionNameMode);
+  DamageCalc.setModel(state?.damageModel);
   renderSettingsTab();
 }
 
@@ -6414,6 +6429,9 @@ function formatOpConvertNameValue(name, value) {
 }
 
 function renderSettingsTab() {
+  document.querySelectorAll('input[name="setting-damage-model"]').forEach(el => {
+    el.checked = el.value === DamageCalc.getModel();
+  });
   const mode = normalizeOptionNameMode(appSettings.optionNameMode);
   document.querySelectorAll('input[name="setting-option-name-mode"]').forEach((el) => {
     el.checked = (el.value === mode);
@@ -6448,6 +6466,14 @@ async function refreshOptionNameDependentControls() {
 }
 
 function bindSettingsEvents() {
+  document.querySelectorAll('input[name="setting-damage-model"]').forEach(el => {
+    el.addEventListener('change', () => {
+      if (!el.checked) return;
+      DamageCalc.setModel(el.value);
+      DamageCalc.refresh();
+      scheduleAutosave();
+    });
+  });
   renderSettingsTab();
   const startup = $('startup-view');
   const key = 'rs-character-simulator.startup-view';
@@ -18687,7 +18713,7 @@ function bindFullBuildEvents() {
   const narrow = matchMedia('(max-width:700px)');
   function placeBuildControls() {
     const focused = document.activeElement;
-    const destination = narrow.matches ? $('ch-job').closest('.sim-character-section') : home;
+    const destination = narrow.matches ? $('session-panel') : home;
     if (controls.parentElement === destination) return;
     destination.append(controls);
     if (controls.contains(focused)) focused.focus({preventScroll:true});
@@ -24779,7 +24805,22 @@ const DamageCalc = (() => {
   }
 
   
+  const damageModels = {
+    '2005-2026': { physical: currentPhysicalDamage, magic: currentMagicDamage },
+    '2027-': { physical: currentPhysicalDamage, magic: currentMagicDamage },
+  };
+  let model = '2005-2026';
+  function setModel(value) {
+    model = value === '2027-' ? value : '2005-2026';
+  }
   function physDamageFor(hitType, inputs, skillPctTotal, attackCount) {
+    return damageModels[model].physical(hitType, inputs, skillPctTotal, attackCount);
+  }
+  function magicDamageFor(hitType, inputs, skillDmgValue, attackCount) {
+    return damageModels[model].magic(hitType, inputs, skillDmgValue, attackCount);
+  }
+
+  function currentPhysicalDamage(hitType, inputs, skillPctTotal, attackCount) {
     let base = Math.min(physicalAttackBeforeCap(inputs, skillPctTotal), physicalCap(inputs));
 
     let finalPhysPct = inputs.finalPhysPct;
@@ -24821,7 +24862,7 @@ const DamageCalc = (() => {
     return 1;
   }
 
-  function magicDamageFor(hitType, inputs, skillDmgValue, attackCount) {
+  function currentMagicDamage(hitType, inputs, skillDmgValue, attackCount) {
     const intB = calcIntBonus(inputs.int);
     let base = skillDmgValue * (1 + intB * (inputs.int / 200));
     base *= (100 + inputs.magicDmgPct + inputs.alchemyLv * 2 + inputs.stoneStatue + inputs.mysticWater + inputs.bladeOil) / 100;
@@ -25969,7 +26010,7 @@ const DamageCalc = (() => {
   }
 
   let skillLoadRevision = 0;
-  return { init, compare, readAilments, resetAilments, getFirstCast: () => firstCast, selectTarget, setSupport: value => { support = value; }, setSupplies: value => { supplies = value; }, syncFromCharacter, loadForJob, getLastResult, refresh, getState, setState,
+  return { init, compare, setModel, getModel: () => model, readAilments, resetAilments, getFirstCast: () => firstCast, selectTarget, setSupport: value => { support = value; }, setSupplies: value => { supplies = value; }, syncFromCharacter, loadForJob, getLastResult, refresh, getState, setState,
     getAutomaticInputs: () => [...automaticInputs].filter(id => $(id)?.classList.contains('is-auto')),
     prepareState, fetchSkillDb, getSkillDb: () => skillDb, barrelAttackPct, resetCannonInputs, resetRanzanDistance, resetScrollInputs };
   }

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<!--
+  Material Design Lite
+  Copyright 2015 Google Inc. All rights reserved.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License
+-->
+<!-- Terms of use for original articles and guides on Redstone Sokomin: https://sokomin.github.io/information/p.html -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RED STONE キャラシミュ保存JSONビューアー｜赤石の民衆</title>
+<meta name="description" content="RED STONEのキャラクターシミュレーターで保存したJSONを開き、職業・レベル・装備・スキルなどの設定をブラウザー内で閲覧できます。">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'; frame-src 'self'; img-src 'self' data: blob: https://image.space.rakuten.co.jp/d/strg/ctrl/9/41878f7935af3342a84ad70a41e08d30e3b5e7e9.10.9.9.3.png https://image.space.rakuten.co.jp/d/strg/ctrl/9/70f50a4f1d895b59e2e2494acfe932af9fc713d6.10.9.9.3.png https://image.space.rakuten.co.jp/d/strg/ctrl/9/4d88009434afcb2aa3c27fc9be038ecc00e8b187.10.9.9.3.png; base-uri 'self'; form-action 'none'">
+        <link rel="stylesheet" href="https://sokomin.github.io/material.indigo-pink.min.css" />
+        <link rel="stylesheet" href="../styles.css">
+        <link rel="icon" href="../design/RedStoneLogo.png" sizes="32x32">
+        <link rel="icon" href="../design/RedStoneLogo.png" sizes="192x192">
+        <link rel="apple-touch-icon-precomposed" href="../design/RedStoneLogo.png">
+<style>
+.android-header .mdl-layout__drawer-button .material-icons{font-size:0}
+.android-header .mdl-layout__drawer-button::before{content:"";display:block;width:18px;height:2px;margin:23px auto;background:currentColor;box-shadow:0 -5px,0 5px}
+.android-large-table.mdl-layout__content{overflow:auto}
+.android-large-table>.main-background{box-sizing:border-box;width:100%;min-height:100%;display:flex;flex-direction:column}
+[data-breadcrumb]{font-size:14px;line-height:1.6}
+#viewer{width:min(900px,calc(100% - 32px));margin:0 auto 40px;overflow-wrap:anywhere}
+#viewer h1{font-size:clamp(21px,4vw,32px);line-height:1.4;margin:28px 0 20px}
+#viewer h1 label{font:inherit}
+#save{width:100%;max-width:340px;font-size:14px}
+#save::file-selector-button{font:inherit;cursor:pointer;padding:10px 16px;margin-right:10px;border:1px solid #713323;border-radius:4px;background:#902f25;color:white}
+#save::file-selector-button:hover{background:#702016}
+#viewer p{margin:8px 0;line-height:1.6}
+#viewer [role=status]{color:#812119}
+.viewer-detail{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9999;visibility:hidden}
+.viewer-detail.ready{visibility:visible}
+.android-footer{margin-top:auto}
+@media(max-width:600px){#viewer h1{margin:20px 0 16px}.android-footer{padding:16px 12px;font-size:12px}}
+</style>
+</head>
+<body>
+        <div class="mdl-layout mdl-js-layout mdl-layout--fixed-header">
+            <a name="container"></a>
+            <div class="android-header mdl-layout__header mdl-layout__header--waterfall">
+                <div class="mdl-layout__header-row">
+                    <span class="android-title mdl-layout-title">
+                        <a href="https://sokomin.github.io/index.html">
+                            <img class="android-logo-image" src="../design/logo3.png" alt="赤石の民衆">
+                        </a>
+                    </span>
+                    <!-- Add spacer, to align navigation to the right in desktop -->
+                    <div class="android-header-spacer mdl-layout-spacer"></div>
+                    <div class="android-search-box mdl-textfield mdl-js-textfield mdl-textfield--expandable mdl-textfield--floating-label mdl-textfield--align-right mdl-textfield--full-width">
+                        <label class="mdl-button mdl-js-button mdl-button--icon" for="search-field">
+                            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#767777" stroke-width="2"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></svg>
+                        </label>
+                        <div class="mdl-textfield__expandable-holder">
+                            <input
+                                placeholder="サイト内検索(Enterで実行)"
+                                class="mdl-textfield__input"
+                                type="text"
+                                aria-label="サイト内検索"
+                                id="search-field"
+                            >
+                        </div>
+                    </div>
+                    <!-- Navigation -->
+                    <div class="android-navigation-container">
+                        <nav class="android-navigation mdl-navigation">
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/index.html">ホーム</a>
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/calculator.html">計算機</a>
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/history.html">赤石史</a>
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/link.html">リンク</a>
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://marshmallow-qa.com/sokoranominnsyu">お問合せ</a>
+                        </nav>
+                    </div>
+                    <span class="android-mobile-title mdl-layout-title">
+                        <a href="https://sokomin.github.io/index.html">
+                            <img class="android-logo-image" src="../design/logo3.png" alt="赤石の民衆">
+                        </a>
+                    </span>
+                    <button class="android-more-button mdl-button mdl-js-button mdl-button--icon mdl-js-ripple-effect" id="more-button" aria-label="その他のメニュー">
+                        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="#767777"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+                    </button>
+                    <ul class="mdl-menu mdl-js-menu mdl-menu--bottom-right mdl-js-ripple-effect" for="more-button">
+                        <li class="mdl-menu__item">
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/calculator.html">計算機</a>
+                        </li>
+                        <li class="mdl-menu__item">
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/history.html">赤石史</a>
+                        </li>
+                        <li disabled class="mdl-menu__item">
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/link.html">リンク</a>
+                        </li>
+                        <li class="mdl-menu__item">
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://marshmallow-qa.com/sokoranominnsyu">お問合せ</a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+            <div class="android-drawer mdl-layout__drawer">
+                <span class="mdl-layout-title">
+                    <h2>メニュー</h2>
+                </span>
+                <nav class="mdl-navigation">
+                    <a class="mdl-navigation__link sokomin-layout-item" href="../item/item.html">
+                        <strong>アイテム</strong>
+                    </a>
+                    <a class="mdl-navigation__link sokomin-layout-skill" href="../skill/skill.html">
+                        <strong>スキル</strong>
+                    </a>
+                    <a class="mdl-navigation__link sokomin-layout-pt" href="../monster/monster.html">
+                        <strong>モンスター</strong>
+                    </a>
+                    <a class="mdl-navigation__link sokomin-layout-pt" href="../secret/secret.html">
+                        <strong>ダンジョン</strong>
+                    </a>
+                    <a class="mdl-navigation__link sokomin-layout-quest" href="../quest/quest.html">
+                        <strong>クエスト</strong>
+                    </a>
+                    <a class="mdl-navigation__link sokomin-layout-guild" href="../guild/guild.html">
+                        <strong>ギルド</strong>
+                    </a>
+                    <a class="mdl-navigation__link sokomin-layout-friend" href="../korea/korea-update.html">
+                        <strong>韓国情報</strong>
+                    </a>
+                    <a class="mdl-navigation__link sokomin-layout-info" href="../information/information.html">
+                        <strong>雑学</strong>
+                    </a>
+                </nav>
+            </div>
+            <div class="android-large-table mdl-layout__content">
+  <div class="main-background mdl-typography--text-center" data-first-view>
+    <nav data-breadcrumb aria-label="パンくず" style="text-align:left;margin:8px 12px 0"><a href="../index.html">トップ</a> ＞ <a href="../calculator.html">計算機</a> ＞ <a href="index.html">キャラクターシミュレーター</a> ＞ キャラシミュ保存JSONビューアー</nav>
+    <main id="viewer">
+<h1><label for="save">キャラシミュ保存JSONビューアー</label></h1>
+<input type="file" id="save" accept=".json,application/json" aria-describedby="notice">
+<p id="notice">保存JSONを選択してください。ファイルは端末内でのみ読み取ります。</p>
+<p role="status"></p>
+
+    </main><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br>
+                    <footer class="android-footer mdl-mega-footer">
+                        <font color="red">当サイトで利用している画像及びデータは、L&K Co., Ltd.に帰属します。
+                            <br>
+                            許可無くご利用又は転用する事は出来ませんので、予めご了承下さい。
+                            <br>
+                        </font>
+                        © L&K Co., Ltd. All Rights Reserved.<br>
+                    </footer>
+                    <!--書き換え禁止(書かなくてもおｋだが、習慣として書いとく)
+              Copyright (c) This site is created by Sokomin. All Rights Reserved.
+         -->
+                </div>
+  </div>
+</div>
+<script>
+document.querySelector('#search-field').addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.isComposing && event.target.value.trim()) {
+    location.href = 'https://www.google.com/search?hl=ja&hq=inurl:sokomin.github.io&ie=UTF-8&oe=UTF-8&filter=0&q=' + encodeURIComponent(event.target.value.trim());
+  }
+});
+const picker = document.querySelector('#save');
+const message = document.querySelector('[role=status]');
+let active, pending;
+let selection = 0;
+picker.onchange = async () => {
+  const file = picker.files[0];
+  if (!file) return;
+  const current = ++selection;
+  picker.value = '';
+  pending?.abort();
+  pending = new AbortController();
+  active?.remove();
+  active = null;
+  document.querySelector('.mdl-layout').inert = false;
+  message.textContent = '読み込み中…';
+  try {
+    const {view} = await import('./json_viewer.js');
+    const result = await view(file,pending.signal,()=>picker.click());
+    if (current !== selection) return;
+    active = result;
+    document.querySelector('.mdl-layout').inert = true;
+    result.focus();
+    message.textContent = file.name;
+  } catch {
+    if (current === selection) message.textContent = '読み込めません。キャラシミュの保存JSON（20 MB以内）を選択してください。';
+  }
+};
+</script>
+<script src="https://sokomin.github.io/material.min.js"></script>
+</body>
+</html>
