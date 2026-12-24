@@ -274,6 +274,58 @@ async function trialDialog(items, index, prepare, candidate, shortcutsEnabled) {
   return done;
 }
 
+async function upgradeDialog(upgrades, opener) {
+  const modal = document.createElement('dialog');
+  modal.className = 'inv-compare inv-upgrades';
+  modal.setAttribute('aria-label', '更新候補');
+  modal.innerHTML = `<header>更新候補
+    <button data-key="expected">期待値</button><button data-key="dps">DPS</button>
+    <button data-key="hpMax">HP</button><button data-close>閉じる</button></header>
+    <p role="status">計算中…</p><table hidden><thead><tr><th>更新候補</th>
+    <th>期待値差</th><th>DPS差</th><th>HP差</th></tr></thead><tbody></tbody></table>`;
+  const status = modal.querySelector('p'), table = modal.querySelector('table');
+  const buttons = [...modal.querySelectorAll('[data-key]')];
+  for (const button of buttons) button.disabled = true;
+  modal.querySelector('[data-close]').onclick = () => modal.close();
+  modal.onclose = () => { modal.remove(); if (opener.isConnected) opener.focus(); };
+  document.body.append(modal);
+  modal.showModal();
+  try {
+    const {current, rows, spare} = await upgrades();
+    if (!modal.open) return;
+    const fmt = new Intl.NumberFormat('ja-JP', {maximumFractionDigits:1, signDisplay:'exceptZero'});
+    const body = table.tBodies[0];
+    function render(key) {
+      for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.key === key));
+      rows.sort((a,b) => (b[key] ?? -Infinity) - (a[key] ?? -Infinity));
+      body.replaceChildren();
+      let rank = 0;
+      for (const [i,row] of rows.entries()) {
+        const tr = body.insertRow();
+        if (row[key] !== rows[i-1]?.[key]) rank = i + 1;
+        tr.insertCell().textContent = (row[key] > 0 ? rank + '位 ' : '— ') + row.label;
+        for (const [j,b] of buttons.entries()) {
+          const value = row.delta[b.dataset.key], cell = tr.insertCell();
+          cell.dataset.label = table.tHead.rows[0].cells[j+1].textContent;
+          cell.textContent = value == null ? '—' : fmt.format(value);
+          cell.className = value > 0 ? 'gain' : value < 0 ? 'loss' : '';
+        }
+      }
+      status.textContent = [current.skill || 'スキル未選択', spare < 1 && '配分残りなし',
+        !rows.length ? '更新候補なし' : !rows.some(row => row[key] > 0) && '増加なし'].filter(Boolean).join('・');
+      table.hidden = !rows.length;
+      modal.scrollTop = 0;
+    }
+    for (const b of buttons) {
+      b.disabled = !rows.some(row => row[b.dataset.key] != null);
+      b.onclick = () => render(b.dataset.key);
+    }
+    render(buttons.find(b => !b.disabled)?.dataset.key || 'hpMax');
+  } catch (error) {
+    status.textContent = '試算できません。' + error.message;
+  }
+}
+
 function enhancementDialog(enhance, opener) {
   const modal = document.createElement('dialog');
   modal.className = 'inv-compare inv-enhance';
@@ -424,7 +476,7 @@ function comparisonDialog(sets, active, compare, opener) {
 }
 
 export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, save, target, status,
-  getJob, equip, compare, enhance }) {
+  getJob, equip, compare, enhance, upgrades }) {
   let busy = false;
   let page = 0, all = false, query = '', part = '', starred = false, revision = 0;
   const cache = new WeakMap();
@@ -446,7 +498,7 @@ export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, sa
     bar.className = 'inv-tools';
     bar.innerHTML = `
       <div><button data-mode="usual">よく使う装備</button><button data-mode="all">すべて</button>
-        <button data-set="equip">一括装着</button><button data-set="compare">比較</button><button type="button" data-enhance>強化試算</button>
+        <button data-set="equip">一括装着</button><button data-set="compare">比較</button><button type="button" data-enhance>強化試算</button><button type="button" data-upgrades>更新候補</button>
         <span class="inv-total"></span><span class="inv-pages"><button aria-label="前のページ">‹</button>
         <select aria-label="ページ"></select><button aria-label="次のページ">›</button></span></div>
       <div class="inv-tabs" role="group" aria-label="装備セット切替"></div>
@@ -487,6 +539,8 @@ export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, sa
       save();
       mode(false);
     };
+    const rank = find('[data-upgrades]');
+    rank.onclick = () => upgradeDialog(upgrades, rank);
     const trial = find('[data-enhance]');
     trial.onclick = () => enhancementDialog(enhance, trial);
     find('[data-set=compare]').onclick = () => {

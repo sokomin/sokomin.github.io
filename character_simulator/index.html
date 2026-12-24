@@ -909,6 +909,9 @@
       .inv-trial .inv-trial-body td[data-label]::before { content:attr(data-label); display:block; color:#dbbc82; font-size:12px; }
       .inv-trial .inv-trial-body td:last-child { display:table-cell; grid-column:auto; }
     }
+    .inv-upgrades button[aria-pressed=true] { background:#71451a; border-color:#f4c76d; }
+    .inv-upgrades header { position:sticky; top:-12px; background:#20170f; padding-block:6px; }
+    .inv-upgrades td { overflow-wrap:anywhere; }
     .inv-compare::backdrop { background:#0009; }
     .inv-compare header,.inv-compare > div { display:flex; align-items:center; gap:6px; justify-content:space-between; font-weight:bold; }
     .inv-compare button { padding:5px; background:#392617; color:inherit; border:1px solid #956f3b; border-radius:3px; }
@@ -2974,6 +2977,7 @@
       display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:6px;
       border-top:1px solid #886634; overflow-wrap:anywhere;
     }
+    .inv-upgrades tbody tr { grid-template-columns:repeat(2,minmax(0,1fr)); }
     .inv-compare td:first-child { grid-column:1/-1; color:#ffd784; font-weight:bold; }
     .inv-compare td[data-label]::before {
       content:attr(data-label); display:block; color:#dbbc82; font-size:12px;
@@ -6192,7 +6196,7 @@ import {
 } from './lib/equipment_meta.js';
 import { computeItemRequiredLv, computeRequiredLvBreakdown } from './lib/req_lv.js';
 import { calcOpValue, applyOpToSTTemp, aggregateAllOpsForItem } from './lib/op_calc.js';
-import { npcSource, buildNpcopSlot, npcEffect, renderNpcopControls, npcAttachment, npcAttachmentIssue, isNpcopSlot, validateNpcAttachments, removeOptionAt, optionSearchGroup } from './lib/npcop_enhancement.js';
+import { npcSource, npcStages, buildNpcopSlot, npcEffect, renderNpcopControls, npcAttachment, npcAttachmentIssue, isNpcopSlot, validateNpcAttachments, removeOptionAt, optionSearchGroup } from './lib/npcop_enhancement.js';
 import { getEffectiveLv, PRIMARY_STAT_IDS } from './lib/character.js';
 import { computeAbilities } from './lib/abilities.js';
 import { bindDuel } from './lib/pvp_duel.js';
@@ -9386,6 +9390,7 @@ function bindItemDetailHovers() {
 
 const bag = inventoryView({
   getJob: readSelectedJobId,
+  upgrades: () => recalcAll({ upgrades:true }),
   enhance: enhancement => recalcAll({ enhancement }),
   compare: (set, validOnly) => recalcAll({ inventorySet: { set, validOnly } }),
   equip: set => recalcAll({ inventorySet: { set, apply: true } }),
@@ -9907,6 +9912,76 @@ async function processInventorySet({ set, apply, validOnly = false }) {
   }
 }
 
+function nextUpgradeOp(op, item, index) {
+  if (!op || op.familyId == null || op.displayOnly) return;
+  const source = npcSource(op, loader.optionPrefix);
+  if (source) {
+    const stage = op.npcEnhancement?.stage ?? 0;
+    const stages = npcStages(source);
+    const next = stages.find(s => s.stage === stage + 1);
+    if (!next || npcAttachmentIssue(op, loader.optionPrefix, item, index, loader.master)) return;
+    const slot = buildNpcopSlot(op, next.stage, op.npcEnhancement?.stat ?? source.stat,
+      loader.optionPrefix, item, index, loader.master);
+    return { slot: { ...slot, source:op.source }, text: source.name + ' ' + stage + '→' + next.stage };
+  }
+  if (op.npcEnhancement || op.addValue != null || op.divisor != null || op.jobIdx != null || op.revisions?.[1]) return;
+  const family = OpPrefix.getFamily(op.familyId);
+  const tier = op.rowId != null && op.rowId >= 0
+    ? family?.tiers.find(t => t.id === Number(op.rowId))
+    : op.name ? family?.tiers.find(t => t.name === op.name) : OpPrefix.findTier(op.familyId, op.value);
+  const kind = ({55:'爪武器',80:'チェインアンカー'})[item.kind] || kindName(item.kind);
+  if (!tier?.equipKinds.includes(kind) || tier.gradeClass === 'npc' || tier.gradeClass === 'set') return;
+  const range = extractEffectRange(tier.effect);
+  if (!range || !Number.isInteger(op.value) || op.value < range.min || op.value >= range.max) return;
+  const value = op.value === range.min ? Math.round((range.min + range.max) / 2) : range.max;
+  return { slot: { ...op, value }, text: tier.name + ' ' + op.value + '→' + value };
+}
+
+async function previewUpgrades() {
+  const ch = readCharacter();
+  const entries = await planEquipmentSet(inventory, null, ch, id => Item.get(id), isAreaBossRing);
+  if (entries.length && !(await loadSeirenData())?.parts?.weapon) throw Error('製錬データを取得できません');
+  const copy = () => entries.map(({inv,item}) => ({inv:structuredClone(inv),item}));
+  const current = await recalcAllNow({preview:copy(), validateSet:true});
+  const rows = [];
+  async function trial(label, preview, stat) {
+    const after = await recalcAllNow({preview, trialStat:stat, validateSet:true});
+    if (current.context !== after.context) throw Error('計算条件が変わりました。再度お試しください');
+    const row = {label, delta:{}};
+    for (const key of ['expected','dps','hpMax']) {
+      const a = current.values[key], b = after.values[key];
+      row.delta[key] = Number.isFinite(a) && Number.isFinite(b) ? b - a : null;
+      row[key] = row.delta[key] == null ? null : Number(row.delta[key].toFixed(6));
+    }
+    rows.push(row);
+  }
+  const spare = computeAvailablePoints(ch.job, ch.realLv, ch.rebirth).total - statTotal(ch.stats.base);
+  if (spare >= 1) {
+    for (const [i,key] of STAT_KEYS.entries()) await trial(POINTS_STAT_LABEL[i] + ' +1', copy(), key);
+  }
+  for (const [i,{inv,item}] of entries.entries()) {
+    const part = SLOT_DEFINITIONS.find(s => s.id === inv.equippedSlot).label;
+    for (const [k,op] of inv.ops.entries()) {
+      const next = nextUpgradeOp(op, item, k);
+      if (!next) continue;
+      const preview = copy();
+      preview[i].inv.ops[k] = next.slot;
+      await trial(part + ' OP' + (k + 1) + ' ' + next.text, preview);
+    }
+    const stage = inv.seirenStage;
+    if (!isSeirenTarget(item) || !Number.isInteger(stage) || stage < 0 || stage >= 15) continue;
+    const preview = copy();
+    const target = preview[i].inv;
+    target.seirenStage++;
+    for (const [k,op] of target.seirenOps.entries()) {
+      if (op?.seirenSel) applySeirenSelection(k, op.seirenSel, resolveEquipSlot(item), target);
+    }
+    target.seirenOps = makeItem({ itemId:inv.itemId, seirenStage:target.seirenStage, seirenOps:target.seirenOps }, item).seirenOps;
+    await trial(part + ' 製錬 ' + stage + '→' + target.seirenStage, preview);
+  }
+  return {current, rows, spare};
+}
+
 async function previewEnhancement({ stage, count }) {
   for (const [value, limit] of [[stage, 15], [count, 4]]) {
     if (value != null && (!Number.isInteger(value) || value < 0 || value > limit)) {
@@ -9944,6 +10019,7 @@ async function previewEnhancement({ stage, count }) {
 
 const recalcAll = serialTaskQueue(options => {
   if (options?.tryOn) return options.tryOn();
+  if (options?.upgrades) return previewUpgrades();
   if (options?.enhancement) return previewEnhancement(options.enhancement);
   if (options?.inventorySet) return processInventorySet(options.inventorySet);
   if (!options?.settleOnly) return recalcAllNow(options);
@@ -10198,8 +10274,9 @@ function collectMagicLimitBreak(equipped, nativePct, setPct, titlePct, potential
   };
 }
 
-async function recalcAllNow({ trialValues = false, strict = false, preview, validateSet, statsOnly, validOnly = false } = {}) {
+async function recalcAllNow({ trialStat, trialValues = false, strict = false, preview, validateSet, statsOnly, validOnly = false } = {}) {
   const ch = readCharacter();
+  if (preview && trialStat) ch.stats.base[trialStat]++;
   const graceId = Number($('ch-grace').value);
   const gs = graceState();
   const grace = graceEffects(graceId, ch.realLv, gs);
