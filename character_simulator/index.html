@@ -25235,12 +25235,23 @@ const DamageCalc = (() => {
     ];
   }
 
-  function physicalAttackBeforeCap(inputs, skillPctTotal) {
+  function physicalAttackBase(inputs, skillPctTotal) {
     const weapon = (inputs.weaponMax || inputs.weaponMin || 0);
     const strMul = 1 + (inputs.str / 200);
     const skillMul = (100 + skillPctTotal + inputs.physDmgPct) / 100;
-    let base = (1 + weapon) * strMul * skillMul + inputs.nonWeapon * strMul;
-    base = Math.max(0, base - inputs.mobDef);
+    return (1 + weapon) * strMul * skillMul + inputs.nonWeapon * strMul;
+  }
+
+  function singleWindDance(inputs, dance) {
+    if (dance?.trigger !== 'onHit' || !(dance.tickIntervalSec > 0 && dance.durationSec > 0)) return null;
+    const basicAttack = Math.max(0, physicalAttackBase(inputs, 0));
+    const perTick = basicAttack * 0.5;
+    const ticks = Math.floor(dance.durationSec / dance.tickIntervalSec);
+    return { basicAttack, perTick, ticks, total: perTick * ticks };
+  }
+
+  function physicalAttackBeforeCap(inputs, skillPctTotal) {
+    let base = Math.max(0, physicalAttackBase(inputs, skillPctTotal) - inputs.mobDef);
     base *= (1 + inputs.finalAtkPct / 100);
     base *= (1 + Math.min(inputs.vsTypePct, 300) / 100);
     return base * (1 + inputs.limitBreakPct / 100);
@@ -25683,6 +25694,7 @@ const DamageCalc = (() => {
           expected: physical.expected + magic.expected,
           dps: null,
           windBladeDance: skill.mixedDamage?.windBladeDance,
+          singleDance: singleWindDance(inputs, skill.mixedDamage?.windBladeDance),
         });
       } else {
         renderResults(physical);
@@ -25880,8 +25892,13 @@ const DamageCalc = (() => {
           magicLimitBreakRow(mixed.wind.inputs.limitPct),
           ...(singleHit ? [] : [['攻撃回数', mixed.attackCount], ...physicalTimingRows(mixed.physical)]),
         ];
-        if (dance?.trigger === 'onHit') {
+        if (mixed.singleDance) {
+          const { basicAttack, perTick, ticks, total } = mixed.singleDance;
           rows.push(['風刃の舞', `命中後、${dance.tickIntervalSec}秒ごとに${dance.durationSec}秒間`]);
+          rows.push(['基本物理攻撃力の試算（スキル倍率・敵防御を除く）', fmt(basicAttack)]);
+          rows.push(['追撃1回（50％・風補正前）', fmt(perTick)]);
+          rows.push([`単発${dance.durationSec}秒（${ticks}回・風補正前）`, fmt(total)]);
+          rows.push(['追撃の集計', '直撃合計と別計算・再使用分を含めず']);
         }
         $('damage-warnings').textContent = '';
         if (mixed.enchantRows) rows.unshift(...mixed.enchantRows);
