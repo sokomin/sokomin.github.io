@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<!--
+  Material Design Lite
+  Copyright 2015 Google Inc. All rights reserved.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License
+-->
+<!-- Terms of use for original articles and guides on Redstone Sokomin: https://sokomin.github.io/information/p.html -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>非規格装備の価格鑑定シミュレーター | 赤石の民衆</title>
+<meta name="description" content="RED STONEの非規格装備の露店出品価格を鯖別に推定。ベースを固定してOPや補正値を替えた差額と、組み合わせによる上乗せを比較できます。">
+<meta name="keywords" content="RED STONE,レッドストーン,赤石の民衆,非規格装備,価格鑑定,露店相場">
+<link rel="canonical" href="https://sokomin.github.io/calculation/nonstandard-appraisal.html">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:regular,bold,italic,thin,light,bolditalic,black,medium&amp;lang=en" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons" />
+    <link rel="stylesheet" href="https://sokomin.github.io/material.indigo-pink.min.css" />
+    <link rel="stylesheet" href="../styles.css" />
+    <link rel="icon" href="../design/RedStoneLogo.png" sizes="32x32" />
+    <link rel="icon" href="../design/RedStoneLogo.png" sizes="192x192" />
+    <link rel="apple-touch-icon-precomposed" href="../design/RedStoneLogo.png" />
+    <script async src="https://www.googletagmanager.com/gtag/js?id=UA-133658114-1"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+        gtag('config', 'UA-133658114-1');
+    </script>
+    <script type="text/javascript" src="../design/jquery-3.4.1.min.js"></script>
+    <script>
+        function enter() {
+            if (window.event.keyCode == 13) {
+                var last_keyword = $('#search-field').val();
+                window.location.href = "https://www.google.com/search?hl=ja&hq=inurl:sokomin.github.io&ie=UTF-8&oe=UTF-8&filter=0&q=" + last_keyword;
+            }
+        }
+    </script>
+    <style>
+        .android-large-table > .main-background.korea-content { box-sizing: border-box; width: 100%; padding: 0 3%; text-align: center; }
+        .appraisal { width: 100%; max-width: 960px; margin: 0 auto; text-align: left; }
+        .appraisal section, .appraisal details { margin: 12px 0; padding: 12px; border: 1px solid #ccc; background: #fafafa; }
+        .appraisal h2 { margin: 8px 0; font-size: 18px; line-height: 1.6; font-weight: bold; border-bottom: 2px solid #9d896c; }
+        .appraisal p { margin: 6px 0; }
+        .appraisal .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; align-items: end; }
+        .appraisal .slot { display: grid; grid-template-columns: 2em minmax(0, 1fr) 6em; gap: 4px; align-items: center; margin: 5px 0; }
+        .appraisal select { box-sizing: border-box; width: 100%; min-width: 0; padding: 5px; font: inherit; background: white; color: #222; }
+        .appraisal summary { cursor: pointer; font-weight: bold; }
+        .appraisal table#table10 { width: 100%; margin: 12px auto; background: white; }
+        .appraisal table#table10 td { padding: 8px 0; font-size: clamp(14px, 3vw, 20px); overflow-wrap: anywhere; }
+        .appraisal .warn { color: #843900; }
+        .appraisal ul { margin: 6px 0; padding-left: 1.4em; }
+        @media (max-width: 640px) { .appraisal .row { grid-template-columns: minmax(0, 1fr); } }
+    </style>
+</head>
+<body>
+    <div class="mdl-layout mdl-js-layout mdl-layout--fixed-header">
+        <a name="container"></a>
+        <div class="android-header mdl-layout__header mdl-layout__header--waterfall">
+            <div class="mdl-layout__header-row">
+                <span class="android-title mdl-layout-title">
+                    <a href="../index.html"><img class="android-logo-image" src="../design/logo3.png" /></a>
+                </span>
+                <div class="android-header-spacer mdl-layout-spacer"></div>
+                <div class="android-search-box mdl-textfield mdl-js-textfield mdl-textfield--expandable mdl-textfield--floating-label mdl-textfield--align-right mdl-textfield--full-width">
+                    <label class="mdl-button mdl-js-button mdl-button--icon" for="search-field">
+                        <i class="material-icons">search</i>
+                    </label>
+                    <div class="mdl-textfield__expandable-holder">
+                        <input placeholder="サイト内検索(Enterで実行)" class="mdl-textfield__input" type="text" onkeypress="enter();" id="search-field" />
+                    </div>
+                </div>
+                <div class="android-navigation-container">
+                    <nav class="android-navigation mdl-navigation">
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase" href="../index.html">ホーム</a>
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase" href="../calculator.html">計算機</a>
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase" href="../history.html">赤石史</a>
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase" href="../link.html">リンク</a>
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://marshmallow-qa.com/sokoranominnsyu">お問い合わせ</a>
+                    </nav>
+                </div>
+                <span class="android-mobile-title mdl-layout-title">
+                    <a href="../index.html"><img class="android-logo-image" src="../design/logo3.png" /></a>
+                </span>
+                <button class="android-more-button mdl-button mdl-js-button mdl-button--icon mdl-js-ripple-effect" id="more-button">
+                    <i class="material-icons">more_vert</i>
+                </button>
+                <ul class="mdl-menu mdl-js-menu mdl-menu--bottom-right mdl-js-ripple-effect" for="more-button">
+                    <li class="mdl-menu__item"><a class="mdl-navigation__link mdl-typography--text-uppercase" href="../calculator.html">計算機</a></li>
+                    <li class="mdl-menu__item"><a class="mdl-navigation__link mdl-typography--text-uppercase" href="../history.html">赤石史</a></li>
+                    <li disabled class="mdl-menu__item"><a class="mdl-navigation__link mdl-typography--text-uppercase" href="../link.html">リンク</a></li>
+                    <li class="mdl-menu__item"><a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://marshmallow-qa.com/sokoranominnsyu">お問い合わせ</a></li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="android-drawer mdl-layout__drawer">
+            <span class="mdl-layout-title"><h2>メニュー</h2></span>
+            <nav class="mdl-navigation">
+                <a class="mdl-navigation__link sokomin-layout-item" href="../item/item.html"><strong>アイテム</strong></a>
+                <a class="mdl-navigation__link sokomin-layout-skill" href="../skill/skill.html"><strong>スキル</strong></a>
+                <a class="mdl-navigation__link sokomin-layout-pt" href="../monster/monster.html"><strong>モンスター</strong></a>
+                <a class="mdl-navigation__link sokomin-layout-pt" href="../secret/secret.html"><strong>ダンジョン</strong></a>
+                <a class="mdl-navigation__link sokomin-layout-quest" href="../quest/quest.html"><strong>クエスト</strong></a>
+                <a class="mdl-navigation__link sokomin-layout-guild" href="../guild/guild.html"><strong>ギルド</strong></a>
+                <a class="mdl-navigation__link sokomin-layout-friend" href="../korea/korea-update.html"><strong>韓国情報</strong></a>
+                <a class="mdl-navigation__link sokomin-layout-info" href="../information/information.html"><strong>雑学</strong></a>
+            </nav>
+        </div>
+
+        <div class="android-large-table mdl-layout__content">
+            <a href="https://sokomin.github.io/index.html">トップ</a> &gt;&gt;
+            <a href="https://sokomin.github.io/calculator.html">計算機</a> &gt;&gt;
+            非規格装備の価格鑑定<br>
+
+            <div class="main-background mdl-typography--text-center korea-content" data-first-view>
+                <br>
+                <h1>非規格装備の価格鑑定</h1>
+                <div class="appraisal">
+                <p>製錬なし・錬成枠未開放の装備が対象です。金額は露店の<strong style="display:inline;font-size:inherit">出品価格</strong>の目安で、成約価格とは異なります。1本＝1億G。</p>
+                <section>
+                <div class="row"><label>サーバー<select id="server"><option value="b">Bridgehead</option><option value="s">Strasserad</option><option value="v">Valutish</option></select></label>
+                <label>ベース装備<select id="base"></select></label></div>
+                <p id="source" class="hint"></p>
+                <div id="controls"><label>構成の出発点<select id="preset"></select></label></div>
+                </section>
+                <div id="output" hidden><section>
+                <h2>構成A ｜ OPと補正値</h2>
+                <div id="slots"></div>
+                <p class="hint">OPは同じ部位、補正値は同じ鯖で出品例のあるものから選べます。並び順は価格に影響しません。</p>
+                <h2>構成B ｜ 1枠だけ変更</h2>
+                <div class="row"><label>交換する枠<select id="target"></select></label><div id="replacement"></div></div>
+                </section>
+                <div aria-live="polite">
+                <table id="table10"><thead><tr><th>構成A</th><th>構成B</th><th>B − A</th></tr></thead><tbody><tr><td><strong id="a"></strong></td><td><strong id="b"></strong></td><td><strong id="delta"></strong></td></tr></tbody></table>
+                <p id="confidence" class="warn"></p>
+                <section><h2>構成Aの内訳</h2>
+                <p>そのOPの単独効果だけを除いた推定額と比べた差です。各差額は足し合わせられません。</p>
+                <ul id="effects"></ul>
+                <h2>組み合わせの上乗せ・割引</h2>
+                <p>単独効果を残し、2つのOPが同時に付く効果だけを除いた場合との差です。</p>
+                <ul id="pairs"></ul>
+                </section></div>
+                <section><h2>新しい出品での誤差</h2><p id="score"></p></section></div>
+                <details><summary>集計方法と読み方</summary>
+                <p>同じ鯖・ベース・OP・補正値の出品は、別の個体でもまとめて最後に見た価格を採用します。鯖別に価格の上下2.5%を境界値に丸め、対数価格をベース・枠数・OP・補正値・OPのペアで推定します（リッジ回帰）。</p>
+                <p>ベースは3構成以上、OPは同じ鯖で5構成以上を対象にします。ペアは同時に付いた例と、片方だけが付いた例がそれぞれ5構成以上ある場合に表示します。枠数はそのベースで選択可能な出品例に合わせます。</p>
+                <p>補正値の影響は対数価格に対して観測範囲内で直線と仮定します。表示する差は出品傾向で、強さや売れやすさを保証するものではありません。基本性能の個体差や売り手の事情でも価格は変わります。</p>
+                </details>
+                <p><a href="../market/index.html">露店相場</a>　｜　<a href="nonstandard-option-simulator.html">非規格OPの抽選シミュレーター</a></p>
+                </div>
+                <br><br><br><br><br><br>
+                <footer class="android-footer mdl-mega-footer">
+                    <font color="red">
+                        当サイトで利用している画像及びデータは、L&K Co., Ltd.に帰属します。<br>
+                        許可無くご利用又は転用する事は出来ませんので、予めご了承下さい。<br>
+                    </font>
+                    © L&K Co., Ltd. All Rights Reserved.<br>
+                </footer>
+            </div>
+            <script src="https://sokomin.github.io/material.min.js"></script>
+        </div>
+    </div>
+
+<script>
+'use strict';
+const links={"b": "appraisal-b.js?v=9d86b5deaaae542dbf334b16dc08b86b748c8f33ea2d6379a4950341ea070033", "s": "appraisal-s.js?v=decdac0ad2ba9bff516c2d2a9c6ba877d614fbb4f20647bcfff49b2b8a414c9a", "v": "appraisal-v.js?v=945dd7df44f9df1ac6d21867efa234281f35178b6e0f893e0c38b71f46dfaac1"}, data={};
+const el=id=>document.getElementById(id);
+const money=(v,signed=false)=>(signed&&v>0?'+':'')+v.toLocaleString('ja-JP',{maximumFractionDigits:Math.abs(v)<.01?5:2})+'本';
+const date=d=>d.slice(0,4)+'/'+d.slice(4,6)+'/'+d.slice(6);
+const label=(k,v)=>k.replace('◆',v);
+const name=k=>k.replace('◆','').replace(/％$/,'').replace(/[ +-]+$/,'');
+function fill(select,items,selected){
+  select.replaceChildren(...items.map(([v,t])=>new Option(t,v)));
+  if(selected!=null) select.value=selected;
+}
+function price(m,base,ops){
+  const keys=Object.keys(ops).sort(), w=m.w, terms=[], pairs=[];
+  let log=m.avg+w['b'+base]+w['n'+keys.length];
+  for(const [i,k] of keys.entries()){
+    const [lo,width]=m.scale[k];
+    const effect=w[k]+w['v'+k]*((ops[k]-lo)/width-.5);
+    log+=effect;
+    terms.push([label(k,ops[k]),effect,m.freq[k]]);
+    for(const j of keys.slice(i+1)){
+      const key=k+'|'+j;
+      if(Object.hasOwn(w,key)){
+        log+=w[key];
+        pairs.push([name(k)+' × '+name(j),w[key],m.both[key]]);
+      }
+    }
+  }
+  return {value:Math.exp(log),terms,pairs};
+}
+let m,g,options,slots,other;
+async function server(){
+  const s=el('server').value;
+  el('output').hidden=el('controls').hidden=true;
+  el('base').replaceChildren();
+  el('source').textContent='相場を読み込んでいます…';
+  if(!data[s]){
+    const script=document.createElement('script');
+    script.src=links[s];
+    await new Promise(resolve=>{
+      script.onload=script.onerror=()=>resolve();
+      document.head.append(script);
+    });
+    if(el('server').value!==s)return;
+    if(!data[s]){
+      el('source').textContent='相場を読み込めませんでした。サーバーを選び直してください。';
+      return;
+    }
+  }
+  m=data[s];
+  el('output').hidden=el('controls').hidden=false;
+  const list=Object.entries(m.groups).sort((a,b)=>b[1].n-a[1].n);
+  fill(el('base'),list.map(([id,x])=>[id,x.name+'（'+x.part+'・'+x.n+'構成）']));
+  const [all,n,model,median]=m.score;
+  el('score').textContent='2026/12/15までの出品で学習し、12/16以降に初めて見た'+all+'構成のうち'+n+'構成を比較。'+(n?'平均絶対誤差は鑑定で'+money(model)+'、同じ鯖・ベースの中央値で'+money(median)+'です。':'比較できる構成がありません。');
+  base();
+}
+function base(){
+  g=m.groups[el('base').value]; options=Object.fromEntries(m.parts[g.part].map(k=>[k,m.pool[k]]));
+  el('source').textContent=date(m.start)+' 〜 '+date(m.end)+' ｜ 鯖内 '+m.n+'構成 ｜ このベースの中央値 '+money(g.median);
+  fill(el('preset'),g.examples.map((o,i)=>{
+    const up=price(m,el('base').value,o).pairs.some(([,c])=>c>0);
+    return [i,(up?'上乗せあり ｜ ':'')+Object.keys(o).length+'枠 ｜ '+Object.entries(o).map(([k,v])=>label(k,v)).join(' / ')];
+  }));
+  preset();
+}
+function preset(){
+  slots=Object.entries(g.examples[el('preset').value]);
+  fill(el('target'),slots.map((_,i)=>[i,(i+1)+'枠目']));
+  edit();
+}
+function picker([k,v],i,change){
+  const row=document.createElement('div'), op=document.createElement('select'), val=document.createElement('select');
+  row.className='slot';
+  const title=i===null?'B':String(i+1);
+  row.append(title,op,val);
+  op.setAttribute('aria-label',title+' OP'); val.setAttribute('aria-label',title+' 補正値');
+  const skip=i===null?Number(el('target').value):i;
+  const allowed=Object.keys(options).filter(t=>!slots.some(([a],j)=>j!==skip&&a===t)).sort((a,b)=>a.localeCompare(b,'ja'));
+  fill(op,allowed.map(t=>[t,name(t)]),k);
+  fill(val,options[k].map(x=>[x,(k.includes('-◆')?'−':'')+x+(k.endsWith('％')?'％':'')]),v);
+  op.onchange=()=>change([op.value,options[op.value][0]]);
+  val.onchange=()=>change([k,Number(val.value)]);
+  return row;
+}
+function edit(){
+  el('slots').replaceChildren(...slots.map((a,i)=>picker(a,i,x=>{slots[i]=x;edit()})));
+  replace();
+}
+function replace(){
+  const [k,v]=slots[el('target').value];
+  const values=options[k];
+  other=[k,values[(values.indexOf(v)+1)%values.length]];
+  compare();
+}
+function compare(){
+  el('replacement').replaceChildren(picker(other,null,x=>{other=x;compare()}));
+  const left=Object.fromEntries(slots), right=Object.fromEntries(slots.map((x,i)=>i===Number(el('target').value)?other:x));
+  const a=price(m,el('base').value,left), b=price(m,el('base').value,right);
+  el('a').textContent=money(a.value);el('b').textContent=money(b.value);el('delta').textContent=money(b.value-a.value,true);
+  const count=o=>g.examples.filter(e=>Object.keys(e).length===slots.length&&Object.keys(o).every(k=>e[k]===o[k])).length;
+  el('confidence').textContent='同じベース・OP・補正値の例はA '+count(left)+'件、B '+count(right)+'件。'+(g.n<10?'ベースの出品例も少なく、':'')+'一致例が少ない構成では推定が大きく外れることがあります。';
+  for(const [id,items] of [['effects',a.terms],['pairs',a.pairs]]){
+    el(id).replaceChildren(...items.sort((x,y)=>y[1]-x[1]).map(([text,c,n])=>{
+      const li=document.createElement('li'), amount=document.createElement('b');
+      amount.textContent=money(a.value*(1-Math.exp(-c)),true);
+      li.append(text+'　',amount,'（鯖内 '+n+'構成）');
+      return li;
+    }));
+    if(!items.length) el(id).textContent='比較条件を満たすペアはありません。';
+  }
+}
+let ready;
+el('server').onchange=()=>{ready=server()};el('base').onchange=base;el('preset').onchange=preset;el('target').onchange=replace;
+ready=server();
+</script>
+</body></html>
