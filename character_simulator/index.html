@@ -4453,6 +4453,8 @@
                       </tr>
                       <tr>
                         <td colspan="7">
+                          <input type="button" class="edit-op-triple" data-eop="0" value="T比率"
+                            aria-label="T比率（OP1と同じOP・補正値を3枠に設定）" style="min-height:36px">
                           <span class="tdtext edit-op-selected-label" data-eop="0"
                             style="color:#FFE0B0; font-size:11.5px">OP1: (未選択)</span>
                         </td>
@@ -4494,6 +4496,8 @@
                       </tr>
                       <tr>
                         <td colspan="7">
+                          <input type="button" class="edit-op-triple" data-eop="1" value="T比率"
+                            aria-label="T比率（OP2と同じOP・補正値を3枠に設定）" style="min-height:36px">
                           <span class="tdtext edit-op-selected-label" data-eop="1"
                             style="color:#FFE0B0; font-size:11.5px">OP2: (未選択)</span>
                         </td>
@@ -4535,6 +4539,8 @@
                       </tr>
                       <tr>
                         <td colspan="7">
+                          <input type="button" class="edit-op-triple" data-eop="2" value="T比率"
+                            aria-label="T比率（OP3と同じOP・補正値を3枠に設定）" style="min-height:36px">
                           <span class="tdtext edit-op-selected-label" data-eop="2"
                             style="color:#FFE0B0; font-size:11.5px">OP3: (未選択)</span>
                         </td>
@@ -27829,14 +27835,37 @@ async function selectEditOp(idx, rowId) {
     label.style.color = '#FFE0B0';
   }
 }
+function tripleEditOp(idx) {
+  const inv = inventory.get(editTargetSlotIdx);
+  const rec = opFilters['edit-'].record;
+  const source = editState.ops[idx];
+  if (!inv || !rec || Number(rec.id) !== Number(inv.itemId)) return;
+  const entry = source && opSearchIndex.find(e => e.rowId === source.rowId && e.familyId === source.familyId);
+  if (!entry || entry.rowId < 0) return alert('コピー元の通常OPを選択してください。');
+  const kind = optionEquipKind(rec, loader.master);
+  if (!kind || !matchesOption(entry, '', kind, '') ||
+      ['npc', 'set', 'dimension'].includes(entry.gradeClass) ||
+      editState.ops.some(op => isNpcopSlot(op, loader.optionPrefix)) ||
+      (Relic.isRelic(rec) && [0, 1, 2].some(k => !Relic.isFamilyAllowed(k, entry.familyId)))) {
+    return alert('この装備の3枠すべてに同じ通常OPを設定できません。');
+  }
+  editState.ops = Array.from({ length: 3 }, () => ({ ...source }));
+  editState.opTiers = Array(3).fill(editState.opTiers[idx] ?? 2);
+  refreshEditedOpSlots();
+}
+
 function clearEditOp(idx) {
   let removed;
   try { removed = removeOptionAt(editState.ops, idx, loader.optionPrefix); }
   catch (error) { alert(error.message); return; }
   const oldTiers = editState.opTiers;
   editState.ops = removed.ops;
-  if (editState.opRequests) editState.opRequests = editState.opRequests.map(n => n + 1);
   editState.opTiers = removed.from.map(k => k == null ? 2 : oldTiers[k] ?? 2);
+  refreshEditedOpSlots();
+}
+
+function refreshEditedOpSlots() {
+  if (editState.opRequests) editState.opRequests = editState.opRequests.map(n => n + 1);
   for (let k = 0; k < 3; k++) {
     renderNpcopControls(document, editState.ops[k], loader.optionPrefix, k);
     const input = document.querySelector(`.edit-op-search-input[data-eop="${k}"]`);
@@ -28071,6 +28100,9 @@ function bindEditTabEvents() {
       const input = document.querySelector(`.edit-op-search-input[data-eop="${idx}"]`);
       if (input) input.value = '';
     });
+  });
+  document.querySelectorAll('.edit-op-triple').forEach(btn => {
+    btn.addEventListener('click', () => tripleEditOp(Number(btn.dataset.eop)));
   });
   document.querySelectorAll('.edit-op-clear').forEach((btn) => {
     btn.addEventListener('click', () => clearEditOp(Number(btn.dataset.eop)));
