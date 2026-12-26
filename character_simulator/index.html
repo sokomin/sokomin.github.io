@@ -3063,6 +3063,8 @@
     .inv-compare td:last-child:empty { display:none; }
     .inv-compare td input[type=number] { width:9em; max-width:70%; }
   }
+    #search-pages button { min-width: 56px; min-height: 32px; }
+    #search-pages button:disabled { opacity: .5; cursor: default; }
 </style>
 <style>
   .full-build-controls, .full-build-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -3638,6 +3640,10 @@
                       style="width:100%; height:auto; min-height:240px;"></select>
                   </td></tr>
                   <tr><td colspan="7" style="text-align:right; padding:2px 4px;">
+                    <span id="search-pages" hidden>
+                      <button type="button" id="search-prev">前へ</button>
+                      <button type="button" id="search-next">次へ</button>
+                    </span>
                     <span id="search-status" class="tdtext" style="font-size:11px; color:#e7c56d">準備中...</span>
                   </td></tr>
                   <tr class="row-sep"><td colspan="7"></td></tr>
@@ -7739,10 +7745,10 @@ function updateGenderLabel() {
 
 
 const MAX_LIST = 300;
-const MAX_FEASIBLE_CHECK = 600;
+const FEASIBLE_BATCH_SIZE = 256;
 
 function characterSignature(c) {
-  return [c.realLv, c.lvRevision, c.job, c.gender,
+  return [c.realLv, c.lvRevision, c.miniPetLvRevision, c.rebirth, c.job, c.gender,
           JSON.stringify(c.stats.base), JSON.stringify(c.stats.equipped)].join('|');
 }
 
@@ -7778,6 +7784,7 @@ async function checkFeasible(row, character) {
 }
 
 function showSearchRetry() {
+  $('search-pages').hidden = true;
   const retry = document.createElement('button');
   retry.type = 'button';
   retry.textContent = '検索を再試行';
@@ -7790,6 +7797,7 @@ function showSearchRetry() {
 let refreshSeq = 0;
 async function refreshItemList() {
   const mySeq = ++refreshSeq;
+  $('search-pages').hidden = true;
   
   const chkFeasible = $('chk-feasible-only');
   if (chkFeasible) formState.feasibleOnly = chkFeasible.checked;
@@ -7798,7 +7806,7 @@ async function refreshItemList() {
   const qNorm = normalizeItemSearchText(q);
   
   if (!qNorm) {
-    renderItemList([], 0, null);
+    renderItemList([], null);
     const status = $('search-status');
     if (!q) status.textContent = '名前を入力すると候補表示';
     return;
@@ -7827,25 +7835,39 @@ async function refreshItemList() {
     if (NAME_EXCLUDE_RE.test(name)) return false;
     return true;
   });
-  const byName = filtered.filter((r) => buildItemSearchText(r).includes(qNorm));
+  const byName = [], related = [];
+  for (const row of filtered) {
+    if (!buildItemSearchText(row).includes(qNorm)) continue;
+    if (normalizeItemSearchText(row[2]).includes(qNorm)) byName.push(row);
+    else related.push(row);
+  }
+  byName.push(...related);
   const status = $('search-status');
 
   if (!formState.feasibleOnly) {
-    renderItemList(byName.slice(0, MAX_LIST), byName.length, null);
+    renderItemList(byName, null);
     return;
   }
   const character = readCharacterForRequirementChecks();
   const sig = characterSignature(character);
   if (sig !== feasibleCacheKey) { feasibleCacheKey = sig; feasibleCache = new Map(); }
-  const effLv = (character.realLv || 0) + (character.lvRevision || 0) + (character.miniPetLvRevision || 0);
-  const candidates = byName.filter((r) => (r[5] || 0) <= effLv).slice(0, MAX_FEASIBLE_CHECK);
   $('sel-item').disabled = true;
   $('btn-make').disabled = true;
-  status.textContent = `判定中 ${candidates.length} 件 (名前一致 ${byName.length})...`;
-  const results = await Promise.all(candidates.map(r => checkFeasible(r, character)));
-  if (mySeq !== refreshSeq) return;
-  if (results.includes(null)) return showSearchRetry();
-  const passed = candidates.filter((_, index) => results[index]);
+  status.textContent = `判定中 ${byName.length} 件...`;
+  const passed = [];
+  let lastYield = performance.now();
+  for (let start = 0; start < byName.length; start += FEASIBLE_BATCH_SIZE) {
+    const batch = byName.slice(start, start + FEASIBLE_BATCH_SIZE);
+    const results = await Promise.all(batch.map(r => checkFeasible(r, character)));
+    if (mySeq !== refreshSeq) return;
+    if (results.includes(null)) return showSearchRetry();
+    passed.push(...batch.filter((_, index) => results[index]));
+    if (start + batch.length < byName.length && performance.now() - lastYield >= 12) {
+      await new Promise(resolve => setTimeout(resolve, 0));
+      if (mySeq !== refreshSeq) return;
+      lastYield = performance.now();
+    }
+  }
   if (passed.length) {
     try { await Item.get(passed[0][0]); }
     catch (error) {
@@ -7854,7 +7876,7 @@ async function refreshItemList() {
     }
     if (mySeq !== refreshSeq) return;
   }
-  renderItemList(passed.slice(0, MAX_LIST), passed.length, byName.length);
+  renderItemList(passed, byName.length);
 }
 
 function stripGameTags(name) {
@@ -7882,6 +7904,7 @@ function recoverUtf8Mojibake(text) {
 
 function normalizeItemSearchText(text) {
   return stripGameTags(text)
+    .replace(/[Ａ-Ｚａ-ｚ０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
     .replace(/[［]/g, '[')
     .replace(/[］]/g, ']')
     .replace(/[\s・･]+/g, '')
@@ -7910,7 +7933,22 @@ function buildItemSearchText(row) {
   return normalizeItemSearchText(`${row[2] || ''} ${row[8] || ''} ${alias}`);
 }
 
-function renderItemList(filtered, totalShown, totalBeforeFeasibility) {
+function renderItemList(rows, totalBeforeFeasibility, start = 0) {
+  const totalShown = rows.length;
+  const filtered = rows.slice(start, start + MAX_LIST);
+  const pages = $('search-pages');
+  const prev = $('search-prev');
+  const next = $('search-next');
+  pages.hidden = totalShown <= MAX_LIST;
+  prev.disabled = start === 0;
+  next.disabled = start + MAX_LIST >= totalShown;
+  function move(offset) {
+    if (pages.hidden) return;
+    refreshSeq++;
+    renderItemList(rows, totalBeforeFeasibility, start + offset);
+  }
+  prev.onclick = () => move(-MAX_LIST);
+  next.onclick = () => move(MAX_LIST);
   const sel = $('sel-item');
   const status = $('search-status');
   sel.innerHTML = '';
@@ -7926,10 +7964,11 @@ function renderItemList(filtered, totalShown, totalBeforeFeasibility) {
   sel.value = String(itemId);
   sel.disabled = false;
   setItemSelection(itemId);
+  const range = pages.hidden ? totalShown : `${start + 1}～${start + filtered.length}`;
   if (totalBeforeFeasibility != null) {
-    status.textContent = `装備可能 ${totalShown} 件 (名前一致 ${totalBeforeFeasibility} 件中、表示 ${Math.min(totalShown, MAX_LIST)})`;
+    status.textContent = `装備可能 ${totalShown} 件 (名前一致 ${totalBeforeFeasibility} 件中、表示 ${range})`;
   } else {
-    status.textContent = `名前一致 ${totalShown} 件 (表示 ${Math.min(totalShown, MAX_LIST)})`;
+    status.textContent = `名前一致 ${totalShown} 件 (表示 ${range})`;
   }
 }
 
@@ -11255,6 +11294,7 @@ function bindEvents() {
   $('filter-name').addEventListener('input', (e) => {
     formState.filterName = e.target.value;
     refreshSeq++;
+    $('search-pages').hidden = true;
     $('sel-item').disabled = true;
     $('btn-make').disabled = true;
     clearTimeout(filterDebounce);
