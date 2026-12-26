@@ -1,0 +1,2411 @@
+import { skillDamageIssue, effectiveSkillAttackCount } from './ui_state_safety.js';
+import { magicHitChancePercent, thirstMagicBonusPercent } from './set_op_bonus.js';
+import { renderDamageUnits } from './hunt95.js';
+
+export function createDamageCalculator({
+  $, document, fetch, esc, Titles, TransSkill, IncomingDamageCalc,
+  getCurrentMapDamageCutPct, getCurrentMapSubInfo, getHuntEnemy, clearHuntEnemy,
+  queueHuntReview, refreshDuel, updatePvpCalculator, scheduleAutosave, recalcAll, showCorrection,
+}) {
+  let supplies, support;
+
+  const JOB_SKILL_DB = {
+    0:  'knight',         1:  'warrior',
+    2:  'archer',         3:  'lancer',
+    4:  'wizard',         5:  'wolf',
+    6:  'bishop',         7:  'angel',
+    8:  'beasttamer',     9:  'summoner',
+    10: 'thief',          11: 'budou',
+    12: 'princess',       13: 'witch',
+    14: 'necro',          15: 'devil',
+    16: 'soulbringer',    17: 'champion',
+    18: 'opticalist',     19: 'maid',
+    20: 'demonsorceress', 21: 'musket',
+    22: 'alchemist',      23: 'captain',
+    24: 'beastman',       25: 'canonner',
+  };
+  const SKILL_DATA_BASE = './data/skills/';
+  const MUSKET_WEAPON_MAGIC_SPECS = {
+    'n_1306': {
+      attr: 'fire', baseRate: 90, ratePerLv: 0.2,
+      mainHits: 1, extraHits: 0, extraScalePct: 100, bulletCount: 1, dpsMode: 'action'
+    },
+    'n_1318': {
+      attr: 'fire',
+      baseRate: 54.7,
+      ratePerLv: 0.3,
+      mainHits: 1,
+      extraHits: 50,
+      extraScalePct: 100,
+      bulletCount: 3,
+      dpsMode: 'reload'
+    },
+    'a_890': {
+      attr: 'fire',
+      baseRate: 99.7,
+      ratePerLv: 0.3,
+      mainHits: 1,
+      extraHits: 10,
+      extraScalePct: 66.7,
+      bulletCount: 1,
+      dpsMode: 'action'
+    },
+    'a_892': {
+      attr: 'fire',
+      baseRate: 119.7,
+      ratePerLv: 0.3,
+      mainHits: 4,
+      extraHits: 8,
+      extraScalePct: 66.7,
+      bulletCount: 1,
+      dpsMode: 'action'
+    }
+  };
+
+  function musketSpecForKey(key) {
+    return MUSKET_WEAPON_MAGIC_SPECS[key] || null;
+  }
+
+  function musketSpecForSkill(skill) {
+    return skill ? musketSpecForKey(skill.__damageSelectKey || '') : null;
+  }
+
+  function calcIntBonus(intParam) {
+    if (!intParam || intParam <= 99) return 1.00;
+    if (intParam <= 131)  return 1.02;
+    if (intParam <= 173)  return 1.04;
+    if (intParam <= 229)  return 1.06;
+    if (intParam <= 303)  return 1.08;
+    if (intParam <= 401)  return 1.10;
+    if (intParam <= 530)  return 1.12;
+    if (intParam <= 701)  return 1.14;
+    if (intParam <= 927)  return 1.16;
+    if (intParam <= 1226) return 1.18;
+    if (intParam <= 1576) return 1.20;
+    if (intParam <= 1926) return 1.22;
+    if (intParam <= 2276) return 1.24;
+    if (intParam <= 2676) return 1.26;
+    if (intParam <= 2976) return 1.28;
+    if (intParam <= 3326) return 1.30;
+    if (intParam <= 3676) return 1.32;
+    if (intParam <= 4026) return 1.34;
+    if (intParam <= 4376) return 1.36;
+    if (intParam <= 4726) return 1.38;
+    if (intParam <= 5126) return 1.40;
+    if (intParam <= 5526) return 1.42;
+    if (intParam <= 5926) return 1.44;
+    if (intParam <= 6326) return 1.46;
+    if (intParam <= 6726) return 1.48;
+    if (intParam <= 7126) return 1.50;
+    return 1.50 + 0.02 * Math.floor((intParam - 7126) / 400);
+  }
+
+  const debuffSkills = [
+    [339,'リトルウィッチ','ウルトラノヴァ',339,1,50,l=>({def:Math.min(20,10+l),all:l,chance:25+l*.5})],
+    [1213,'リトルウィッチ','ウルトラスーパーノヴァ',339,0,50,l=>({def:25,all:Math.min(90,50+l),chance:50+l*.5})],
+    [1211,'リトルウィッチ','ギャラクシーシャワー',329,0,50,l=>({def:Math.min(50,30+l*.5)})],
+    [308,'プリンセス','特薬処方（ボトル）',790,1,191,l=>({all:(9+l)/10})],
+    [361,'ネクロマンサー','悪口',361,1,50,l=>({all:5+l*.5})],
+    [362,'ネクロマンサー','悪態',362,1,100,l=>({def:10+l*.2})],
+    [164,'シーフ','有毒ガス',164,1,50,l=>({all:5+l*.2})],
+    [1831,'シーフ','ポイズンミスト',164,0,50,l=>({all:15+l*.2})],
+    [431,'闘士','鷹の目拳',431,1,50,l=>({def:10+l*.1,all:10+l*.1})],
+    [1852,'闘士','覇鷹拳',431,0,50,l=>({def:15+l*.1,all:15+l*.1})],
+    [1308,'マスケッティア','ヘフティ・オプレス',631,1,50,l=>({def:10+l*.2})],
+    [1318,'マスケッティア','インセンディアリーシェル',616,1,125,l=>({fire:10+l*.2})],
+    [1327,'アルケミスト','フライングエンバー',683,1,50,l=>({fire:5+l*.3})],
+    [2080,'キャノニア','ダスクネパーム',917,1,7,()=>({fire:50,light:50})],
+    [1362,'キャプテン','レインフォッグ',829,1,90,l=>({water:5+l*.5})],
+    [1298,'キャプテン','スチームフォッグ',829,0,40,l=>({water:30+l*.5})],
+    [386,'悪魔','ポイズンガス',386,1,150,l=>({earth:10+l*.2})],
+    [399,'悪魔','裏切りの契約（契約中・PvE）',399,1,110,l=>({def:5+l*.5,dark:5+l*.5})],
+    [1914,'悪魔','ダイナマイトボディ',376,0,50,()=>({fire:40})],
+    [1711,'黒魔術師','魔力フィールド：疫病',592,1,90,l=>({dark:5+l*.5})],
+    [1185,'光奏師','バウンドライト',451,0,50,()=>({light:30})],
+    [1870,'霊術師','ソウルバーン',424,0,50,()=>({fire:20})],
+    [494,'獣人','ユニコーンズロア',576,1,50,l=>({light:10+l*.6})],
+    [859,'獣人','ユニコーンズクライング',576,0,25,l=>({light:40+l*.6})],
+    [126,'追放天使','ブレスドハンマー',126,1,50,l=>({light:5+l*.2})],
+    [142,'追放天使','デストロイングアンホーリー（不死・悪魔）',142,1,50,l=>({light:5+l*.5})],
+    [1263,'追放天使','サブミッションアンホーリー（不死・悪魔）',142,0,50,l=>({light:30+l*.5})],
+    [46,'戦士','アーマークラッシャー（被弾時）',46,1,50,l=>({def:10+l*.1})],
+    [1165,'剣士','メトルデュエリング',17,0,50,()=>({def:30})],
+  ].map(([id,job,name,icon,min,max,effect])=>({id,job,name,icon,min,max,effect}));
+  const debuffById = new Map(debuffSkills.map(s=>[s.id,s]));
+  const debuffLevel = (s,lv) => Math.min(s.max,Math.max(s.min,Math.trunc(Number(lv) || 0)));
+  const debuffText = effects => Object.entries(effects).map(([k,v]) =>
+    ({def:'防御',all:'全属性抵抗',fire:'火抵抗',water:'水抵抗',earth:'大地抵抗',light:'光抵抗',dark:'闇抵抗',chance:'発動率'}[k])
+    + (k==='chance'?' ':' −') + Number(v.toFixed(2)) + '%').join(' ／ ');
+
+  return createEngine(id => $(id), document);
+
+  function createEngine($, document, seed) {
+  let target = null;
+  let applyingTarget = false;
+  let manualDef = false;
+  let manualResist = false;
+  let skillDb = seed?.skillDb ?? null;
+  let debuffs = seed?.debuffs ?? {auto:false, rate:100, levels:{}};
+  let currentJobId = seed?.currentJobId ?? null;
+  let lastResult = null;
+  let initialized = false;
+  let isSyncing = false;  
+  let currentMode = 'phys'; 
+  
+  let scrollSelfMaxHp = null;
+  let lastSkillBonus = 0;        
+  let lastEquipped = null;       
+  let activeScrollEffects = new Map();
+  const scrollInputRows = {
+    'dmg-in-scrollHpPct': 'damage-scroll-hp-ratio',
+    'dmg-in-scrollEnemyHp': 'damage-scroll-enemy-hp',
+    'dmg-in-scrollAttack': 'damage-scroll-attack',
+    'dmg-in-scrollAngerPct': 'damage-scroll-anger-rate',
+  };
+  const supportedScrollEffects = new Set(['yuumou', 'sen', 'junsui', 'rei', 'yuuki', 'junkan', 'oga_no_soudou']);
+
+  async function fetchSkillDb(jobId) {
+    const prefix = JOB_SKILL_DB[Number(jobId)];
+    if (!prefix) return null;
+    const fetchJson = async (key) => {
+      try {
+        const res = await fetch(SKILL_DATA_BASE + key + '.json', { cache: 'no-cache' });
+        if (!res.ok) return null;
+        return await res.json();
+      } catch (e) { return null; }
+    };
+    const [normal, awake] = await Promise.all([
+      fetchJson(prefix),
+      fetchJson(prefix + '_awake'),
+    ]);
+    if (!normal && !awake) return null;
+    if (normal?.skills) for (const skill of normal.skills) skill.isAwake = false;
+    if (awake?.skills) for (const skill of awake.skills) skill.isAwake = true;
+    return { jobId: Number(jobId), prefix, normal, awake };
+  }
+
+  function installSkillDb(jobId, db) {
+    currentJobId = Number(jobId);
+    skillDb = db;
+    if (!db) {
+      populateSkillSelectEmpty(JOB_SKILL_DB[currentJobId] ? 'スキルDBの読込に失敗しました。' : '—');
+      renderSpecial(null);
+      renderSkillInfo(null, null);
+      applyModeUI('phys');
+      renderResults(null);
+      return;
+    }
+    
+    populateSkillSelect();
+    onSkillChange();
+  }
+
+  async function loadForJob(jobId) {
+    const revision = ++sokominSkillLoadRevision;
+    currentJobId = Number(jobId);
+    skillDb = null;
+    renderSpecial(null);
+    const db = await fetchSkillDb(jobId);
+    if (revision === sokominSkillLoadRevision) installSkillDb(jobId, db);
+  }
+
+  const specialFields = {
+    34: ['直前のダメージに対する闇属性分', '直前のダメージ'],
+    209: ['追撃の発動と矢数', '補正後の矢1本のダメージ'],
+    490: ['移動距離の判定', '移動したい距離（m）'],
+    895: ['発射時の弾数とCP', '発射前の装填数'],
+    84: ['体力比例と回復', '基準HP', '回復対象のダメージ'],
+    105: ['シールドフラッシュの感電', '感電中の対象ダメージ'],
+    1328: ['段階別の下限と上限', '段階補正前の炎ダメージ'],
+    880: ['段階別の下限と上限', '段階補正前の炎ダメージ'],
+    884: ['射程外での疾病段階', '射程を出た時の段階', '射程外の秒数'],
+    885: ['単体の疾病段階', '倍化直前の段階'],
+    130: ['反動の上限', '与えた光ダメージ', '自分の最大HP'],
+    321: ['武器変身中の属性攻撃力（PvE）'],
+    496: ['スパイラルホーン発動時', '敵の基準HP'],
+    856: ['ヘリカルホーン発動時', '敵の基準HP'],
+    893: ['同じ敵に当たった弾の合計', '1弾のダメージ', '命中弾数（0～6）'],
+    1176: ['闇ダメージと出血', '直前のダメージ', '出血の基準攻撃力'],
+    1204: ['特殊武器変身中の属性攻撃力（PvE）'],
+    1205: ['体力比例ダメージ', '基準HP'],
+    1916: ['契約中の倍率比較', '倍率を掛ける前の闇ダメージ'],
+  };
+  const specialOnly = id => [209, 321, 490, 496, 856].includes(id);
+  const resistanceLabels = ['火', '水', '風', '大地', '光', '闇'];
+
+  function specialValues(id, lv, inputs, boss, origin) {
+    const value = i => {
+      const raw = String(inputs[i] ?? '').trim();
+      const n = Number(raw);
+      return raw && Number.isFinite(n) && n >= 0 && n <= Number.MAX_SAFE_INTEGER ? n : null;
+    };
+    const scale = (i, factor) => value(i) == null ? null : value(i) * factor;
+    const pct = (i, rate) => value(i) == null ? null : value(i) * rate / 100;
+    switch (id) {
+      case 34: {
+        const rate = Math.min(100, (250 + lv) / 5);
+        return [['闇比例率', rate + '%'], ['闇の基礎値', pct(0, rate)]];
+      }
+      case 209: {
+        const eligible = origin === 'hit';
+        const arrows = eligible ? Math.min(5, Math.ceil(lv / 10)) : 0;
+        const chance = eligible ? Math.min(100, 50 + lv) : 0;
+        const total = eligible ? scale(0, arrows) : 0;
+        return [['攻撃力補正', (300 + lv) / 10 + '%'], ['発動確率', chance + '%'],
+          ['発動時の矢数', arrows + '本'], ['全矢命中時', total],
+          ['起点1回の期待値（全矢命中）', total == null ? null : total * chance / 100]];
+      }
+      case 490: {
+        const pvp = origin === 'pvp';
+        const max = pvp ? 6 : 15;
+        const distance = value(0);
+        const rows = [['移動範囲', '1～' + max + 'm'],
+          ['距離判定', distance == null ? null : distance >= 1 && distance <= max ? '範囲内' : '範囲外'],
+          ['消費CP', (150 + 8 * lv) / 10], ['獲得CP', 11 * lv / 10]];
+        if (pvp) rows.push(['クールタイム', '5秒']);
+        return rows;
+      }
+      case 895: {
+        const peace = origin === 'peace';
+        const max = peace ? 5 : 3;
+        const ammo = value(0);
+        const valid = Number.isInteger(ammo) && ammo <= max;
+        return [['最大装填数', max + '発'], ['全弾消費数', valid ? ammo + '発' : null],
+          ['満充填まで', valid ? max - ammo + '発' : null],
+          ['物理表記（弾補正前）', (388 + 15 * lv) + '%'],
+          ['消費CP', 200 + 3 * lv], ['獲得CP', 53 + lv]];
+      }
+      case 105:
+        return [['感電時間', origin === 'block' ? '10秒' : '発動なし'], ['追加分（10%）', origin === 'block' ? pct(0, 10) : 0]];
+      case 1328:
+      case 880:
+        return [['下限（85%）', pct(0, 85)], ['上限（125%）', pct(0, 125)]];
+      case 884:
+      case 885: {
+        const stacks = value(0);
+        const valid = Number.isInteger(stacks) && stacks <= 10;
+        if (id === 885) return [['倍化後（上限10）', valid ? Math.min(10, stacks * 2) : null]];
+        const seconds = value(1);
+        return [['残り段階', valid && seconds != null ? Math.max(0, stacks - Math.floor(seconds / 5)) : null]];
+      }
+      case 496:
+      case 856: {
+        const rate = boss ? 5 : id === 856 ? 10 : Math.min(10, (50 + lv) / 10);
+        const chance = id === 856 && ['854', '855'].includes(origin) ? 6 : 3;
+        return [['発動確率', chance + '%'], ['体力比例率', rate + '%'], ['発動時の基礎値', pct(0, rate)]];
+      }
+      case 84: {
+        const rate = Math.min(500, 130 + 4 * lv);
+        return [['体力比例率', rate + '%'], ['比例分（1回）', pct(0, rate)], ['回復量（上限適用前）', pct(1, 10 + lv / 2)]];
+      }
+      case 1205: {
+        const rate = Math.min(850, 400 + 3 * lv);
+        return [['体力比例率', rate + '%'], ['比例分（1回）', pct(0, rate)], ['同じHPで3回分', pct(0, rate * 3)]];
+      }
+      case 130: {
+        const cost = pct(0, 0.2);
+        const cap = value(1) >= 1 ? pct(1, 2) : null;
+        return [['反動（0.2%）', cost], ['最大HPの2%', cap], ['上限適用後', cost == null || cap == null ? null : Math.min(cost, cap)]];
+      }
+      case 1176: {
+        const rate = Math.min(100, (300 + lv) / 5);
+        return [['闇比例率', rate + '%'], ['闇の基礎値', pct(0, rate)], ['出血（1秒分）', pct(1, 50)], ['出血（3秒分）', pct(1, 150)]];
+      }
+      case 321:
+      case 1204: {
+        const rows = resistanceLabels.map((label, i) => [label + '属性攻撃力', scale(i, 5)]);
+        if (id === 321) rows.unshift(['物理ダメ増加', Math.min(250, 20 + lv * 4) + '%'], ['魔法ダメ増加', Math.min(100, 10 + lv) + '%']);
+        return rows;
+      }
+      case 893: {
+        const hits = value(1);
+        return [['貫通確率（最大1体）', Math.min(60, 10 + lv * 5) + '%'],
+          ['命中分の合計', Number.isInteger(hits) && hits <= 6 ? scale(0, hits) : null]];
+      }
+      case 1916:
+        return [['基本（5倍）', scale(0, 5)], ['上限（20倍）', scale(0, 20)]];
+      default: return [];
+    }
+  }
+
+  const specialNumber = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 6 });
+  function renderSpecial(skill, lv) {
+    const panel = $('damage-special');
+    if (!panel) return;
+    const id = skill?.id;
+    const fields = specialFields[id];
+    panel.hidden = !fields;
+    if (!fields) {
+      if (panel.dataset.skill) {
+        panel.dataset.skill = '';
+        panel.oninput = null;
+        panel.innerHTML = '';
+      }
+      return;
+    }
+    const labels = id === 321 || id === 1204 ? resistanceLabels.map(x => '姫の' + x + '抵抗（%）') : fields.slice(1);
+    if (panel.dataset.skill !== String(id)) {
+      panel.dataset.skill = String(id);
+      const inputs = labels.map((label, i) => {
+        const max = id === 893 && i === 1 ? 6 : (id === 884 || id === 885) && i === 0 ? 10 : null;
+        const limit = max ? `max="${max}" step="1"` : 'step="any"';
+        const min = id === 130 && i === 1 ? 1 : 0;
+        return `<label>${label}<input id="special-value-${i}" type="number" min="${min}" ${limit} placeholder="入力"></label>`;
+      });
+      if (id === 209) inputs.push('<label>起点となる攻撃<select id="special-origin"><option value="hit">他の単発技が命中</option><option value="miss">単発技がミス</option><option value="multi">多段技</option></select></label>');
+      if (id === 490) inputs.push('<label>戦闘形式<select id="special-origin"><option value="pve">PvE</option><option value="pvp">PvP</option></select></label>');
+      if (id === 895) inputs.push('<label>リロード最大時の条件<select id="special-origin"><option value="peace">ピースメーカーあり（常時特殊弾）</option><option value="normal">ピースメーカーなし</option></select></label>');
+      if (id === 105) inputs.push('<label>発動条件<select id="special-origin"><option value="block">ON・盾ブロック成功</option><option value="miss">ON・ブロック失敗</option><option value="off">OFF</option></select></label>');
+      if (id === 496 || id === 856) inputs.push('<label>敵の等級<select id="special-grade"><option value="normal">セミボス未満</option><option value="boss">セミボス以上</option></select></label>');
+      if (id === 856) inputs.push('<label>起点スキル<select id="special-origin"><option value="">通常</option><option value="854">トレースアクロス</option><option value="855">ファイナライジングプレッシャー</option></select></label>');
+      panel.innerHTML = `<h4>${fields[0]}</h4>${inputs.join('')}<div id="special-results" aria-live="polite"></div><small>${id === 490 ? '移動スキル' : id === 895 ? '装填数は打撃数と別です。' : '予測ダメージとは別集計（小数第6位まで）。'}</small>`;
+    }
+    const update = () => {
+      const values = labels.map((_, i) => $('special-value-' + i).value);
+      const origin = $('special-origin')?.value;
+      if (id === 895) {
+        $('special-value-0').step = '1';
+        $('special-value-0').max = origin === 'peace' ? '5' : '3';
+      }
+      const rows = specialValues(id, lv, values, $('special-grade')?.value === 'boss', origin);
+      $('special-results').innerHTML = rows.map(([key, n]) => {
+        const result = n == null ? '—' : typeof n === 'number' ? specialNumber.format(n) : n;
+        return `<div><span>${key}</span><strong>${result}</strong></div>`;
+      }).join('');
+    };
+    panel.oninput = update;
+    update();
+  }
+
+  function standaloneRate(skill) {
+    if (!skill || skill.hasPhysDmgPct || skill.hasMagicDmgRange) return null;
+    const label = skill.id === 189 ? '最大HP比例の追加ダメージ(%)'
+      : skill.id === 1204 ? '物理ダメ増加' : skill.id === 1212 ? '魔法攻撃力' : null;
+    const formula = label && skill.damageRows?.find(row => row.label === label)?.formula?.value;
+    if (!formula || ![formula.intercept, formula.perLevel, formula.maxValue].every(Number.isFinite)) return null;
+    return { label, formula };
+  }
+
+  async function prepareState(jobId, state) {
+    const db = await fetchSkillDb(jobId);
+    const [group, id] = state.skill.split('_');
+    const skills = (group === 'a' ? db?.awake : db?.normal)?.skills;
+    const skill = skills?.find((entry) => String(entry.id) === id);
+    if (!skill || !(skill.hasPhysDmgPct || skill.hasMagicDmgRange || standaloneRate(skill) || specialOnly(skill.id) || musketSpecForKey(state.skill))) {
+      throw Error('ダメージ計算のスキルを取得できません');
+    }
+    return db;
+  }
+
+  function populateSkillSelectEmpty(msg) {
+    const sel = $('damage-skill-select');
+    if (!sel) return;
+    sel.innerHTML = `<option value="">${esc(msg || '—')}</option>`;
+  }
+
+  function populateSkillSelect() {
+    const sel = $('damage-skill-select');
+    if (!sel || !skillDb) return;
+    const parts = ['<option value="">— スキルを選択 —</option>'];
+    const renderOpt = (sk, prefix) => {
+      const musketSpec = musketSpecForKey(prefix + '_' + sk.id);
+      const calculable = sk.hasPhysDmgPct || sk.hasMagicDmgRange || !!musketSpec;
+      const formulaOnly = !calculable && (sk.damageRows || []).some((r) => r.formula && r.kind !== 'modifier');
+      let tag = '';
+      const standalone = standaloneRate(sk) || specialOnly(sk.id);
+      if (specialOnly(sk.id)) tag = ' [専用計算]';
+      else if (standalone) tag = sk.id === 189 ? ' [発動時]' : ' [補正]';
+      else if (!calculable) tag = formulaOnly ? ' [数式参照]' : ' [計算対象外]';
+      else if (musketSpec) tag = ' [武器依存火魔法]';
+      else if (sk.hasPhysDmgPct && sk.hasMagicDmgRange) tag = ' [物理+魔法]';
+      else if (sk.hasMagicDmgRange) tag = ' [魔法' + (sk.magicAttr ? ' / ' + attrLabel(sk.magicAttr) : '') + ']';
+      else if (sk.hasPhysDmgPct) tag = ' [物理]';
+      const val = prefix + '_' + sk.id;
+      return `<option value="${val}"${calculable || formulaOnly || standalone ? '' : ' disabled'}>${esc(sk.name)}${tag}</option>`;
+    };
+    if (skillDb.normal && skillDb.normal.skills && skillDb.normal.skills.length) {
+      parts.push('<optgroup label="通常スキル">');
+      for (const sk of skillDb.normal.skills) parts.push(renderOpt(sk, 'n'));
+      parts.push('</optgroup>');
+    }
+    if (skillDb.awake && skillDb.awake.skills && skillDb.awake.skills.length) {
+      parts.push('<optgroup label="覚醒スキル">');
+      for (const sk of skillDb.awake.skills) parts.push(renderOpt(sk, 'a'));
+      parts.push('</optgroup>');
+    }
+    sel.innerHTML = parts.join('');
+  }
+
+  function attrLabel(a) {
+    return ({ fire:'炎', water:'水', wind:'風', earth:'大地', light:'光', dark:'闇', magic:'無属性' })[a] || a;
+  }
+
+  function getSelectedSkill() {
+    if (!skillDb) return null;
+    const sel = $('damage-skill-select');
+    if (!sel) return null;
+    const val = sel.value;
+    if (!val) return null;
+    const m = val.match(/^([na])_(\d+)$/);
+    if (!m) return null;
+    const list = (m[1] === 'a') ? (skillDb.awake && skillDb.awake.skills) : (skillDb.normal && skillDb.normal.skills);
+    if (!list) return null;
+    const skill = list.find((s) => String(s.id) === m[2]) || null;
+    if (skill) skill.__damageSelectKey = m[1] + '_' + m[2];
+    return skill;
+  }
+
+  
+  const EXTRAPOLATE_KEYS = new Set(['physDmgPct', 'magicDmgMin', 'magicDmgMax']);
+
+  function interpolateAtLv(skill, lv) {
+    if (skill.damageFormula) {
+      const base = interpolateAtLv({ ...skill, damageFormula: null }, lv);
+      const out = base ? { ...base } : null;
+      if (!out) return null;
+      const target = Math.max(skill.levelKeys[0], Math.round(lv));
+      for (const [key, formula] of Object.entries(skill.damageFormula)) {
+        if (Number.isFinite(formula.intercept) && Number.isFinite(formula.perLevel)) {
+          if ((formula.minLv != null && target < formula.minLv) || (formula.maxLv != null && target > formula.maxLv)) delete out[key];
+          else out[key] = Math.min(formula.maxValue ?? Infinity, formula.intercept + formula.perLevel * target);
+        }
+      }
+      return out;
+    }
+    const keys = (skill.levelKeys || []).slice().sort((a, b) => a - b);
+    if (!keys.length) return null;
+    const minKey = keys[0];
+    const maxKey = keys[keys.length - 1];
+
+    const target = Math.max(minKey, Math.round(lv));
+
+    if (skill.levels[target]) return skill.levels[target];
+
+    if (target > maxKey) {
+      const prevKey = keys.length >= 2 ? keys[keys.length - 2] : maxKey;
+      const prevRow = skill.levels[prevKey] || {};
+      const lastRow = skill.levels[maxKey] || {};
+      const out = { ...lastRow };
+      for (const k of EXTRAPOLATE_KEYS) {
+        const a = prevRow[k], b = lastRow[k];
+        if (typeof a === 'number' && typeof b === 'number' && maxKey !== prevKey) {
+          const slope = (b - a) / (maxKey - prevKey);
+          const value = b + slope * (target - maxKey);
+          
+          if (k === 'physDmgPct' && a >= 0 && b >= 0 && value < 0) delete out[k];
+          else out[k] = value;
+        }
+      }
+      return out;
+    }
+
+    let lo = minKey, hi = maxKey;
+    for (let i = 0; i < keys.length; i++) {
+      if (keys[i] <= target) lo = keys[i];
+      if (keys[i] >= target) { hi = keys[i]; break; }
+    }
+    if (lo === hi) return skill.levels[lo];
+    const loRow = skill.levels[lo];
+    const hiRow = skill.levels[hi];
+    const t = (target - lo) / (hi - lo);
+    const out = {};
+    const allKeys = new Set([...Object.keys(loRow), ...Object.keys(hiRow)]);
+    for (const k of allKeys) {
+      const a = loRow[k], b = hiRow[k];
+      if (typeof a === 'number' && typeof b === 'number') {
+        out[k] = a + (b - a) * t;
+      } else {
+        out[k] = (b !== undefined) ? b : a;
+      }
+    }
+    return out;
+  }
+
+  function targetAttribute(skill) {
+    if (skill?.id === 1200 || skill?.id === 1201) return lastEquipped?.__bottleAttr || skill.magicAttr;
+    return skill && usesMixedDamage(skill) ? 'wind' : musketSpecForSkill(skill)?.attr || skill?.magicAttr;
+  }
+
+  function usesMixedDamage(skill) {
+    return Boolean(skill.mixedDamage) || (skill.id === 1858 && skill.magicAttr === 'wind');
+  }
+
+  function detectModeFromSkill(skill) {
+    if (!skill) return 'phys';
+    if (musketSpecForSkill(skill)) return 'magic';
+    if (usesMixedDamage(skill)) return 'mixed';
+    
+    if (skill.hasPhysDmgPct) return 'phys';
+    if (skill.hasMagicDmgRange) return 'magic';
+    return 'phys';
+  }
+
+  function describeTarget(next) {
+    const attr = targetAttribute(getSelectedSkill());
+    const name = Object.hasOwn(next.resist, attr) ? attrLabel(attr) : '属性';
+    return 'Mob防御力 → ' + (next.def ?? '未設定') + ' ／ 敵の' + name + '抵抗 → '
+      + (next.resist[attr] == null ? '未設定' : next.resist[attr] + '%');
+  }
+
+  function selectTarget(next, automatic = false) {
+    const previous = target;
+    target = next;
+    if (!seed && !next) {
+      clearHuntEnemy();
+      if (typeof queueHuntReview === 'function') renderDamageUnits($('damage-units'),lastResult);
+    }
+    if (!automatic) manualDef = manualResist = false;
+    $('damage-transfer').hidden = !next;
+    $('damage-target').textContent = next?.label || '';
+    if (!next) {
+      if (automatic && previous) {
+        if (!manualDef) $('dmg-in-mobDef').value = $('dmg-in-mobDef').defaultValue;
+        if (!manualResist) $('dmg-in-mEnemyResist').value = $('dmg-in-mEnemyResist').defaultValue;
+      }
+      return;
+    }
+    if (!skillDb) return;
+    applyingTarget = true;
+    try { recalc(); } finally { applyingTarget = false; }
+  }
+
+  function transferTarget(destination) {
+    if (!target) return;
+    const outgoing = destination === 'damage';
+    if (outgoing && !skillDb) {
+      window.alert('スキルを読み込めません。ダメージ計算で職業を確認してください。');
+      return;
+    }
+    const change = outgoing ? describeTarget(target) : '攻撃属性・素ダメージの最小と最大を空欄にします。';
+    if (!window.confirm(target.label + '\n' + change + '\n適用しますか？')) return;
+    if (outgoing) selectTarget(target);
+    else {
+      IncomingDamageCalc.selectTarget(target.label);
+      $('sim-tab-incoming').click();
+    }
+    const input = outgoing ? ($('damage-input-phys').style.display === 'none'
+      ? $('dmg-in-mEnemyResist') : $('dmg-in-mobDef')) : $('incoming-element');
+    input.focus({ preventScroll: true });
+    input.scrollIntoView({ block: 'center' });
+    scheduleAutosave();
+  }
+
+  function syncTarget(skill, mode) {
+    const def = $('dmg-in-mobDef');
+    const resist = $('dmg-in-mEnemyResist');
+    if (target && skillDb) {
+      const defense = String(target.def ?? '');
+      if (!manualDef && def.value !== defense) def.value = defense;
+      const attr = targetAttribute(skill);
+      const resistance = String(target.resist[attr] ?? '');
+      if (!manualResist && resist.value !== resistance) resist.value = resistance;
+      const value = (input, manual) => input.value === '' ? '未設定' : input.value + (manual ? '（手入力）' : '（自動）');
+      const name = Object.hasOwn(target.resist, attr) ? attrLabel(attr) : '属性';
+      const summary = target.label + ' ／ 防御 ' + value(def, manualDef)
+        + (mode === 'phys' ? '' : ' ／ ' + name + '抵抗% ' + value(resist, manualResist));
+      if ($('damage-target').textContent !== summary) $('damage-target').textContent = summary;
+    }
+    const missing = [];
+    if (mode !== 'magic' && def.value === '') missing.push('Mob防御力');
+    if (mode !== 'phys' && resist.value === '') missing.push(mode === 'mixed' ? '敵の風抵抗%' : '敵の属性抵抗%');
+    return missing.join('と');
+  }
+
+  function applyModeUI(mode, standalone = false) {
+    $('damage-input-panel').hidden = standalone;
+    $('damage-output-panel').hidden = standalone;
+    currentMode = mode;
+    const mixed = mode === 'mixed';
+    const tag = $('damage-mode-tag');
+    if (tag) tag.textContent = mixed ? '物理＋風' : (mode === 'magic') ? '魔法' : '物理';
+    const phys = $('damage-input-phys');
+    const mag  = $('damage-input-magic');
+    if (phys) phys.style.display = (mode === 'magic') ? 'none' : '';
+    if (mag)  mag.style.display  = (mode === 'phys') ? 'none' : '';
+    $('damage-wind-enhance-row').hidden = !mixed;
+    $('damage-resist-label').textContent = mixed ? '敵の風抵抗%' : '敵の属性抵抗%';
+    $('damage-weaken-label').textContent = mixed ? '追加の風弱化%' : '敵の属性弱化%';
+    $('damage-result-mixed').hidden = !mixed;
+    for (const id of ['damage-result-single', 'damage-expected-single', 'damage-dps-single']) $(id).hidden = mixed;
+    const skill = getSelectedSkill();
+    const isMusket = mode === 'magic' && !!musketSpecForSkill(skill);
+    document.querySelectorAll('.damage-musket-row').forEach((row) => {
+      row.style.display = isMusket ? '' : 'none';
+    });
+
+    if (mode === 'magic') {
+      $('dmg-rlabel-normal').textContent = '通常 (×1)';
+      $('dmg-rlabel-crit').textContent   = '魔法致命打';
+      $('dmg-rlabel-double').textContent = '—';
+      $('dmg-rlabel-strong').textContent = '魔法強打';
+      const dr = $('dmg-row-double'); if (dr) dr.style.display = 'none';
+    } else {
+      $('dmg-rlabel-normal').textContent = '通常 (×1)';
+      $('dmg-rlabel-crit').textContent   = 'クリ (×2)';
+      $('dmg-rlabel-double').textContent = 'ダブクリ (×4)';
+      $('dmg-rlabel-strong').textContent = '強打 (×3)';
+      const dr = $('dmg-row-double'); if (dr) dr.style.display = '';
+    }
+  }
+
+  function renderSkillInfo(skill, levelRow) {
+    const box = $('damage-skill-info');
+    if (!box) return;
+    if (!skill) {
+      box.innerHTML = '<div class="damage-empty">スキルを選択してください。</div>';
+      return;
+    }
+    const iconHtml = skill.icon ? `<img class="dsi-icon" src="${esc(skill.icon)}" alt="">` : '';
+    const awakeBadge = skill.isAwake ? ' <span style="color:#ffd070; font-size:10px; border:1px solid #d99a2a; padding:0 4px; border-radius:2px;">覚醒</span>' : '';
+    const lines = [
+      `<div class="dsi-name">${iconHtml}<span>${esc(skill.name)}${awakeBadge}</span></div>`,
+      `<div class="dsi-row"><span class="dsi-key">難易度</span><span class="dsi-val">${esc(String(skill.difficulty ?? '—'))}</span></div>`,
+      `<div class="dsi-row"><span class="dsi-key">前提</span><span class="dsi-val">${esc(skill.prerequisites || 'なし')}</span></div>`,
+      `<div class="dsi-row"><span class="dsi-key">パワーアップ</span><span class="dsi-val">${esc(skill.powerup || '—')}</span></div>`,
+    ];
+    if (levelRow && typeof levelRow.physDmgPct === 'number') {
+      lines.push(`<div class="dsi-row"><span class="dsi-key">物理表記ダメ</span><span class="dsi-val">${fmtSignedPercent(levelRow.physDmgPct)}</span></div>`);
+    }
+    if (levelRow && typeof levelRow.magicDmgMin === 'number') {
+      const element = targetAttribute(skill);
+      const attr = element ? attrLabel(element) : '魔法';
+      lines.push(`<div class="dsi-row"><span class="dsi-key">${esc(attr)}表記ダメ</span><span class="dsi-val">${fmt(levelRow.magicDmgMin)} 〜 ${fmt(levelRow.magicDmgMax)}</span></div>`);
+    }
+    const musketSpec = musketSpecForSkill(skill);
+    if (musketSpec) {
+      lines.push(`<div class="dsi-row"><span class="dsi-key">計算式</span><span class="dsi-val">武器攻撃力依存 火魔法</span></div>`);
+    }
+    if (levelRow && typeof levelRow.attackCount === 'number') {
+      lines.push(`<div class="dsi-row"><span class="dsi-key">攻撃回数</span><span class="dsi-val">${fmt(levelRow.attackCount)}</span></div>`);
+    }
+    if (levelRow && typeof levelRow.activationRatePct === 'number') {
+      lines.push(`<div class="dsi-row"><span class="dsi-key">発動確率</span><span class="dsi-val">${fmt(levelRow.activationRatePct)}%</span></div>`);
+    }
+    if (levelRow && typeof levelRow.consumeCp === 'number') {
+      lines.push(`<div class="dsi-row"><span class="dsi-key">消費CP</span><span class="dsi-val">${fmt(levelRow.consumeCp)}</span></div>`);
+    }
+    const effectiveLv = readDamageSkillLevel() + (Number(lastSkillBonus) || 0);
+    const standalone = standaloneRate(skill);
+    if (standalone) {
+      const { label, formula } = standalone;
+      const rate = Math.min(formula.maxValue, formula.intercept + formula.perLevel * effectiveLv);
+      const add = (key, value) => lines.push(`<div class="dsi-row"><span class="dsi-key">${esc(key)}</span><span class="dsi-val">${esc(value)}</span></div>`);
+      if (skill.id === 189) {
+        const hp = scrollSelfMaxHp;
+        const valid = Number.isFinite(hp) && hp > 0;
+        add('最大HP', valid ? fmt(hp) : '—');
+        add('HP比例率', fmt(rate) + '%');
+        add('発動時基礎値', valid ? fmt(hp * rate / 100) : '—');
+      } else {
+        add(label, fmt(rate) + '%');
+        if (skill.id === 1204) {
+          const magic = skill.damageRows.find(row => row.label === '魔法ダメ増加')?.formula?.value;
+          if (magic) add('魔法ダメ増加', fmt(Math.min(magic.maxValue, magic.intercept + magic.perLevel * effectiveLv)) + '%');
+        }
+      }
+    }
+    const formulaLines = (specialOnly(skill.id) ? [] : skill.damageRows || []).map((row) => {
+      if (standalone && !row.formula) return '';
+      const terms = Object.entries(row.formula || {}).map(([edge, formula]) => {
+        const linear = `${formula.intercept} ${formula.perLevel < 0 ? '−' : '+'} ${Math.abs(formula.perLevel)} × Lv`;
+        const expression = formula.maxValue != null ? `min(${formula.maxValue}, ${linear})` : linear;
+        const inDomain = (formula.minLv == null || effectiveLv >= formula.minLv) && (formula.maxLv == null || effectiveLv <= formula.maxLv);
+        const value = inDomain ? fmt(Math.min(formula.maxValue ?? Infinity, formula.intercept + formula.perLevel * effectiveLv)) : '表の確認範囲外';
+        const suffix = formula.displayRounding ? '（表の表示丸め前）' : '';
+        return `${({ min: '最小 ', max: '最大 ', value: '' })[edge] || ''}${expression} = ${value}${suffix}`;
+      });
+      if (!terms.length && row.status !== 'conditional') return '';
+      return `<tr><th>${esc(row.label)}</th><td>${esc(terms.length ? terms.join(' / ') : row.points[0]?.text || '条件依存')}</td></tr>`;
+    });
+    if (standalone) {
+      lines.push(`<details><summary>スキル表の数式（Lv${effectiveLv}）</summary><table><tbody>${formulaLines.join('')}</tbody></table></details>`);
+    } else if (formulaLines.length) {
+      lines.push(`<details><summary>スキル表の数式（Lv${effectiveLv}）</summary><p>Lvは装備補正込み。定数は増分0。追加・支援効果の式も表示します。総ダメージへの適用範囲は計算内訳を確認してください。</p><table><tbody>${formulaLines.join('')}</tbody></table></details>`);
+    }
+    if (!standalone && !specialOnly(skill.id) && !skill.hasPhysDmgPct && !skill.hasMagicDmgRange && !musketSpec) {
+      lines.push(`<div class="dsi-row"><span class="dsi-key dsi-na">注意</span><span class="dsi-val dsi-na">物理/魔法どちらのダメ表記も持たないため計算対象外です。</span></div>`);
+    }
+    box.innerHTML = lines.join('');
+  }
+
+  const cannonShotIds = new Set([2048, 2049, 2050, 2051]);
+  const cannonBarrelInput = 'dmg-in-cannonBarrelLv';
+  const cannonAwakeningInput = 'dmg-in-cannonAwakening';
+  const cannonAmmoInputs = ['dmg-in-cannonAntiTankLv', 'dmg-in-cannonBarbedLv', 'dmg-in-cannonChainLv'];
+  const cannonInputs = [cannonBarrelInput, cannonAwakeningInput, ...cannonAmmoInputs];
+  const siegeCooldownReduction = new Map([[2084, 0.40], [2083, 0.50], [2082, 0.30]]);
+  const siegeInputDefaults = {
+    'dmg-in-siegeTargets': '1',
+    'dmg-in-siegeStay': '3',
+    'dmg-in-siegeCp': '',
+    'dmg-in-siegeRefill': '0',
+    'dmg-in-siegeRefillEvery': '0',
+  };
+
+  function cannonLevel(id) {
+    const level = Number($(id)?.value);
+    return Number.isSafeInteger(level) && level > 0 ? level : 0;
+  }
+
+  function barrelAttackPct(jobId) {
+    return Number(jobId) === 25 ? cannonLevel(cannonBarrelInput) * 5 : 0;
+  }
+
+  function readCannonAmmo(skill) {
+    const applies = currentJobId === 25 && cannonShotIds.has(skill?.id);
+    $('damage-cannon-effects').hidden = currentJobId !== 25 || currentMode === 'magic';
+    $('damage-cannon-ammo').hidden = !applies;
+    const levels = applies ? cannonAmmoInputs.map(cannonLevel) : [];
+    const activeCount = levels.filter(level => level > 0).length;
+    const overLimit = activeCount > 2;
+    $('damage-cannon-ammo-error-row').hidden = !overLimit;
+    $('damage-cannon-ammo-error').textContent = overLimit ? '砲弾強化は2種までです。' : '';
+    if (!applies || overLimit) return null;
+
+    const [antiTankLv, barbedLv, chainLv] = levels;
+    const chainSkill = chainLv && skillDb.awake?.skills.find(entry => entry.id === 2076);
+    const chainPct = chainSkill ? interpolateAtLv(chainSkill, chainLv)?.physDmgPct : null;
+    return {
+      shellMasteryPct: activeCount > 0 && $(cannonAwakeningInput).value === '2073' ? 400 : 0,
+      defenseIgnorePct: antiTankLv ? Math.min(15, (99 + antiTankLv) / 10) : 0,
+      limitBreakPct: antiTankLv ? 5 : 0,
+      bleed: barbedLv ? { damagePct: Math.min(50, (99 + barbedLv) / 5), durationSec: 10 } : null,
+      chain: Number.isFinite(chainPct) ? { damagePct: chainPct, rangeM: 3, maxTargets: 2, hitsPerTarget: 2 } : null,
+    };
+  }
+
+  function resetCannonInputs() {
+    for (const id of cannonInputs) $(id).value = 0;
+    for (const [id, value] of Object.entries(siegeInputDefaults)) $(id).value = value;
+  }
+
+  function resetRanzanDistance() {
+    const input = $('dmg-in-ranzanDistance');
+    input.value = input.defaultValue;
+  }
+
+  function resetScrollInputs() {
+    for (const id of Object.keys(scrollInputRows)) {
+      const input = $(id);
+      input.value = input.defaultValue;
+    }
+  }
+
+  function scrollHitEffect(id, component, { enemyHpPct, enemyMaxHp, selfAttack, consumeCp }) {
+    if (id === 'junkan') {
+      const onProc = Number.isFinite(consumeCp) ? Math.max(0, consumeCp) / 2 : null;
+      return { onProc, expected: onProc == null ? null : onProc * 0.4 };
+    }
+
+    const { normal, crit, double, strong, inputs, attackCount } = component;
+    const pStrong = clamp01((inputs.strongRate || 0) / 100);
+    const pCrit = crit == null ? 0 : clamp01((inputs.critRate || 0) / 100) * (1 - pStrong);
+    const pDouble = double == null ? 0 : pCrit * clamp01((inputs.doubleCritRate || 0) / 100);
+    const criticalDamage = crit * (pCrit - pDouble) + double * pDouble;
+    if (id === 'yuumou' || id === 'sen') {
+      if (enemyHpPct == null) return { onProc: null, expected: null };
+      if (enemyHpPct < 70) return { onProc: 0, expected: 0 };
+      const landedDamage = (1 - pCrit - pStrong) * normal + criticalDamage + pStrong * strong;
+      const onProc = landedDamage / attackCount * 0.3;
+      return { onProc, expected: onProc };
+    }
+    if (pCrit === 0) return { onProc: null, expected: 0 };
+    const onProc = id === 'junsui'
+      ? (enemyMaxHp == null || selfAttack == null ? null : Math.min(enemyMaxHp * 0.1, selfAttack * 1.5))
+      : criticalDamage / pCrit / attackCount * 0.1;
+    const triggerRate = id === 'yuuki' ? 0.6 : 0.4;
+    return { onProc, expected: onProc == null ? null : onProc * pCrit * triggerRate };
+  }
+
+  function scrollOgreEffect(base, buffed) {
+    const expected = base + (buffed - base) * 0.15;
+    return [{ onProc: buffed, expected }, { onProc: buffed * 2, expected: expected * 2 }];
+  }
+
+  function renderScrollEffects(r) {
+    const panel = $('damage-scroll-effects');
+    if (!panel) return;
+    if (!r || !activeScrollEffects.size || !$('damage-auto-sync')?.checked) {
+      panel.hidden = true;
+      return;
+    }
+    const effects = activeScrollEffects;
+    const physical = r?.physical ?? (r?.mode === 'phys' ? r : null);
+    const magic = r?.wind ?? (r?.mode === 'magic' ? r : null);
+    const bravery = effects.has('yuumou') || effects.has('sen');
+    const purity = effects.has('junsui') && physical;
+    const fields = [bravery, purity, purity];
+    const rows = [];
+    let invalid = false;
+    const values = Object.entries(scrollInputRows).map(([inputId, rowId], index) => {
+      const row = $(rowId);
+      row.hidden = !fields[index];
+      if (row.hidden) return null;
+      const input = $(inputId);
+      if (!input.validity.valid) {
+        invalid = true;
+        return null;
+      }
+      return input.value === '' ? null : input.valueAsNumber;
+    });
+    const [enemyHpPct, enemyMaxHp, selfAttack] = values;
+    const conditions = { enemyHpPct, enemyMaxHp, selfAttack, consumeCp: r?.lvRow?.consumeCp };
+    const add = (label, { onProc, expected }) => rows.push([label, onProc, expected]);
+    for (const [id, name] of effects) {
+      if (id === 'junkan') add(`${name} CP獲得（1使用）`, scrollHitEffect(id, null, conditions));
+      if (id === 'oga_no_soudou' && physical) {
+        const { inputs, skillPct, attackCount, transFinalMultiplier = 1 } = physical;
+        const buffed = { ...inputs, physDmgPct: inputs.physDmgPct + 100, critRate: physical.crit == null ? 0 : 100 };
+        const pStrong = clamp01(buffed.strongRate / 100);
+        const pCrit = clamp01(buffed.critRate / 100) * (1 - pStrong);
+        const pDouble = pCrit * clamp01(buffed.doubleCritRate / 100);
+        const damage = type => physDamageFor(type, buffed, skillPct, attackCount) * transFinalMultiplier;
+        const expected = (1 - pStrong - pCrit) * damage('normal') + (pCrit - pDouble) * damage('crit')
+          + pDouble * damage('double') + pStrong * damage('strong');
+        const [one, two] = scrollOgreEffect(physical.expected, expected);
+        add(`${name} 次の各1回`, one);
+        add(`${name} 次の2回合計`, two);
+      }
+      for (const [part, component] of [['物理', physical], ['魔法', magic]]) {
+        const drainsHp = id === 'rei' || id === 'yuuki';
+        const relevant = id === 'yuumou' || id === 'sen' || drainsHp || (id === 'junsui' && part === '物理');
+        const attackCount = component?.attackCount ?? r.attackCount ?? (component?.singleHit ? 1 : null);
+        if (!relevant || !component || !(attackCount > 0) || r.musketSpec) continue;
+        const label = drainsHp ? 'HP吸収' : '追撃';
+        add(`${name} ${label}（${part}1打）`, scrollHitEffect(id, { ...component, attackCount }, conditions));
+      }
+    }
+    panel.hidden = rows.length === 0;
+    const error = $('damage-scroll-error');
+    error.hidden = !invalid;
+    const errorText = invalid ? '図案書の入力範囲を確認してください。' : '';
+    if (error.textContent !== errorText) error.textContent = errorText;
+    const table = $('damage-scroll-results');
+    const content = rows.map(([label, onProc, expected]) => `<tr><th scope="row">${esc(label)}</th><td>${onProc == null ? '—' : fmt(onProc)}</td><td>${expected == null ? '—' : fmt(expected)}</td></tr>`).join('');
+    if (table.innerHTML !== content) table.innerHTML = content;
+  }
+
+  function excludesGrace(skill) {
+    return /^(バインドブレイズ|ポイズンガス|モータルクラウド)$/.test(skill?.name);
+  }
+
+  function readPhysInputs() {
+    const num = (id) => Number($(id)?.value || 0) || 0;
+    const ignore = $('damage-auto-sync')?.checked
+      ? Math.max(0, Math.min(100, Number(lastEquipped?.targetFinalDefenseIgnorePercent) || 0)) : 0;
+    return {
+      weaponMin: num('dmg-in-weaponMin'),
+      weaponMax: num('dmg-in-weaponMax'),
+      nonWeapon: num('dmg-in-nonWeapon'),
+      str: num('dmg-in-str'),
+      physDmgPct: num('dmg-in-physDmgPct'),
+      vsTypePct: num('dmg-in-vsTypePct'),
+      finalAtkPct: num('dmg-in-finalAtkPct'),
+      finalPhysPct: num('dmg-in-finalPhysPct'),
+      bloodFieldDmg: num('dmg-in-bloodFieldDmg'),
+      critRate: num('dmg-in-critRate'),
+      critDmg: num('dmg-in-critDmg'),
+      doubleCritRate: num('dmg-in-doubleCritRate'),
+      strongRate: num('dmg-in-strongRate'),
+      doubleCritDmg: num('dmg-in-doubleCritDmg'),
+      strongDmg: num('dmg-in-strongDmg'),
+      strongCapAmplify: num('dmg-in-strongCapAmplify'),
+      limitBreakPct: num('dmg-in-limitBreakPct'),
+      limitBreakFlat: num('dmg-in-limitBreakFlat'),
+      physCapBase: num('dmg-in-physCapBase'),
+      attackSpd: num('dmg-in-attackSpd'),
+      skillCdReduce: num('dmg-in-skillCdReduce'),
+      mobDef: num('dmg-in-mobDef') * (1 - ignore / 100) * Math.min(
+        initialStatus || excludesGrace(getSelectedSkill()) ? 1 : lastEquipped?.graceDefense ?? 1,
+        Math.max(0, 1 - Math.max(activeStatus?.def || 0, activeStatus?.armor || 0) / 100)),
+      mobCut: num('dmg-in-mobCut'),
+    };
+  }
+
+  function effectiveSkillCooldown(cooldownSec, reductionPercent, fixedReductionSec = 0) {
+    const base = Math.max(0, Number(cooldownSec) || 0);
+    const percentMultiplier = 1 - clamp01(reductionPercent / 100);
+    if (!fixedReductionSec) return base * percentMultiplier;
+    return Math.min(base * percentMultiplier, Math.max(0, base - fixedReductionSec));
+  }
+
+  function physicalTiming(skill, lvRow, inputs) {
+    const attackIntervalSec = Math.max(0.001, 1 / Math.max(0, 1 + inputs.attackSpd / 100));
+    const cooldownSec = Math.max(0, Number(lvRow.cooldownSec) || 0);
+    const effectiveCooldownSec = effectiveSkillCooldown(cooldownSec, inputs.skillCdReduce, inputs.fixedCooldownReductionSec);
+    const durationSec = skill.zone?.durationSec ?? skill.durationSec;
+    const { hitIntervalSec, activationLockSec = 0, allowsOverlap } = skill;
+    const activationIntervalSec = Math.max(attackIntervalSec, effectiveCooldownSec, activationLockSec,
+      allowsOverlap === false ? (durationSec ?? 0) : 0);
+    
+    const overlapUnresolved = allowsOverlap == null && durationSec - activationIntervalSec > 1e-9;
+    return {
+      attackIntervalSec, cooldownSec, effectiveCooldownSec, activationLockSec,
+      durationSec, hitIntervalSec, allowsOverlap, activationIntervalSec,
+      castsPerSecond: 1 / activationIntervalSec, overlapUnresolved,
+    };
+  }
+
+  function physicalRotation(skills, durationSec, { initialCp, refillCp, refillIntervalSec }) {
+    const epsilon = 1e-9;
+    const state = skills.map(skill => ({ ...skill, readyAt: 0, activeUntil: 0, casts: 0, occupiedSec: 0 }));
+    const canRefill = Number.isFinite(initialCp) && refillCp > 0 && refillIntervalSec >= 0.1;
+    let refillCount = 0;
+    let nextRefill = canRefill ? refillIntervalSec : Infinity;
+    let cp = initialCp;
+    let spentCp = 0;
+    let gainedCp = 0;
+    let time = 0;
+    let actionReadyAt = 0;
+    let cpShortage = false;
+    while (time < durationSec - epsilon) {
+      if (nextRefill <= time + epsilon) {
+        cp += refillCp;
+        refillCount++;
+        nextRefill = (refillCount + 1) * refillIntervalSec;
+      }
+      const ready = entry => entry.readyAt <= time + epsilon && entry.activeUntil <= time + epsilon;
+      const affordable = entry => entry.consumeCp <= cp + epsilon;
+      if (actionReadyAt <= time + epsilon) {
+        cpShortage ||= state.some(entry => ready(entry) && !affordable(entry));
+        const cast = state.find(entry => ready(entry) && affordable(entry));
+        if (cast) {
+          cast.casts++;
+          cast.occupiedSec += Math.min(cast.staySec ?? 0, durationSec - time);
+          cp = Math.max(0, cp - cast.consumeCp) + cast.gainCp;
+          spentCp += cast.consumeCp;
+          gainedCp += cast.gainCp;
+          cast.readyAt = time + cast.timing.effectiveCooldownSec;
+          const duration = cast.timing.durationSec ?? 0;
+          if (cast.timing.allowsOverlap === false) cast.activeUntil = time + duration;
+          actionReadyAt = time + Math.max(cast.timing.attackIntervalSec, cast.timing.activationLockSec);
+          if (cast.triggersReduction) {
+            for (const other of state) {
+              if (other !== cast && other.readyAt > time + epsilon) {
+                other.readyAt = time + (other.readyAt - time) * (1 - other.remainingCtReduction);
+              }
+            }
+          }
+        }
+      }
+      let next = nextRefill;
+      for (const entry of state) {
+        if (affordable(entry)) next = Math.min(next, Math.max(actionReadyAt, entry.readyAt, entry.activeUntil));
+      }
+      time = next;
+    }
+    return { durationSec, skills: state, spentCp, gainedCp, refillCount, cp, cpShortage };
+  }
+
+  function siegeRotation(effectiveLv, inputs, expectedFor, dragonTalonPct) {
+    const targets = Math.max(1, Math.min(6, Math.floor(Number($('dmg-in-siegeTargets').value) || 0)));
+    const staySec = Math.max(0, Math.min(3, Number($('dmg-in-siegeStay').value) || 0));
+    const start = $('dmg-in-siegeCp').value.trim();
+    const cp = {
+      initialCp: start === '' ? Infinity : Math.max(0, Number(start) || 0),
+      refillCp: Math.max(0, Number($('dmg-in-siegeRefill').value) || 0),
+      refillIntervalSec: Math.max(0, Number($('dmg-in-siegeRefillEvery').value) || 0),
+    };
+    const skills = [];
+    for (const [id, reduction] of siegeCooldownReduction) {
+      const skill = skillDb.awake?.skills.find(entry => entry.id === id);
+      const row = skill && interpolateAtLv(skill, effectiveLv);
+      if (!Number.isFinite(row?.physDmgPct) || !Number.isFinite(row.consumeCp) || !Number.isFinite(row.gainCp)) return null;
+      const timing = physicalTiming(skill, row, inputs);
+      const hits = effectiveSkillAttackCount(skill, row, inputs.attackSpd);
+      const damage = (type, pct = row.physDmgPct, count = hits) => physDamageFor(type, inputs, pct, count);
+      const mainExpected = expectedFor(damage('normal'), damage('crit'), damage('double'), damage('strong'));
+      const wave = skill.shockwave;
+      const waveTargets = wave ? Math.min(targets, wave.maxTargets) : 0;
+      let waveExpected = 0;
+      if (wave) {
+        const pct = wave.physDmgPct.intercept + wave.physDmgPct.perLevel * Math.max(skill.levelKeys[0], Math.round(effectiveLv));
+        waveExpected = expectedFor(damage('normal', pct, 1), damage('crit', pct, 1),
+          damage('double', pct, 1), damage('strong', pct, 1)) * waveTargets;
+      }
+      skills.push({
+        id, name: skill.name, timing, consumeCp: row.consumeCp, gainCp: row.gainCp,
+        remainingCtReduction: dragonTalonPct ? reduction : 0, triggersReduction: dragonTalonPct > 0,
+        mainHits: skill.zone ? null : (hits ?? 1), mainExpected, waveTargets, waveExpected,
+        staySec: skill.zone ? staySec : 0,
+        reachesCap: physicalAttackBeforeCap(inputs, row.physDmgPct) >= physicalCap(inputs),
+      });
+    }
+    return [10, 60].map(seconds => physicalRotation(skills, seconds, cp));
+  }
+
+  let currentCpAuto = seed?.currentCpAuto ?? true;
+  let weakenAuto = seed?.weakenAuto ?? true;
+
+  function syncElementWeaken(skill) {
+    if (!lastEquipped || !weakenAuto || !$('damage-auto-sync')?.checked || !skill) return;
+    const attr = targetAttribute(skill);
+    if (usesMixedDamage(skill) || !attr) {
+      setIfAuto('dmg-in-mEnemyWeaken', 0);
+      return;
+    }
+    const raw = Math.floor(Number(lastEquipped['attr' + capitalize(attr) + 'Weaken']) || 0);
+    setIfAuto('dmg-in-mEnemyWeaken', Math.min(120, raw) + Math.floor(lastEquipped.guildFlagAttrWeaken || 0));
+  }
+
+  function readMagicInputs() {
+    const num = (id) => Number($(id)?.value || 0) || 0;
+    const capBonus = $('damage-auto-sync')?.checked ? (Number(lastEquipped?.magicDamageCapFlat) || 0) : 0;
+    return {
+      weaponMin:     num('dmg-in-mWeaponMin'),
+      weaponMax:     num('dmg-in-mWeaponMax'),
+      weaponDmgPct:  num('dmg-in-mWeaponDamagePct'),
+      atkApplyPct:   num('dmg-in-mAtkApplyPct'),
+      mainHits:      num('dmg-in-mMainHits'),
+      extraHits:     num('dmg-in-mExtraHits'),
+      extraScalePct: num('dmg-in-mExtraScalePct'),
+      bulletCount:   num('dmg-in-mBulletCount'),
+      musketDpsMode: $('dmg-in-mMusketDpsMode')?.value || 'action',
+      int:           num('dmg-in-mInt'),
+      charisma:      Number($('dmg-in-mCharisma')?.value),
+      accuracy:      Number($('dmg-in-mAccuracy')?.value),
+      evasion:       Number($('dmg-in-mEvasion')?.value),
+      currentCp:     Number($(supplies?.active('heart') ? 'dmg-in-mMaxCp' : 'dmg-in-mCurrentCp')?.value),
+      maxCp:         Number($('dmg-in-mMaxCp')?.value),
+      thirstMax:     Number($('dmg-in-mThirst')?.value),
+      magicDmgPct:   num('dmg-in-mDmgPct'),
+      alchemyLv:     num('dmg-in-mAlchemy'),
+      stoneStatue:   num('dmg-in-mStoneStatue'),
+      mysticWater:   supplies?.mysticWater(num('dmg-in-mMysticWater')) ?? num('dmg-in-mMysticWater'),
+      bladeOil:      supplies?.bladeOil(num('dmg-in-mBladeOil')) ?? num('dmg-in-mBladeOil'),
+      enemyResist:   num('dmg-in-mEnemyResist'),
+      enemyWeaken:   num('dmg-in-mEnemyWeaken'),
+      finalDmg:      num('dmg-in-mFinalDmg'),
+      bloodFieldDmg: num('dmg-in-mBloodFieldDmg'),
+      mobCut:        num('dmg-in-mMobCut'),
+      critRate:      num('dmg-in-mCritRate'),
+      critDmg:       num('dmg-in-mCritDmg'),
+      strongRate:    num('dmg-in-mStrongRate'),
+      strongDmg:     num('dmg-in-mStrongDmg'),
+      limitPct:      num('dmg-in-mLimitPct'),
+      limitFlat:     num('dmg-in-mLimitFlat'),
+      capBase:       (num('dmg-in-mCapBase') || 20000) + capBonus,
+      attackSpd:     num('dmg-in-mAttackSpd'),
+      dmgMode:       $('dmg-in-mDmgMode')?.value || 'max',
+    };
+  }
+
+  
+  
+  const damageModels = {
+    '2005-2026': { physical: currentPhysicalDamage, magic: currentMagicDamage },
+    '2027-': { physical: currentPhysicalDamage, magic: currentMagicDamage },
+  };
+  let model = '2005-2026';
+  function setModel(value) {
+    model = value === '2027-' ? value : '2005-2026';
+  }
+  function physDamageFor(hitType, inputs, skillPctTotal, attackCount) {
+    return damageModels[model].physical(hitType, inputs, skillPctTotal, attackCount);
+  }
+  function magicDamageFor(hitType, inputs, skillDmgValue, attackCount) {
+    return damageModels[model].magic(hitType, inputs, skillDmgValue, attackCount);
+  }
+
+  function currentPhysicalDamage(hitType, inputs, skillPctTotal, attackCount) {
+    let base = physicalCapStep(inputs, skillPctTotal).applied;
+    if (hitType === 'crit') base *= 2 * (1 + inputs.critDmg / 100);
+    else if (hitType === 'double') {
+      base *= 4;
+      base *= (1 + inputs.doubleCritDmg / 100);
+    } else if (hitType === 'strong') {
+      base *= 3;
+      base *= (1 + inputs.strongDmg / 100);
+    }
+    base *= physicalFinalMultiplier(inputs, hitType);
+
+    base *= (1 + (inputs.bloodFieldDmg || 0) / 100);
+    base *= Math.max(0, 1 - (inputs.mobCut || 0) / 100);
+    if (attackCount && attackCount > 1) base *= attackCount;
+    return base;
+  }
+
+  function physicalCapStep(inputs, skillPctTotal) {
+    const before = physicalAttackBeforeCap(inputs, skillPctTotal);
+    const applied = Math.min(before, physicalCap(inputs));
+    return { before, applied, overflow: before - applied };
+  }
+
+  function physicalFinalMultiplier(inputs, hitType) {
+    return 1 + (inputs.finalPhysPct + (hitType === 'strong' ? inputs.strongCapAmplify : 0)) / 100;
+  }
+
+  function physicalCapRows({ inputs, skillPct }) {
+    const step = physicalCapStep(inputs, skillPct);
+    return [
+      ['物理上限適用前 → 適用後（1段）', fmtInt(step.before) + ' → ' + fmtInt(step.applied)],
+      ['物理上限で切り捨てた分（1段）', fmtInt(step.overflow)],
+      ['強打時の最終物理ダメ倍率', physicalFinalMultiplier(inputs, 'strong').toFixed(3) + ' 倍'
+        + '（最終物理 ' + fmtSignedPercent(inputs.finalPhysPct) + '、強打専用 ' + fmtSignedPercent(inputs.strongCapAmplify) + '）'],
+    ];
+  }
+
+  function physicalAttackBase(inputs, skillPctTotal) {
+    const weapon = (inputs.weaponMax || inputs.weaponMin || 0);
+    const strMul = 1 + (inputs.str / 200);
+    const skillMul = (100 + skillPctTotal + inputs.physDmgPct) / 100;
+    return (1 + weapon) * strMul * skillMul + inputs.nonWeapon * strMul;
+  }
+
+  function singleWindDance(inputs, dance) {
+    if (dance?.trigger !== 'onHit' || !(dance.tickIntervalSec > 0 && dance.durationSec > 0)) return null;
+    const basicAttack = Math.max(0, physicalAttackBase(inputs, 0));
+    const perTick = basicAttack * 0.5;
+    const ticks = Math.floor(dance.durationSec / dance.tickIntervalSec);
+    return { basicAttack, perTick, ticks, total: perTick * ticks };
+  }
+
+  function physicalAttackBeforeCap(inputs, skillPctTotal) {
+    let base = Math.max(0, physicalAttackBase(inputs, skillPctTotal) - inputs.mobDef);
+    base *= (1 + inputs.finalAtkPct / 100);
+    base *= (1 + Math.min(inputs.vsTypePct, 300) / 100);
+    return base * (1 + inputs.limitBreakPct / 100);
+  }
+
+  function physicalCap(inputs) {
+    return (inputs.physCapBase || 20000) + (inputs.limitBreakFlat || 0) + (inputs.graceCap || 0);
+  }
+
+  function magicHitMultiplier(hitType, inputs) {
+    if (hitType === 'crit') return 2 * (1 + inputs.critDmg / 100);
+    if (hitType === 'strong') return 4 * (1 + inputs.strongDmg / 100);
+    return 1;
+  }
+
+  function currentMagicDamage(hitType, inputs, skillDmgValue, attackCount) {
+    const intB = calcIntBonus(inputs.int);
+    let base = skillDmgValue * (1 + intB * (inputs.int / 200));
+    base *= (100 + inputs.magicDmgPct + inputs.alchemyLv * 2 + inputs.stoneStatue + inputs.mysticWater + inputs.bladeOil) / 100;
+    base *= Math.max(0, (100 - inputs.enemyResist + inputs.enemyWeaken)) / 100;
+    base *= (1 + inputs.finalDmg / 100);
+    base *= Math.max(0, 1 - inputs.mobCut / 100);
+
+    
+    const cap = (inputs.capBase || 20000) + inputs.limitFlat;
+    if (base > cap) {
+      base = cap + (base - cap) * ((inputs.limitPct || 0) / 100);
+    }
+
+    base *= magicHitMultiplier(hitType, inputs);
+
+    base *= (1 + (inputs.bloodFieldDmg || 0) / 100);
+
+    if (attackCount && attackCount > 1) base *= attackCount;
+    return base;
+  }
+
+  function musketReloadSeconds(attackSpd) {
+    const applied = Math.max(0, Math.min(Number(attackSpd) || 0, 500));
+    return Math.max(1.5, 3 - 0.3 * (applied / 100));
+  }
+
+  function selectedWeaponMagicDamage(inputs) {
+    const min = Number(inputs.weaponMin) || 0;
+    const max = Number(inputs.weaponMax) || 0;
+    return inputs.dmgMode === 'min' ? min : inputs.dmgMode === 'avg' ? (min + max) / 2 : max;
+  }
+
+  function musketWeaponMagicFor(hitType, inputs) {
+    const weapon = selectedWeaponMagicDamage(inputs);
+    const baseSkill = weapon * ((inputs.atkApplyPct || 0) / 100) * (1 + (inputs.weaponDmgPct || 0) / 100);
+    const mainHits = Math.max(0, Number(inputs.mainHits) || 0);
+    const extraHits = Math.max(0, Number(inputs.extraHits) || 0);
+    const extraScale = Math.max(0, Number(inputs.extraScalePct) || 0) / 100;
+    const main = mainHits > 0 ? magicDamageFor(hitType, inputs, baseSkill, mainHits) : 0;
+    const extra = extraHits > 0 ? magicDamageFor(hitType, inputs, baseSkill * extraScale, extraHits) : 0;
+    return main + extra;
+  }
+
+  function syncMusketWeaponMagicDefaults(skill, effectiveLv, force) {
+    const spec = musketSpecForSkill(skill);
+    if (!spec) return;
+    const defaults = {
+      'dmg-in-mAtkApplyPct': Math.max(0, interpolateAtLv(skill, effectiveLv)?.weaponMagicPct ?? (spec.baseRate + spec.ratePerLv * effectiveLv)),
+      'dmg-in-mMainHits': spec.mainHits,
+      'dmg-in-mExtraHits': spec.extraHits,
+      'dmg-in-mExtraScalePct': spec.extraScalePct,
+      'dmg-in-mBulletCount': spec.bulletCount,
+      'dmg-in-mMusketDpsMode': spec.dpsMode,
+    };
+    for (const [id, value] of Object.entries(defaults)) {
+      const node = $(id);
+      if (!node) continue;
+      if (force || node.classList.contains('is-auto') || node.value === '' || Number(node.value) === 0) {
+        node.value = (typeof value === 'number')
+          ? String(Math.round(Number(value) * 1000) / 1000)
+          : String(value);
+        node.classList.add('is-auto');
+      }
+    }
+  }
+
+  function calculateMagicComponent(skill, lvRow, attackCount, musketSpec, status=activeStatus) {
+    const inputs = readMagicInputs();
+    if (status) {
+      inputs.enemyResist -= status.res;
+      inputs.evasion = Math.max(0, inputs.evasion - status.evade);
+    }
+    const keys = ['mCharisma', 'mAccuracy', 'mEvasion', 'mCurrentCp', 'mMaxCp', 'mThirst'];
+    if (keys.some(key => !(key === 'mCurrentCp' && supplies?.active('heart')) && !String($('dmg-in-' + key)?.value ?? '').trim())) {
+      throw new RangeError('計算条件に数値を入力してください。');
+    }
+    const hitChance = magicHitChancePercent(inputs.evasion, inputs.accuracy, inputs.charisma);
+    const thirstBonus = thirstMagicBonusPercent(inputs.thirstMax, inputs.currentCp, inputs.maxCp);
+    const skillAttr = targetAttribute(skill);
+    const mixedDamage = usesMixedDamage(skill);
+    const attrPct = mixedDamage ? Number($('dmg-in-mWindEnhance')?.value) || 0
+      : (skillAttr && lastEquipped ? Number(lastEquipped['attr' + capitalize(skillAttr)]) || 0 : 0);
+    const magicEnhanceCap = 400 + (Number(lastEquipped?.magicEnhanceCapBonus) || 0);
+    const baseMagicDmgPct = Math.min(inputs.magicDmgPct + thirstBonus, magicEnhanceCap);
+    const inputsAdj = { ...inputs, magicDmgPct: baseMagicDmgPct + attrPct };
+    if (mixedDamage && $('damage-auto-sync')?.checked) {
+      inputsAdj.enemyWeaken += (Number(lastEquipped?.attrWindWeaken) || 0)
+        + (Number(lastEquipped?.guildFlagAttrWeaken) || 0);
+    }
+
+    const min = Number(lvRow.magicDmgMin) || 0;
+    const max = Number(lvRow.magicDmgMax) || 0;
+    const base = inputs.dmgMode === 'min' ? min : inputs.dmgMode === 'avg' ? (min + max) / 2 : max;
+    const damage = hitType => musketSpec ? musketWeaponMagicFor(hitType, inputsAdj)
+      : magicDamageFor(hitType, inputsAdj, base, attackCount);
+    const normal = damage('normal');
+    const crit = damage('crit');
+    const strong = damage('strong');
+    const pStrong = clamp01(inputsAdj.strongRate / 100);
+    const pCrit = clamp01(inputsAdj.critRate / 100) * (1 - pStrong);
+    const pNormal = Math.max(0, 1 - pStrong - pCrit);
+    const expectedOnHit = pNormal * normal + pCrit * crit + pStrong * strong;
+    return {
+      hitChance, thirstBonus, expectedOnHit,
+      normal, crit, double: null, strong,
+      expected: expectedOnHit * hitChance / 100,
+      inputs: inputsAdj, baseSkillDmg: base, dmgRange: { min, max },
+      skillAttr: skillAttr || null, attrPct, baseMagicDmgPct, magicEnhanceCap,
+    };
+  }
+
+  const ailmentKeys = ['phase','def','armor','res','evade','shock','stone','level','bleed','poison','burn','dark','sec'];
+  function restoreDebuffs(saved) {
+    const levels = {};
+    for (const s of debuffSkills) {
+      const lv = saved?.levels?.[s.id];
+      if (Number.isInteger(lv)) levels[s.id] = debuffLevel(s,lv);
+    }
+    debuffs = {auto:saved?.auto === true, levels,
+      rate:Number.isFinite(saved?.rate) ? Math.min(100,Math.max(0,saved.rate)) : 100};
+    if (listReady) for (const s of debuffSkills) $('debuff-lv-'+s.id).value = levels[s.id] ?? defaultLevel(s);
+  }
+  function linkedSkill(skill) {
+    return [46,142,308,1263,399].includes(skill?.id) ? null : debuffById.get(skill?.id);
+  }
+  function effectiveDebuffLevel(skill) {
+    return readDamageSkillLevel() + (Number(lastSkillBonus) || 0)
+      - (excludesGrace(skill) ? lastEquipped?.grace?.skill || 0 : 0);
+  }
+  function readAilments(skill=getSelectedSkill(), lv=effectiveDebuffLevel(skill), attr=targetAttribute(skill), pvp=false) {
+    const state = {...manualAilments()};
+    const levels = {...debuffs.levels};
+    const linked = debuffs.auto && linkedSkill(skill);
+    if (linked) levels[linked.id] = debuffLevel(linked,lv);
+    const reductions = {def:state.def,all:state.res};
+    for (const [id,level] of Object.entries(levels)) {
+      if (pvp && [142,1263,399].includes(Number(id))) continue;
+      for (const [key,value] of Object.entries(debuffById.get(Number(id)).effect(level))) {
+        if (key !== 'chance') reductions[key] = Math.max(reductions[key] || 0,value * debuffs.rate / 100);
+      }
+    }
+    state.def = reductions.def;
+    state.resByAttr = Object.fromEntries(['fire','water','earth','wind','light','dark'].map(k=>
+      [k,Math.max(reductions.all,reductions[k] || 0)]));
+    state.res = state.resByAttr[attr] ?? reductions.all;
+    return state;
+  }
+  const defaultLevel = s => s.min ? Math.min(50,s.max) : 0;
+  let listReady = false;
+  function syncDebuffs(status) {
+    if (seed || !document?.createElement || !$('damage-debuffs')) return;
+    $('debuff-phase').value = status.phase;
+    $('debuff-auto').checked = debuffs.auto;
+    if (document.activeElement !== $('debuff-rate')) $('debuff-rate').value = debuffs.rate;
+    const skill = getSelectedSkill(), linked = linkedSkill(skill);
+    const n = Object.keys(debuffs.levels).length;
+    const lv = linked && debuffLevel(linked,effectiveDebuffLevel(skill));
+    $('debuff-count').textContent = [n ? n+'件' : '',linked ? linked.name+(debuffs.auto?' 連動中':' 連動可') : '',
+      status.phase && (n || linked && debuffs.auto) ? (status.phase===1?'初回':'2回目以降') : ''].filter(Boolean).join(' ／ ');
+    $('debuff-linked').textContent = (linked && debuffs.auto ? linked.name+' '+(linked.min?'SLv':'補正+')+lv+'　'+debuffText(linked.effect(lv))+' ｜ ' : '')
+      + '同種は最大値を採用。連動時は攻撃側のLvを優先。';
+    if (!listReady) return;
+    const filter = $('debuff-filter').value;
+    for (const s of debuffSkills) {
+      const check = $('debuff-on-'+s.id), input = $('debuff-lv-'+s.id);
+      check.checked = Object.hasOwn(debuffs.levels,s.id);
+      check.closest('.buff-row').hidden = filter==='active' ? !check.checked : !!filter && filter!==s.job;
+      $('debuff-out-'+s.id).textContent = debuffText(s.effect(debuffLevel(s,input.value)));
+    }
+  }
+  function bindDebuffs() {
+    const panel = $('damage-debuffs');
+    if (seed || !document?.createElement || !panel) return;
+    function update(enable) {
+      const phase = $('dmg-in-ail-phase');
+      if (enable && Number(phase.value)===0) phase.value='2';
+      if (enable===false && !debuffs.auto && !Object.keys(debuffs.levels).length && !ailmentKeys.some(k=>k!=='phase' && Number($('dmg-in-ail-'+k)?.value))) phase.value='0';
+      recalc();
+      if (typeof refreshDuel === 'function') refreshDuel();
+      scheduleAutosave();
+    }
+    $('debuff-phase').onchange = e => { $('dmg-in-ail-phase').value=e.target.value; update(); };
+    $('debuff-auto').onchange = e => { debuffs.auto=e.target.checked; update(debuffs.auto); };
+    $('debuff-rate').oninput = e => { debuffs.rate=100*clamp01(Number(e.target.value)/100); update(); };
+    $('debuff-rate').onblur = e => { e.target.value=debuffs.rate; };
+    $('debuff-clear').onclick = () => { restoreDebuffs(); update(false); };
+    $('debuff-filter').onchange = () => syncDebuffs(readAilments());
+    panel.addEventListener('toggle',()=>{
+      if (!panel.open || listReady) return;
+      for (const job of new Set(debuffSkills.map(s=>s.job))) $('debuff-filter').add(new Option(job,job));
+      $('debuff-list').innerHTML = debuffSkills.map(s=>
+        `<div class="buff-row"><label><input type="checkbox" id="debuff-on-${s.id}">
+        <img loading="lazy" width="32" height="32" alt="" src="https://sokomin.github.io/skill/design/image/skill/iconSkill_${String(s.icon).padStart(4,'0')}.png">
+        <span><small>${s.job}</small>${s.name}</span></label>
+        <label class="buff-level">${s.min?'SLv':'補正+'}<input id="debuff-lv-${s.id}" aria-label="${s.name} ${s.min?'SLv':'覚醒補正'}" type="number" min="${s.min}" max="${s.max}" value="${debuffs.levels[s.id] ?? defaultLevel(s)}"></label>
+        <output id="debuff-out-${s.id}"></output></div>`).join('');
+      for (const s of debuffSkills) {
+        const check = $('debuff-on-'+s.id), input = $('debuff-lv-'+s.id);
+        check.onchange = () => {
+          if (check.checked) debuffs.levels[s.id]=debuffLevel(s,input.value);
+          else delete debuffs.levels[s.id];
+          update(check.checked);
+        };
+        input.oninput = () => {
+          if (check.checked) { debuffs.levels[s.id]=debuffLevel(s,input.value); update(); }
+          else syncDebuffs(readAilments());
+        };
+        input.onblur = () => { input.value=debuffLevel(s,input.value); };
+      }
+      listReady = true;
+      syncDebuffs(readAilments());
+    });
+  }
+  function manualAilments() {
+    if (seed?.ailments) return seed.ailments;
+    const state = {};
+    for (const key of ailmentKeys) {
+      const value = Number($('dmg-in-ail-' + key)?.value);
+      state[key] = Number.isFinite(value) ? Math.max(0, value) : 0;
+    }
+    if (![1,2].includes(state.phase)) state.phase = 0;
+    state.dot = state.bleed + state.poison + state.burn + state.dark;
+    return state;
+  }
+  function resetAilments() {
+    restoreDebuffs();
+    for (const key of ailmentKeys) {
+      const input = $('dmg-in-ail-' + key);
+      if (input) input.value = '0';
+    }
+  }
+  let activeStatus = null, sampleCast = null, firstCast = null, secondCast = null, initialStatus = false;
+  function recalc() {
+    const status = readAilments();
+    syncDebuffs(status);
+    firstCast = secondCast = null;
+    initialStatus = status.phase !== 0;
+    activeStatus = null;
+    const repeat = status.phase !== 1 && lastEquipped?.gracePhysicalCapMax && lastEquipped.grace;
+    if (status.phase === 2 || repeat) {
+      sampleCast = result => { firstCast = result; };
+      try { calculateCast(); } finally { sampleCast = null; }
+      initialStatus = false;
+      if (status.phase === 2) activeStatus = status;
+    }
+    let bonus = firstCast?.nextGraceCap || 0;
+    if (repeat && firstCast?.nextGraceCap != null) {
+      sampleCast = result => { secondCast = result; };
+      try { calculateCast(bonus); } finally { sampleCast = null; }
+      bonus = secondCast?.steadyGraceCap ?? bonus;
+    } else if (!status.phase) firstCast = null;
+    calculateCast(bonus);
+  }
+
+  function calculateCast(graceCap = 0) {
+    const skill = getSelectedSkill();
+    const { jobEffect, fixedCooldownReductionSec } = TransSkill.getDamageModifiers(currentJobId, skill?.id);
+    const ranzanSettings = $('damage-ranzan-settings');
+    const hasDistanceCondition = jobEffect?.damageRangeM != null;
+    ranzanSettings.hidden = !hasDistanceCondition;
+    const baseLv = readDamageSkillLevel();
+    const skillBonus = (Number(lastSkillBonus) || 0) - (excludesGrace(skill) ? lastEquipped?.grace?.skill || 0 : 0);
+    const effectiveLv = baseLv + skillBonus;
+    const bonusLabel = $('damage-skill-lv-bonus');
+    if (bonusLabel) {
+      bonusLabel.textContent = `補正 ${skillBonus >= 0 ? '+' : ''}${skillBonus}${skill ? ` ／ 実効Lv${effectiveLv}` : ''}`;
+    }
+    const warning = $('mob-def-warning');
+    if (warning) warning.textContent = Number($('dmg-in-mobDef')?.value) < 0 ? '防御力が負の値です' : '';
+
+    const mode = detectModeFromSkill(skill);
+    const standalone = !!standaloneRate(skill) || specialOnly(skill?.id);
+    renderSpecial(skill, effectiveLv);
+    applyModeUI(mode, standalone);
+    const missingTarget = syncTarget(skill, mode);
+    if (standalone) {
+      renderSkillInfo(skill, skill.id === 189 ? interpolateAtLv(skill, effectiveLv) : null);
+      renderResults(null);
+      return;
+    }
+    if (missingTarget && skill) {
+      renderSkillInfo(skill, null);
+      renderResults({ na: true, msg: missingTarget + 'を入力してください。' });
+      return;
+    }
+    const cannonAmmo = readCannonAmmo(skill);
+    const siegeSkill = currentJobId === 25 && siegeCooldownReduction.has(skill?.id);
+    $('damage-siege-settings').hidden = !siegeSkill;
+    if (!skill) {
+      renderResults(null);
+      return;
+    }
+    const musketSpec = musketSpecForSkill(skill);
+    const calculable = skill.hasPhysDmgPct || skill.hasMagicDmgRange || !!musketSpec;
+    if (!calculable) {
+      renderSkillInfo(skill, null);
+      renderResults({ na: true, msg: '物理/魔法どちらのダメ表記も持たないため計算対象外です。' });
+      return;
+    }
+
+    syncMusketWeaponMagicDefaults(skill, effectiveLv, false);
+
+    const lvRow = interpolateAtLv(skill, effectiveLv);
+    if (!lvRow) {
+      renderResults({ na: true, msg: 'スキルレベルデータがありません。' });
+      return;
+    }
+    const championDirectHit = [1853, 1855, 1858].includes(skill.id);
+    const opticalistDirectHit = [454, 1187, 1192].includes(skill.id);
+    const maidDirectHit = currentJobId === 19 && [767, 780, 783].includes(skill.id);
+    const demonSorceressDirectOnly = currentJobId === 20 && [791, 793, 796].includes(skill.id);
+    const demonSorceressSingleHit = demonSorceressDirectOnly && skill.id !== 793;
+    const musketLongGun = currentJobId === 21 && [893, 895].includes(skill.id);
+    const alchemistDirectHit = currentJobId === 22 && [879, 884].includes(skill.id);
+    const directHit = championDirectHit || opticalistDirectHit || maidDirectHit || demonSorceressSingleHit || musketLongGun || alchemistDirectHit;
+    const baseAttackCount = effectiveSkillAttackCount(skill, lvRow, Number($('dmg-in-attackSpd')?.value));
+    const tableAttackCount = jobEffect?.hitCount
+      ?? (baseAttackCount == null ? null : baseAttackCount + (jobEffect?.extraHits ?? 0));
+    const attackCount = (maidDirectHit || demonSorceressSingleHit || (directHit && tableAttackCount != null)) ? 1 : tableAttackCount;
+    const dataIssue = skillDamageIssue(skill, lvRow, mode, !!musketSpec, attackCount);
+    renderSkillInfo(skill, dataIssue || tableAttackCount == null || skill.id === 1187
+      ? lvRow : { ...lvRow, attackCount: tableAttackCount });
+    const invalidCap = mode !== 'magic' && Number($('dmg-in-physCapBase').value) < 0
+      ? '物理ダメ上限' : mode !== 'phys' && Number($('dmg-in-mCapBase').value) < 0
+      ? '魔法ダメ制限' : '';
+    if (dataIssue || invalidCap) {
+      renderResults({ na: true, msg: dataIssue || invalidCap + '（ベース）に0以上の数値を入力してください。' });
+      return;
+    }
+
+    let transFinalMultiplier = 1;
+    if (hasDistanceCondition) {
+      const value = $('dmg-in-ranzanDistance').value.trim();
+      const distance = Number(value);
+      if (!value || !Number.isFinite(distance) || distance < 0) {
+        renderResults({ na: true, msg: '敵との距離に0以上の数値を入力してください。' });
+        return;
+      }
+      if (distance <= jobEffect.damageRangeM) transFinalMultiplier += jobEffect.finalDamagePct / 100;
+    }
+
+    let magic;
+    if (mode !== 'phys') {
+      try {
+        magic = calculateMagicComponent(skill, lvRow, attackCount, musketSpec);
+      } catch (error) {
+        renderResults({ na: true, msg: error.message });
+        return;
+      }
+    }
+
+    if (mode !== 'magic') {
+      const standardInputs = readPhysInputs();
+      if (graceCap) standardInputs.graceCap = graceCap;
+      standardInputs.fixedCooldownReductionSec = fixedCooldownReductionSec;
+      const barrelPct = barrelAttackPct(currentJobId);
+      const dragonTalonPct = siegeSkill && $(cannonAwakeningInput).value === '2081' ? 30 : 0;
+      standardInputs.finalAtkPct += dragonTalonPct;
+      standardInputs.physDmgPct += barrelPct;
+      const inputs = cannonAmmo ? {
+        ...standardInputs,
+        mobDef: standardInputs.mobDef * (1 - cannonAmmo.defenseIgnorePct / 100),
+        limitBreakPct: standardInputs.limitBreakPct + cannonAmmo.limitBreakPct,
+        finalPhysPct: standardInputs.finalPhysPct + cannonAmmo.shellMasteryPct,
+      } : standardInputs;
+      const disablePhysCrit = Boolean(lastEquipped?.disablePhysCrit && $('damage-auto-sync')?.checked);
+      if (disablePhysCrit) inputs.critRate = 0;
+      const skillPct = Number(lvRow.physDmgPct) || 0;
+      const dN = physDamageFor('normal', inputs, skillPct, attackCount) * transFinalMultiplier;
+      const dC = physDamageFor('crit',   inputs, skillPct, attackCount) * transFinalMultiplier;
+      const dD = physDamageFor('double', inputs, skillPct, attackCount) * transFinalMultiplier;
+      const dS = physDamageFor('strong', inputs, skillPct, attackCount) * transFinalMultiplier;
+      
+      const pStrong = clamp01(inputs.strongRate / 100);
+      const pCrit   = clamp01(inputs.critRate   / 100) * (1 - pStrong);
+      const pDouble = pCrit * clamp01(inputs.doubleCritRate / 100);
+      const pCritOnly = pCrit - pDouble;
+      const pNormal = Math.max(0, 1 - pStrong - pCrit);
+      const expectedFor = (normal, crit, double, strong) =>
+        pNormal * normal + pCritOnly * crit + pDouble * double + pStrong * strong;
+      const expected = expectedFor(dN, dC, dD, dS);
+      const timing = physicalTiming(skill, lvRow, inputs);
+      const hitCountUnknown = timing.durationSec != null && attackCount == null;
+      const singleHit = directHit || (skill.id === 1869 && attackCount == null);
+      const cycleDps = timing.overlapUnresolved ? null : expected / timing.activationIntervalSec;
+      const physical = {
+        mode: 'phys',
+        normal: dN, crit: disablePhysCrit ? null : dC, double: disablePhysCrit ? null : dD, strong: dS,
+        expected, dps: hitCountUnknown || singleHit ? null : cycleDps, singleHit, directHit, timing, inputs, skillPct, attackCount, lvRow,
+        dpsPerHit: hitCountUnknown ? cycleDps : null,
+        ...(skill.durationSec != null ? { durationSec: skill.durationSec, hitIntervalSec: skill.hitIntervalSec } : {}),
+        effectiveLv, baseLv, skillBonus,
+      };
+      if (hasDistanceCondition) physical.transFinalMultiplier = transFinalMultiplier;
+      if (jobEffect?.extraRangeM && Number.isFinite(lvRow.attackRange)) {
+        physical.attackRangeM = lvRow.attackRange + jobEffect.extraRangeM;
+      }
+      if (barrelPct) physical.barrelAttackPct = barrelPct;
+      if (siegeSkill) {
+        physical.dragonTalonPct = dragonTalonPct;
+        physical.rotation = siegeRotation(effectiveLv, inputs, expectedFor, dragonTalonPct);
+      }
+      if (cannonAmmo?.shellMasteryPct) physical.shellMasteryPct = cannonAmmo.shellMasteryPct;
+      if (cannonAmmo?.limitBreakPct) {
+        physical.antiTank = { defenseIgnorePct: cannonAmmo.defenseIgnorePct, limitBreakPct: cannonAmmo.limitBreakPct };
+      }
+      if (cannonAmmo?.bleed && expected > 0) {
+        const basePerHit = expected / (attackCount || 1);
+        physical.bleed = { ...cannonAmmo.bleed, damageBasis: basePerHit * cannonAmmo.bleed.damagePct / 100 };
+      }
+      if (cannonAmmo?.chain && expected > 0) {
+        const chain = cannonAmmo.chain;
+        const damage = hit => physDamageFor(hit, standardInputs, chain.damagePct, chain.hitsPerTarget);
+        const perTargetExpected = expectedFor(damage('normal'), damage('crit'), damage('double'), damage('strong'));
+        physical.chain = {
+          ...chain, perTargetExpected,
+          shotAndChainExpected: expected / (attackCount || 1) + perTargetExpected,
+          maxTargetsExpected: chain.maxTargets * perTargetExpected,
+        };
+      }
+      if (skill.shockwave) {
+        const { rangeM, maxTargets, physDmgPct } = skill.shockwave;
+        const shockwavePct = physDmgPct.intercept + physDmgPct.perLevel * Math.max(skill.levelKeys[0], Math.round(effectiveLv));
+        const shockwaveDamage = hit => physDamageFor(hit, inputs, shockwavePct, 1);
+        const perTargetExpected = expectedFor(
+          shockwaveDamage('normal'), shockwaveDamage('crit'), shockwaveDamage('double'), shockwaveDamage('strong'),
+        );
+        physical.shockwave = {
+          rangeM, maxTargets, perTargetExpected,
+          bothHitsExpected: expected + perTargetExpected,
+          maxTargetsExpected: maxTargets * perTargetExpected,
+        };
+      }
+      if (skill.zone) physical.zone = skill.zone;
+      if (mode === 'mixed') {
+        renderResults({
+          mode, physical, wind: magic, attackCount, effectiveLv, baseLv, skillBonus, lvRow, singleHit,
+          normal: physical.normal + magic.normal,
+          expected: physical.expected + magic.expected,
+          dps: null,
+          windBladeDance: skill.mixedDamage?.windBladeDance,
+          singleDance: singleWindDance(inputs, skill.mixedDamage?.windBladeDance),
+        });
+      } else {
+        renderResults(physical);
+      }
+    } else {
+      const inputsAdj = magic.inputs;
+      const attackInterval = musketSpec && inputsAdj.musketDpsMode === 'reload'
+        ? musketReloadSeconds(inputsAdj.attackSpd) / Math.max(1, inputsAdj.bulletCount || 1)
+        : 1 / (1 + (inputsAdj.attackSpd / 100));
+      const cooldown = Number(lvRow.cooldownSec) || 0;
+      const cdReduce = Number($('dmg-in-skillCdReduce')?.value) || 0;
+      const effectiveCooldownSec = effectiveSkillCooldown(cooldown, cdReduce, fixedCooldownReductionSec);
+      const interval = Math.max(attackInterval, effectiveCooldownSec);
+      const doomDayHit = skill.id === 1262;
+      const singleHit = opticalistDirectHit || maidDirectHit || demonSorceressSingleHit || alchemistDirectHit ||
+        skill.id === 1249 || skill.id === 1254 || skill.id === 1870 || doomDayHit;
+      const dps = singleHit || demonSorceressDirectOnly ? null : magic.expected / Math.max(0.001, interval);
+      const drainPercent = Number(lastEquipped?.magicHpDrainPercent) || 0;
+      const drainsOnHit = (skill.id === 450 || skill.id === 1701) && (attackCount ?? 1) === 1;
+      const magicHpDrainExpected = drainsOnHit && drainPercent > 0
+        ? Math.max(0, magic.expected) * drainPercent / 100 : null;
+      renderResults({
+        mode: 'magic',
+        ...magic, dps, singleHit, directHit, doomDayHit, demonSorceressDirectOnly,
+        magicHpDrainExpected,
+        attackCount, lvRow,
+        skillId: skill.id,
+        cooldown, effectiveCooldownSec, interval,
+        musketSpec,
+        musketBaseSkillDmg: musketSpec
+          ? selectedWeaponMagicDamage(inputsAdj) * ((inputsAdj.atkApplyPct || 0) / 100) * (1 + (inputsAdj.weaponDmgPct || 0) / 100)
+          : null,
+        musketReloadSec: musketSpec ? musketReloadSeconds(inputsAdj.attackSpd) : null,
+        musketInterval: interval,
+        effectiveLv, baseLv, skillBonus,
+      });
+    }
+  }
+
+  function capitalize(s) {
+    if (!s) return '';
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+
+  
+  function withGrace(r, main) {
+    const g = lastEquipped?.grace;
+    if (!g || !main || g.excluded || excludesGrace(getSelectedSkill())) return r;
+    const fire = g.id === 0 && g.attack;
+    const shock = !initialStatus && g.id === 4 && g.hit;
+    if (!g.common && !fire && !shock) return r;
+    const phys = main.physical ?? (main.mode === 'phys' ? main : null);
+    const magic = main.wind ?? (main.mode === 'magic' ? main : null);
+    const hits = Math.max(1, main.attackCount || 1);
+    const attr = ['fire','water','wind','earth','light','dark'][g.id];
+    const resistance = g.resistance == null && magic?.skillAttr === attr ? magic.inputs.enemyResist
+      : (g.resistance ?? target?.resist?.[attr] ?? 0) - (activeStatus?.resByAttr?.[attr] ?? activeStatus?.res ?? 0);
+    const factor = Math.max(0, 1 - resistance / 100);
+    const magicInputs = magic?.inputs ?? readMagicInputs();
+    const cap = Math.max(0, (magicInputs.capBase || 20000) + magicInputs.limitFlat);
+    const elemental = base => {
+      const part = rate => Math.min(cap, Math.max(0, base * rate * (g.damageFactor ?? 1) * factor));
+      return (g.common ? part(.3) : 0) + (fire ? part(g.plus ? .2 : .1) : 0);
+    };
+    const white = (phys?.normal || 0) / hits;
+    const enchant = phys ? ((r.physical ?? r).expected - phys.expected) / hits : 0;
+    const physicalBase = Math.max(white, enchant);
+    const hitChance = magic ? magic.hitChance / 100 : 1;
+    let normalExtra = 0, expectedExtra = 0;
+    let lastBase = 0;
+    function addHits(base, count) {
+      if (count > 0) lastBase = base;
+      const amount = elemental(Math.max(physicalBase, base)) * count;
+      normalExtra += amount;
+      expectedExtra += amount * hitChance + elemental(physicalBase) * count * (1 - hitChance);
+    }
+    if (magic) {
+      const i = magic.inputs;
+      const raw = { ...i, magicDmgPct: 0, enemyWeaken: 0, enemyResist: 0, mysticWater: 0, bladeOil: 0 };
+      const pure = base => magicDamageFor('normal', raw, base, 1);
+      if (magic.musketSpec) {
+        addHits(pure(magic.musketBaseSkillDmg), i.mainHits);
+        addHits(pure(magic.musketBaseSkillDmg * i.extraScalePct / 100), i.extraHits);
+      } else addHits(pure(magic.baseSkillDmg), hits);
+    } else addHits(0, hits);
+    const extra = expectedExtra + (shock ? main.expected * .1 : 0);
+    const out = { ...r, expected: r.expected + extra, graceExtra: extra, graceResistance: resistance,
+      ...(lastEquipped.graceDamageBonus || lastEquipped.gracePhysicalCapMax ? {
+        pvpGrace: { g, cap, white: (phys ?? magic).normal / hits,
+          step: phys ? physicalCapStep(phys.inputs, phys.skillPct) : null },
+      } : {}),
+      beforeGraceExpected: r.expected, beforeGraceOnHit: r.expectedOnHit };
+    const max = lastEquipped.gracePhysicalCapMax;
+    if (phys && max > 0 && (g.common || fire)) {
+      
+      const stone = Math.max(0, 1 - (activeStatus?.stone || 0) / 100);
+      const next = base => Math.min(max, stone * (elemental(Math.max(base, lastBase)) * hitChance
+        + elemental(base) * (1 - hitChance)));
+      out.nextGraceCap = next(physicalBase);
+      if (sampleCast && firstCast) {
+        
+        const current = phys.inputs.graceCap || 0;
+        let lo = out.nextGraceCap > current ? current : 0;
+        let hi = out.nextGraceCap < current ? current : max;
+        if (out.nextGraceCap === current) lo = hi = current;
+        while (hi - lo > 1e-9) {
+          const mid = (lo + hi) / 2;
+          const normal = physDamageFor('normal', { ...phys.inputs, graceCap: mid }, phys.skillPct, 1)
+            * (phys.transFinalMultiplier ?? 1);
+          if (next(Math.max(normal, enchant)) > mid) lo = mid;
+          else hi = mid;
+        }
+        out.steadyGraceCap = hi;
+      }
+    }
+    if (r.expectedOnHit != null) out.expectedOnHit = r.expectedOnHit + normalExtra + (shock ? main.expectedOnHit * .1 : 0);
+    for (const key of ['normal','crit','double','strong']) {
+      if (r[key] != null) out[key] = r[key] + normalExtra + (shock ? main[key] * .1 : 0);
+    }
+    const interval = phys ? phys.timing.activationIntervalSec : Math.max(.001, magic.interval);
+    for (const key of ['dps','dpsPerHit']) if (r[key] != null) out[key] = out.expected / interval;
+    return out;
+  }
+
+  function applyEnemyStatus(r, main) {
+    const s = activeStatus;
+    if (!s || !main) return r;
+    const g = lastEquipped?.grace;
+    const alreadyShocked_min = g?.id === 4 && g.hit && !g.excluded && !excludesGrace(getSelectedSkill());
+    const shock = Math.max(0, s.shock - (alreadyShocked_min ? 10 : 0)) / 100;
+    const factor = Math.max(0, 1 - s.stone / 100);
+    const out = { ...r };
+    if (r.mode === 'magic') {
+      const pvp = readAilments(undefined,undefined,undefined,true);
+      out.statusMagicPower = pvp.res === s.res ? main.expectedOnHit
+        : calculateMagicComponent(getSelectedSkill(),main.lvRow,main.attackCount,main.musketSpec,pvp).expectedOnHit;
+    }
+    for (const key of ['normal','crit','double','strong','expected','expectedOnHit']) {
+      if (r[key] != null) out[key] = (r[key] + main[key] * shock) * factor;
+    }
+    if (r.graceExtra != null) out.graceExtra *= factor;
+    const interval = r.timing?.activationIntervalSec ?? r.interval;
+    for (const key of ['dps','dpsPerHit']) {
+      if (r[key] != null && interval > 0) out[key] = out.expected / Math.max(.001, interval) + s.dot;
+    }
+    return out;
+  }
+
+  function statusSummary(r) {
+    const s = readAilments();
+    if (!r || r.na) return '';
+    if (secondCast && (firstCast.nextGraceCap || secondCast.nextGraceCap)) {
+      const describe = (label, cast) => label + ' ' + fmt(cast.expected)
+        + (cast.dps == null ? '' : '（DPS ' + fmt(cast.dps) + '）');
+      const cap = cast => ' 物理限界 +' + fmt((cast.physical ?? cast).inputs.graceCap || 0);
+      const rows = [describe('初回', firstCast), describe('2回目', secondCast) + cap(secondCast),
+        describe('継続', r) + cap(r)];
+      if (activeStatus?.dot) rows.push('持続 ' + fmt(s.dot) + ' DPS');
+      return rows.join('\n');
+    }
+    if (!s.phase) return '';
+    const first = firstCast ?? r;
+    const interval = (r.dps != null ? r.timing?.activationIntervalSec ?? r.interval : 0) || s.sec;
+    const text = ['初回 ' + fmt(first.expected)];
+    if (activeStatus) text.push('2回目以降 ' + fmt(r.expected));
+    if (interval > 0) {
+      text.push('初回DPS ' + fmt(first.expected / interval));
+      if (activeStatus) text.push('継続DPS ' + fmt(r.expected / interval + s.dot));
+    }
+    if (activeStatus && s.dot) text.push('持続 ' + fmt(s.dot) + ' DPS');
+    return text.join(' ／ ');
+  }
+
+  function renderResults(r) {
+    const siegeResult = $('damage-siege-result');
+    const siegeHtml = r?.rotation ? damageBreakdownTable(siegeRotationRows(r.rotation, r.effectiveLv)) : '';
+    if (siegeResult.innerHTML !== siegeHtml) siegeResult.innerHTML = siegeHtml;
+    const mainDamage = r && !r.na ? r : null;
+    if (support && $('damage-auto-sync')?.checked) r = support.damage(r);
+    r = withGrace(r, mainDamage);
+    r = applyEnemyStatus(r, mainDamage);
+    if (sampleCast) {
+      sampleCast(r && !r.na ? r : null);
+      return;
+    }
+    const summary = $('damage-ailment-result');
+    if (summary) summary.textContent = statusSummary(r);
+    const preview = $('debuff-result');
+    if (preview) preview.textContent = summary?.textContent || '';
+    const bonus = $('damage-grace-result');
+    if (bonus) bonus.textContent = r?.graceExtra == null ? '' : '恩寵（期待値 +' + fmt(r.graceExtra)
+      + (lastEquipped.grace.common || lastEquipped.grace.id === 0 ? '、敵抵抗 ' + r.graceResistance + '%' : '、感電') + '）';
+    lastResult = (r && !r.na) ? r : null;
+    if (!seed && typeof queueHuntReview === 'function') {
+      renderDamageUnits($('damage-units'),lastResult,getHuntEnemy()?.hp);
+      queueHuntReview();
+    }
+    renderScrollEffects(mainDamage);
+    const drainBox = $('damage-hp-drain');
+    if (drainBox) {
+      const drain = lastResult?.magicHpDrainExpected;
+      drainBox.hidden = drain == null;
+      $('damage-hp-drain-value').textContent = drain == null ? '' : fmt(drain);
+    }
+    const expectedLabel = $('damage-expected-label');
+    const expectedText = r?.singleHit ? '期待値 1発' : '期待値 1回';
+    if (expectedLabel && expectedLabel.textContent !== expectedText) expectedLabel.textContent = expectedText;
+    const singleColumn = $('damage-single-column');
+    const singleColumnText = r?.directHit ? '1発のダメージ' : '1回の使用ダメージ（全HIT）';
+    if (singleColumn.textContent !== singleColumnText) singleColumn.textContent = singleColumnText;
+    const dpsLabel = r?.dpsPerHit != null ? '1 HIT換算DPS' : 'DPS (1秒あたり)';
+    if ($('damage-dps-label').textContent !== dpsLabel) $('damage-dps-label').textContent = dpsLabel;
+    const set = (id, v) => { const n = $(id); if (n) n.textContent = (v == null) ? '-' : fmtInt(v); };
+    if (currentMode === 'mixed') {
+      const mixed = r?.mode === 'mixed' ? r : null;
+      const singleHit = Boolean(mixed?.singleHit);
+      const expectedColumn = singleHit ? '期待値1発' : '期待値1回';
+      const classes = $('damage-result-mixed').classList;
+      if (singleHit) classes.add('is-single-hit');
+      else classes.remove('is-single-hit');
+      const expectedHeader = $('damage-mixed-expected-column');
+      if (expectedHeader.textContent !== expectedColumn) expectedHeader.textContent = expectedColumn;
+      for (const [key, component] of [['phys', mixed?.physical], ['wind', mixed?.wind], ['total', mixed]]) {
+        set('dmg-mix-' + key + '-hit', component ? component.normal / mixed.attackCount : null);
+        set('dmg-mix-' + key + '-normal', component?.normal);
+        set('dmg-mix-' + key + '-expected', component?.expected);
+      }
+      if (mixed) {
+        const dance = mixed.windBladeDance;
+        const rows = [
+          ['実効Lv', mixed.effectiveLv],
+          ...physicalCapRows(mixed.physical),
+          ['直撃風の表記', `${fmt(mixed.wind.dmgRange.min)}〜${fmt(mixed.wind.dmgRange.max)}`],
+          magicLimitBreakRow(mixed.wind.inputs.limitPct),
+          ...(singleHit ? [] : [['攻撃回数', mixed.attackCount], ...physicalTimingRows(mixed.physical)]),
+        ];
+        if (mixed.singleDance) {
+          const { basicAttack, perTick, ticks, total } = mixed.singleDance;
+          rows.push(['風刃の舞', `命中後、${dance.tickIntervalSec}秒ごとに${dance.durationSec}秒間`]);
+          rows.push(['基本物理攻撃力の試算（スキル倍率・敵防御を除く）', fmt(basicAttack)]);
+          rows.push(['追撃1回（50％・風補正前）', fmt(perTick)]);
+          rows.push([`単発${dance.durationSec}秒（${ticks}回・風補正前）`, fmt(total)]);
+          rows.push(['追撃の集計', '直撃合計と別計算・再使用分を含めず']);
+        }
+        $('damage-warnings').textContent = '';
+        if (mixed.enchantRows) rows.unshift(...mixed.enchantRows);
+        $('damage-breakdown').innerHTML = damageBreakdownTable(rows);
+        if (!applyingTarget) updatePvpCalculator();
+        return;
+      }
+    }
+    if (!r) {
+      set('dmg-r-normal', null); set('dmg-r-crit', null); set('dmg-r-double', null); set('dmg-r-strong', null);
+      $('damage-expected-value').textContent = '-';
+      $('damage-dps-value').textContent = '-';
+      $('damage-warnings').textContent = '';
+      $('damage-breakdown').innerHTML = '';
+      if (!applyingTarget) updatePvpCalculator();
+      return;
+    }
+    if (r.na) {
+      set('dmg-r-normal', null); set('dmg-r-crit', null); set('dmg-r-double', null); set('dmg-r-strong', null);
+      $('damage-expected-value').textContent = '-';
+      $('damage-dps-value').textContent = '-';
+      $('damage-warnings').textContent = r.msg || '';
+      $('damage-breakdown').innerHTML = '';
+      if (!applyingTarget) updatePvpCalculator();
+      return;
+    }
+    set('dmg-r-normal', r.normal);
+    set('dmg-r-crit',   r.crit);
+    set('dmg-r-double', r.double);
+    set('dmg-r-strong', r.strong);
+    $('damage-expected-value').textContent = fmtInt(r.expected);
+    $('damage-dps-value').textContent = fmtInt(r.dps ?? r.dpsPerHit);
+
+    const warns = [];
+    const selectedSkill = getSelectedSkill();
+    if (selectedSkill?.damageScopeNote) warns.push(selectedSkill.damageScopeNote);
+    if (selectedSkill?.attackCountBySpeed) warns.push('攻撃回数は追加攻撃速度75%ごとに1回増加、最大12回です。');
+    if (lastEquipped?.disablePhysCrit && r.mode === 'phys' && $('damage-auto-sync')?.checked) warns.push('装備効果により物理クリティカルは発動しません。');
+    let rows;
+    if (r.mode === 'magic') {
+      const inp = r.inputs;
+      if (r.musketSpec) {
+        
+      } else if (r.dmgRange && (r.dmgRange.min || r.dmgRange.max)) {
+        
+      } else {
+        warns.push('定義済みのスキル表記ダメージは 0 です。');
+      }
+      if (inp.critRate > 100) warns.push('魔法致命打率% が 100 を超えています。');
+      if ((100 - inp.enemyResist + inp.enemyWeaken) <= 0) warns.push('属性抵抗 - 弱化 が 100% 以上のため、ダメージは 0 に張り付いています。');
+      const attrLabelStr = r.skillAttr ? attrLabel(r.skillAttr) : '無';
+      const soulBurn = r.skillId === 1870;
+      rows = [
+        ['命中率', `${fmt(r.hitChance)}%`],
+        ['渇きの増加率', `${fmt(r.thirstBonus)}%`],
+        ['実効 Lv', `${r.effectiveLv} (= ベース ${r.baseLv}${r.skillBonus ? ' + スキル+' + r.skillBonus : ''})` +
+          (r.effectiveLv > 50 ? ' ★Lv50 超え (ダメージは等差式／外挿)' : '')],
+        ...(r.doomDayHit
+          ? [['クールタイム', `${fmt(r.cooldown)} 秒`]]
+          : soulBurn || r.directHit || r.demonSorceressDirectOnly ? [] : [['HIT数 / 使用間隔', `${r.attackCount || 1} HIT / ${fmt(r.interval)} 秒 (表のCT ${r.cooldown || 0} 秒)`]]),
+        ['スキル属性', attrLabelStr],
+        ['表記ダメ (採用)', r.musketSpec
+          ? `${fmtInt(r.musketBaseSkillDmg)} (= 武器${fmt(inp.weaponMax || inp.weaponMin)} × 適用${fmt(inp.atkApplyPct)}% × ダメージ${(1 + (inp.weaponDmgPct || 0) / 100).toFixed(3)}倍)`
+          : fmtInt(r.baseSkillDmg) + ` (range ${fmt(r.dmgRange.min)}〜${fmt(r.dmgRange.max)})`],
+        ...(r.musketSpec ? [
+          ['マスケHIT構成', `本体 ${fmt(inp.mainHits)} HIT + 追加 ${fmt(inp.extraHits)} HIT × ${fmt(inp.extraScalePct)}%`],
+          ['マスケDPS方式', inp.musketDpsMode === 'reload'
+            ? `魔力弾 ${fmt(inp.bulletCount)} 発 / リロード ${r.musketReloadSec.toFixed(3)} 秒 (= 1発あたり ${r.musketInterval.toFixed(3)} 秒)`
+            : '単発間隔'],
+        ] : []),
+        ['知識', fmtInt(inp.int)],
+        ['知識補正係数', calcIntBonus(inp.int).toFixed(2) + ' (intBonus)'],
+        ['知識ダメ倍率', (1 + calcIntBonus(inp.int) * (inp.int / 200)).toFixed(3) + ' 倍'],
+        ['属性強化 (一致属性)', r.attrPct
+          ? `+${fmt(r.attrPct)}% (装備の attr${capitalize(r.skillAttr || '')} を反映)`
+          : (r.skillAttr ? '+0% (該当属性%なし)' : '— (属性なし魔法)')],
+        ['魔法ダメ%関連 合算', `+${fmt(inp.magicDmgPct + inp.alchemyLv * 2 + inp.stoneStatue + inp.mysticWater + inp.bladeOil)}% ` +
+          `(魔法ダメ${fmt(r.baseMagicDmgPct || 0)}（上限${fmt(r.magicEnhanceCap)}%） + 属性${fmt(r.attrPct || 0)} + 錬金×2=${fmt(inp.alchemyLv * 2)} + 石像${fmt(inp.stoneStatue)} + 神秘${fmt(inp.mysticWater)} + 刃油${fmt(inp.bladeOil)})`],
+        ['属性: (100 - 抵抗 + 弱化)', `${(100 - inp.enemyResist + inp.enemyWeaken).toFixed(0)}%`],
+        ['最終ダメ% 倍率', (1 + inp.finalDmg / 100).toFixed(3) + ' 倍'],
+        ['ブラッドレコード最終ダメ% 倍率 (外側)', (1 + (inp.bloodFieldDmg || 0) / 100).toFixed(3) + ' 倍'],
+        ['Mobカット 倍率', (1 - inp.mobCut / 100).toFixed(3) + ' 倍'],
+        ['魔法ダメ制限 (cap)', fmtInt((inp.capBase || 20000) + inp.limitFlat)],
+        magicLimitBreakRow(inp.limitPct),
+        ['制限超過時の式', `damage = cap + (raw - cap) × 超過%/100`],
+        ['ヒット倍率', `通常×1 / 魔法致命×${fmt(magicHitMultiplier('crit', inp))} / 魔法強打×${fmt(magicHitMultiplier('strong', inp))}`],
+        ...(r.doomDayHit || soulBurn ? [] : [
+        ...(r.directHit ? [] : [
+          ['攻撃回数', r.attackCount ? fmt(r.attackCount) : '—'],
+          ...(r.demonSorceressDirectOnly ? [] :
+            [['1発間隔 (1/(1+atkSpd%))', (1 / (1 + inp.attackSpd / 100)).toFixed(3) + ' 秒']]),
+        ]),
+        ]),
+      ];
+    } else {
+      const inp = r.inputs;
+      if ((inp.weaponMin || 0) === 0 && (inp.weaponMax || 0) === 0) {
+        warns.push('武器攻撃力が 0 のため、力 × 1 のみで算出されています。');
+      }
+      if (inp.critRate > 100) warns.push('致命打率% が 100 を超えています。');
+      if (inp.doubleCritRate > 100) warns.push('ダブクリ率% が 100 を超えています。');
+      rows = [
+        ['実効 Lv', `${r.effectiveLv} (= ベース ${r.baseLv}${r.skillBonus ? ' + スキル+' + r.skillBonus : ''})` +
+          (r.effectiveLv > 50 ? ' ★Lv50 超え (ダメ系のみ外挿、攻撃範囲等は Lv50 で打ち止め)' : '')],
+        ['武器攻撃力 (最大採用)', fmtInt(inp.weaponMax || inp.weaponMin)],
+        ['力補正', (1 + inp.str / 200).toFixed(3) + ' 倍'],
+        ['スキル表記ダメ%', fmtSignedPercent(r.skillPct)],
+        ['物理ダメ% (合計)', fmtSignedPercent(inp.physDmgPct)],
+        ['skillMul (合算倍率)', ((100 + r.skillPct + inp.physDmgPct) / 100).toFixed(3) + ' 倍'],
+        ['Mob防御 (減算)', fmtInt(inp.mobDef)],
+        ['最終攻撃力 倍率', (1 + inp.finalAtkPct / 100).toFixed(3) + ' 倍'],
+        ['vs型別 倍率', (1 + Math.min(inp.vsTypePct, 300) / 100).toFixed(3) + ' 倍'],
+        ['限界突破% 倍率', (1 + inp.limitBreakPct / 100).toFixed(3) + ' 倍'],
+        ['ダメ上限 (キャップ)', `${fmtInt(physicalCap(inp))} ` +
+          `(= ベース ${fmtInt(inp.physCapBase || 20000)} + 称号 ${fmtInt(inp.limitBreakFlat || 0)}${inp.graceCap ? " + 熱狂的な " + fmt(inp.graceCap) : ""})`],
+        ['致命打ダメ増 倍率', (1 + inp.critDmg / 100).toFixed(3) + ' 倍'],
+        ['ダブクリダメ増 倍率', (1 + inp.doubleCritDmg / 100).toFixed(3) + ' 倍'],
+        ['強打ダメ増 倍率', (1 + inp.strongDmg / 100).toFixed(3) + ' 倍'],
+        ['最終物理ダメ% 倍率', (1 + inp.finalPhysPct / 100).toFixed(3) + ' 倍'],
+        ...physicalCapRows(r),
+        ['ブラッドレコード最終ダメ% 倍率 (外側)', (1 + (inp.bloodFieldDmg || 0) / 100).toFixed(3) + ' 倍'],
+        ['Mobカット 倍率', (1 - (inp.mobCut || 0) / 100).toFixed(3) + ' 倍'],
+        ...(r.singleHit ? [] : [
+          ['攻撃回数', r.attackCount ? fmt(r.attackCount) : '—'],
+          ...physicalTimingRows(r),
+        ]),
+      ];
+    }
+    if (r.enchantRows) rows.unshift(...r.enchantRows);
+    if (r.transFinalMultiplier > 1) rows.push(['乱斬り改 最終ダメージ', fmtSignedPercent((r.transFinalMultiplier - 1) * 100)]);
+    if (r.attackRangeM != null) rows.push(['オーサムフォートレス改 攻撃範囲', fmt(r.attackRangeM) + ' m']);
+    if (r.barrelAttackPct) rows.push(['バレルチューニング', fmtSignedPercent(r.barrelAttackPct)]);
+    if (r.shellMasteryPct) rows.push(['シェルマスタリー', fmtSignedPercent(r.shellMasteryPct)]);
+    if (r.dragonTalonPct) rows.push(['ドラゴンタロン 最終攻撃力', fmtSignedPercent(r.dragonTalonPct)]);
+    if (r.antiTank) {
+      rows.push(['対戦車弾 防御無視', fmt(r.antiTank.defenseIgnorePct) + '%'],
+        ['対戦車弾 物理限界突破', fmtSignedPercent(r.antiTank.limitBreakPct)]);
+    }
+    if (r.bleed) {
+      rows.push(['出血持続時間', fmt(r.bleed.durationSec) + ' 秒'],
+        ['出血の基準ダメージ（砲撃1 HIT）', fmtInt(r.bleed.damageBasis)]);
+    }
+    if (r.chain) {
+      const chain = r.chain;
+      rows.push(['連鎖爆発 範囲・打撃数', fmt(chain.rangeM) + ' m / ' + chain.hitsPerTarget + ' HIT'],
+        ['連鎖爆発 期待値（中心の敵1体）', fmtInt(chain.perTargetExpected)],
+        ['砲撃1 HIT＋連鎖爆発（中心の敵1体）', fmtInt(chain.shotAndChainExpected)],
+        ['連鎖爆発 合計（爆発1組・' + chain.maxTargets + '体に命中）', fmtInt(chain.maxTargetsExpected)]);
+    }
+    if (r.shockwave) {
+      const wave = r.shockwave;
+      rows.push(
+        ['衝撃波範囲', fmt(wave.rangeM) + ' m'],
+        ['衝撃波期待値（1体）', fmtInt(wave.perTargetExpected)],
+        ['直撃＋衝撃波（同じ敵に両方命中）', fmtInt(wave.bothHitsExpected)],
+        [`衝撃波合計（${wave.maxTargets}体に命中）`, fmtInt(wave.maxTargetsExpected)],
+      );
+    }
+    if (r.zone) {
+      rows.push(['設置範囲', fmt(r.zone.rangeM) + ' m'], ['設置持続時間', fmt(r.zone.durationSec) + ' 秒']);
+    }
+    $('damage-warnings').innerHTML = warns.map((w) => `・${esc(w)}`).join('<br>');
+    $('damage-breakdown').innerHTML = damageBreakdownTable(rows);
+    if (!applyingTarget) updatePvpCalculator();
+  }
+
+  function magicLimitBreakRow(appliedPct) {
+    const percent = value => `${Number(value.toFixed(3))}%`;
+    const rate = percent(appliedPct);
+    const input = $('dmg-in-mLimitPct');
+    const bonus = lastEquipped?.__magicLimitBreak;
+    if (!$('damage-auto-sync')?.checked || !input?.classList.contains('is-auto')) {
+      return ['限界突破 超過%', `${rate}（手入力）`];
+    }
+    if (!bonus || appliedPct !== Math.round(bonus.total * 1000) / 1000) return ['限界突破 超過%', rate];
+    const contributions = [['称号', bonus.title], ['装備等', bonus.equipment],
+      ['潜在能力', bonus.potential], ['セット', bonus.set]]
+      .filter(([, value]) => value !== 0)
+      .map(([label, value]) => `${label} ${percent(value)}`);
+    return ['限界突破 超過%', contributions.length ? `${rate}（${contributions.join(' + ')}）` : rate];
+  }
+
+  function siegeRotationRows(rotation, effectiveLv) {
+    const rows = [['公式表のCT短縮率', '共通Lv ' + effectiveLv]];
+    const pair = get => rotation.map(get).join(' / ');
+    rows.push(['比較時間', pair(run => run.durationSec + ' 秒')]);
+    for (const [i, skill] of rotation[0].skills.entries()) {
+      rows.push([skill.name + ' 使用回数', pair(run => run.skills[i].casts)]);
+      if (skill.mainHits != null) {
+        rows.push([skill.name + ' 直撃HIT換算', pair(run => run.skills[i].casts * skill.mainHits)]);
+      } else {
+        rows.push([skill.name + ' 範囲滞在（延べ秒）', pair(run => fmt(run.skills[i].occupiedSec))]);
+      }
+      if (skill.waveTargets) rows.push(['衝撃波HIT（範囲内の敵）', pair(run => run.skills[i].casts * skill.waveTargets)]);
+      if (skill.reachesCap) rows.push([skill.name + ' 上限到達', 'あり']);
+    }
+    rows.push(['直撃・衝撃波のみの期待値', pair(run => fmtInt(run.skills.reduce(
+      (sum, skill) => sum + skill.casts * ((skill.mainHits == null ? 0 : skill.mainExpected) + skill.waveExpected), 0)))]);
+    rows.push(['消費CP', pair(run => fmt(run.spentCp))]);
+    if (Number.isFinite(rotation[0].cp)) {
+      rows.push(['CP補給回数', pair(run => run.refillCount)], ['残りCP', pair(run => fmt(run.cp))]);
+      if (rotation.some(run => run.cpShortage)) rows.push(['CP不足', pair(run => run.cpShortage ? 'あり' : 'なし')]);
+    }
+    return rows;
+  }
+
+  function physicalTimingRows(result) {
+    const { activationIntervalSec, cooldownSec, effectiveCooldownSec, durationSec, hitIntervalSec, overlapUnresolved } = result.timing;
+    const seconds = value => Number.isFinite(value) ? fmt(value) + ' 秒' : '—';
+    const rows = [];
+    if (cooldownSec > 0) rows.push(['CT (短縮後)', seconds(effectiveCooldownSec)]);
+    rows.push([overlapUnresolved ? '発動間隔の下限' : '発動間隔', seconds(activationIntervalSec)]);
+    if (durationSec != null && !result.zone) rows.push(['持続時間', seconds(durationSec)]);
+    if (hitIntervalSec != null) rows.push(['ヒット間隔', seconds(hitIntervalSec)]);
+    return rows;
+  }
+
+  function damageBreakdownTable(rows) {
+    return (
+      '<table><tbody>' +
+      rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td class="dbd-val">${esc(String(v))}</td></tr>`).join('') +
+      '</tbody></table>'
+    );
+  }
+
+  function syncFromCharacter(ch, finalStats, abilities, syncedBarrelPct = 0, scrolls = []) {
+    if (!ch || !finalStats || !abilities) return;
+    const eq = finalStats.equipped || {};
+    
+    lastEquipped = eq;
+    activeScrollEffects = new Map(scrolls.filter(({ def, count }) => count >= 5 && supportedScrollEffects.has(def.id))
+      .map(({ def }) => [def.id, def.name]));
+    scrollSelfMaxHp = abilities.hpMax;
+    lastSkillBonus = Number(eq.skillLv) || 0;
+    const auto = $('damage-auto-sync');
+    if (!auto || !auto.checked) { recalc(); return; }
+    isSyncing = true;
+    try {
+      
+      const isMusket = Number(ch.job) === 21;
+      const useBaseWeaponAttack = isMusket || [16, 17, 18, 19].includes(Number(ch.job));
+      setIfAuto('dmg-in-weaponMin', (useBaseWeaponAttack ? abilities.atkBaseMin : abilities.atkMin) || 0);
+      setIfAuto('dmg-in-weaponMax', (useBaseWeaponAttack ? abilities.atkBaseMax : abilities.atkMax) || 0);
+    setIfAuto('dmg-in-attackSpd', 20 + (Number(eq.atkspd) || 0));
+      const wolfForm = Number(ch.job) === 5;
+      const physicalStat = wolfForm ? 'int' : 'str';
+      setIfAuto('dmg-in-str', Number(eq[physicalStat]) || Number(ch.stats?.base?.[physicalStat]) || 0);
+      setIfAuto('dmg-in-physDmgPct', (Number(eq.physDamagePercent) || 0) - syncedBarrelPct);
+      setIfAuto('dmg-in-critRate',   eq.disablePhysCrit ? 0 : (Number(eq.physCritRate) || 0));
+      setIfAuto('dmg-in-finalAtkPct', Number(eq.finalAttackPercent) || 0);
+      setIfAuto('dmg-in-strongRate', Number(eq.physStrongRate) || 0);
+      setIfAuto('dmg-in-critDmg',    Number(eq.physCritDamage) || 0);
+      setIfAuto('dmg-in-strongDmg',  Number(eq.physStrongDamage) || 0);
+      setIfAuto('dmg-in-strongCapAmplify', Number(eq.physStrongCapAmplify) || 0);
+      setIfAuto('dmg-in-doubleCritDmg', Number(eq.doubleCritDamage) || 0);
+      setIfAuto('dmg-in-limitBreakPct',
+        (eq.__withTitleLimitBreakPhysPct != null)
+          ? eq.__withTitleLimitBreakPhysPct
+          : (Number(eq.limitBreakPhysPercent) || 0));
+      setIfAuto('dmg-in-limitBreakFlat',
+        (eq.__withTitleLimitBreakPhysFlat != null)
+          ? eq.__withTitleLimitBreakPhysFlat
+          : (Number(eq.limitBreakPhysFlat) || 0));
+      setIfAuto('dmg-in-finalPhysPct', (Number(eq.finalPhysDamage) || 0) + (Number(eq.finalDamagePercent) || 0));
+      setIfAuto('dmg-in-bloodFieldDmg', Number(eq.bloodFieldFinalDmg) || 0);
+      setIfAuto('dmg-in-vsTypePct',  Number(eq.vsBossDamage) || 0);
+      setIfAuto('dmg-in-skillCdReduce', Number(eq.skillCooldownReduce) || 0);
+      const mapDamageCutPct = getCurrentMapDamageCutPct();
+      setIfAuto('dmg-in-mobCut', mapDamageCutPct);
+
+      setIfAuto('dmg-in-mWeaponMin', (isMusket ? abilities.atkBaseMin : abilities.atkMin) || 0);
+      setIfAuto('dmg-in-mWeaponMax', (isMusket ? abilities.atkBaseMax : abilities.atkMax) || 0);
+      setIfAuto('dmg-in-mWeaponDamagePct', Number(eq.physDamagePercent) || 0);
+      
+      const magicStat = wolfForm ? 'str' : 'int';
+      setIfAuto('dmg-in-mInt', Number(eq[magicStat]) || Number(ch.stats?.base?.[magicStat]) || 0);
+      setIfAuto('dmg-in-mCharisma', Number(eq[wolfForm ? 'con' : 'chs']) || 0);
+      setIfAuto('dmg-in-mAccuracy', Number(eq.magicAccuracy) || 0);
+      setIfAuto('dmg-in-mThirst', Number(eq.setThirstMaxPercent) || 0);
+      const cpInput = $('dmg-in-mCurrentCp');
+      if (cpInput && currentCpAuto) cpInput.value = String(abilities.cpMax);
+      setIfAuto('dmg-in-mMaxCp', abilities.cpMax);
+      setIfAuto('dmg-in-mDmgPct',   Number(eq.attrMagic) || 0); 
+      setIfAuto('dmg-in-mWindEnhance', Number(eq.attrWind) || 0);
+      syncElementWeaken(getSelectedSkill());
+      setIfAuto('dmg-in-mCritRate', Number(eq.magicCritRate) || 0);
+      setIfAuto('dmg-in-mCritDmg', Number(eq.magicCritDamage) || 0);
+      setIfAuto('dmg-in-mStrongRate', Number(eq.magicStrongRate) || 0);
+      setIfAuto('dmg-in-mStrongDmg', Number(eq.magicStrongDamage) || 0);
+
+      const titleBonus2 = Titles.computeBonus();
+      const titleMagicPct = titleBonus2.magicPct || 0;
+      setIfAuto('dmg-in-mLimitPct', eq.__withTitleLimitBreakMagicPct ?? (titleMagicPct + (Number(eq.limitBreakMagicPercent) || 0)));
+      setIfAuto('dmg-in-mFinalDmg', (Number(eq.finalMagicDamage) || 0) + (Number(eq.finalDamagePercent) || 0));
+      setIfAuto('dmg-in-mBloodFieldDmg', Number(eq.bloodFieldFinalDmg) || 0);
+      setIfAuto('dmg-in-mMobCut', mapDamageCutPct);
+      setIfAuto('dmg-in-mAttackSpd', Number(eq.atkspd) || 0);
+      
+      setIfAuto('dmg-in-mLimitFlat', eq.__withTitleLimitBreakMagicFlat
+        ?? ((Number(eq.limitBreakMagicFlat) || 0) + (titleBonus2.magicFlat || 0)));
+      setIfAuto('dmg-in-mAlchemy', titleBonus2.alchemyLv || 0);
+    } finally {
+      isSyncing = false;
+    }
+
+    const jobId = Number($('ch-job')?.value);
+    if (jobId !== currentJobId) {
+      loadForJob(jobId);
+    } else {
+      recalc();
+    }
+  }
+
+  const automaticInputs = new Set();
+  function setIfAuto(id, value) {
+    const node = $(id);
+    if (!node) return;
+    node.value = Math.round(Number(value) * 1000) / 1000;
+    node.classList.add('is-auto');
+    automaticInputs.add(id);
+  }
+
+  function onUserEdit(ev) {
+    const t = ev.target;
+    if (t?.id?.startsWith('dmg-in-ail-')) refreshDuel?.();
+    if (t?.id === 'dmg-in-mobDef') manualDef = true;
+    if (t?.id === 'dmg-in-mEnemyResist') manualResist = true;
+    if (t?.id === 'dmg-in-mCurrentCp') currentCpAuto = false;
+    if (t?.id === 'dmg-in-mCurrentCp' || t?.id === 'dmg-in-mMaxCp') refreshDuel?.();
+    if (t?.id === 'dmg-in-mEnemyWeaken') weakenAuto = false;
+    if (t && t.classList) t.classList.remove('is-auto');
+    if (isSyncing) return;
+    if (t?.id === cannonBarrelInput) recalcAll();
+    else recalc();
+    scheduleAutosave();
+  }
+
+  function readDamageSkillLevel(value = $('damage-skill-lv')?.value) {
+    return Math.max(1, Math.min(50, Math.trunc(Number(value || 50)) || 1));
+  }
+
+  function onSkillChange() {
+    const skill = getSelectedSkill();
+    syncElementWeaken(skill);
+    const baseLv = readDamageSkillLevel();
+    if (skill) {
+      syncMusketWeaponMagicDefaults(skill, baseLv + (Number(lastSkillBonus) || 0), true);
+    }
+    const lvRow = skill ? interpolateAtLv(skill, baseLv + (Number(lastSkillBonus) || 0)) : null;
+    renderSkillInfo(skill, lvRow);
+    recalc();
+    scheduleAutosave();
+  }
+
+  function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+  function fmt(v) { return (Math.round(Number(v) * 100) / 100).toString(); }
+  function fmtSignedPercent(v) {
+    const value = fmt(v);
+    return (value.startsWith('-') ? '' : '+') + value + '%';
+  }
+  function fmtInt(v) {
+    if (v == null || isNaN(v)) return '-';
+    const n = Math.round(Number(v));
+    return n.toLocaleString('en-US');
+  }
+
+  function init({ loadSkills = true } = {}) {
+    if (initialized) return;
+    initialized = true;
+    const inputIds = [
+      ...ailmentKeys.map(key => 'dmg-in-ail-' + key),
+      'dmg-in-weaponMin','dmg-in-weaponMax','dmg-in-nonWeapon','dmg-in-str',
+      'dmg-in-physDmgPct','dmg-in-vsTypePct','dmg-in-finalAtkPct','dmg-in-finalPhysPct',
+      'dmg-in-bloodFieldDmg',
+      'dmg-in-critRate','dmg-in-doubleCritRate','dmg-in-strongRate',
+      'dmg-in-critDmg','dmg-in-doubleCritDmg','dmg-in-strongDmg','dmg-in-strongCapAmplify',
+      'dmg-in-limitBreakPct','dmg-in-limitBreakFlat','dmg-in-physCapBase',
+      'dmg-in-attackSpd','dmg-in-skillCdReduce','dmg-in-mobDef','dmg-in-mobCut',
+      'dmg-in-ranzanDistance',
+      ...Object.keys(scrollInputRows),
+      ...cannonInputs,
+      ...Object.keys(siegeInputDefaults),
+      
+      'dmg-in-mWeaponMin','dmg-in-mWeaponMax','dmg-in-mWeaponDamagePct',
+      'dmg-in-mAtkApplyPct','dmg-in-mMainHits','dmg-in-mExtraHits',
+      'dmg-in-mExtraScalePct','dmg-in-mBulletCount','dmg-in-mMusketDpsMode',
+      'dmg-in-mCharisma','dmg-in-mAccuracy','dmg-in-mEvasion',
+      'dmg-in-mCurrentCp','dmg-in-mMaxCp','dmg-in-mThirst',
+      'dmg-in-mInt','dmg-in-mDmgPct','dmg-in-mWindEnhance','dmg-in-mAlchemy','dmg-in-mStoneStatue',
+      'dmg-in-mMysticWater','dmg-in-mBladeOil',
+      'dmg-in-mEnemyResist','dmg-in-mEnemyWeaken',
+      'dmg-in-mFinalDmg','dmg-in-mBloodFieldDmg','dmg-in-mMobCut',
+      'dmg-in-mCritRate','dmg-in-mCritDmg','dmg-in-mStrongRate','dmg-in-mStrongDmg',
+      'dmg-in-mLimitPct','dmg-in-mLimitFlat','dmg-in-mCapBase',
+      'dmg-in-mAttackSpd','dmg-in-mDmgMode',
+    ];
+    for (const id of inputIds) {
+      const node = $(id);
+      if (!node) continue;
+      const ev = (node.tagName === 'SELECT') ? 'change' : 'input';
+      node.addEventListener(ev, onUserEdit);
+    }
+    $('mapmon-to-damage')?.addEventListener('click', () => transferTarget('damage'));
+    $('mapmon-to-incoming')?.addEventListener('click', () => transferTarget('incoming'));
+    $('damage-skill-select')?.addEventListener('change', onSkillChange);
+    $('damage-skill-lv')?.addEventListener('input', onSkillChange);
+    $('damage-skill-lv')?.addEventListener('change', e => {
+      const raw = e.target.value;
+      e.target.value = readDamageSkillLevel();
+      showCorrection('基礎SLv', raw, Number(e.target.value), '1～50');
+      onSkillChange();
+    });
+    $('damage-auto-sync')?.addEventListener('change', () => {
+      if ($('damage-auto-sync').checked) weakenAuto = true;
+      recalcAll();
+      scheduleAutosave();
+    });
+
+    bindDebuffs();
+    if (loadSkills) loadForJob(Number($('ch-job')?.value) || 0);
+  }
+
+  function getLastResult() {
+    return lastResult;
+  }
+
+  function refresh() {
+    recalc();
+    return lastResult;
+  }
+
+  function getState() {
+    const inputs = {};
+    for (const node of document.querySelectorAll('[id^="dmg-in-"]')) inputs[node.id] = node.value;
+    return { auto: !!$('damage-auto-sync')?.checked, currentCpAuto, weakenAuto, skill: $('damage-skill-select')?.value || '',
+      ...(target ? { manualDef, manualResist } : {}),
+      ...(debuffs.auto || debuffs.rate!==100 || Object.keys(debuffs.levels).length ? {debuffs:{...debuffs,levels:{...debuffs.levels}}} : {}),
+      baseLv: readDamageSkillLevel(), inputs };
+  }
+
+  async function setState(state, preparedDb) {
+    if (!state) return; 
+    init({ loadSkills: false });
+    restoreDebuffs(state.debuffs);
+    const job = Number($('ch-job')?.value) || 0;
+    if (preparedDb === undefined) {
+      await loadForJob(job);
+    } else {
+      ++sokominSkillLoadRevision;
+      installSkillDb(job, preparedDb);
+    }
+    selectTarget(null);
+    
+    const wasManual = (flag, id) => typeof flag === 'boolean' ? flag
+      : state.inputs?.[id] != null && String(state.inputs[id]) !== ($(id).defaultValue ?? '0');
+    manualDef = wasManual(state.manualDef, 'dmg-in-mobDef');
+    manualResist = wasManual(state.manualResist, 'dmg-in-mEnemyResist');
+    if (typeof state.auto === 'boolean') $('damage-auto-sync').checked = state.auto;
+    weakenAuto = typeof state.weakenAuto === 'boolean' ? state.weakenAuto : state.inputs?.['dmg-in-mEnemyWeaken'] == null;
+    currentCpAuto = typeof state.currentCpAuto === 'boolean' ? state.currentCpAuto : state.inputs?.['dmg-in-mCurrentCp'] == null;
+    $('damage-skill-lv').value = readDamageSkillLevel(state.baseLv);
+    const select = $('damage-skill-select');
+    if ([...select.options].some((option) => option.value === state.skill)) select.value = state.skill;
+    for (const node of document.querySelectorAll('[id^="dmg-in-"]')) {
+      const hasZeroDefault = ['dmg-in-critDmg', 'dmg-in-strongCapAmplify',
+        'dmg-in-mCritDmg', 'dmg-in-mStrongDmg', 'dmg-in-mLimitFlat'].includes(node.id) || cannonInputs.includes(node.id);
+      const initial = node.tagName === 'SELECT'
+        ? ([...node.options].find((option) => option.defaultSelected) || node.options[0])?.value
+        : node.defaultValue;
+      const value = state.inputs?.[node.id] ?? (node.id.startsWith('dmg-in-ail-') ? '0' : undefined) ?? siegeInputDefaults[node.id]
+        ?? (node.id === 'dmg-in-ranzanDistance' || Object.hasOwn(scrollInputRows, node.id) ? node.defaultValue : undefined)
+        ?? (hasZeroDefault ? 0 : preparedDb !== undefined ? initial : undefined);
+      if (value == null) continue;
+      if (node.tagName === 'SELECT') {
+        if ([...node.options].some((option) => option.value === String(value))) node.value = String(value);
+      } else if (Number.isFinite(Number(value))) {
+        node.value = String(value);
+      }
+    }
+    recalc();
+  }
+
+  function compare(ch, f, ab, barrel, scrolls, enemy) {
+    if (!$('damage-auto-sync').checked) return { skill: 'ダメージ計算の「左パネル自動取得」がオフです' };
+    if (!skillDb || currentJobId !== Number(ch.job) || !(enemy?.skill || $('damage-skill-select').value)) return {};
+    const fragment = document.createDocumentFragment();
+    const pane = document.querySelector('[data-tab="damage"]');
+    fragment.append(pane.cloneNode(true), $('ch-job').cloneNode(true));
+    for (const select of fragment.querySelectorAll('select[id]')) select.value = $(select.id).value;
+    const engine = createEngine(id => fragment.getElementById(id), fragment,
+      { skillDb, currentJobId, currentCpAuto, weakenAuto, debuffs, ailments:manualAilments() });
+    if (enemy) {
+      fragment.getElementById('damage-skill-select').value = enemy.skill;
+      if (enemy.soloBoss) {
+      engine.syncFromCharacter(ch, f, ab, barrel, scrolls);
+        for (const id of ['dmg-in-mobCut','dmg-in-mMobCut']) fragment.getElementById(id).value = enemy.cut;
+        engine.selectTarget({label:'ソロ',def:enemy.def,resist:Object.fromEntries(
+          ['fire','water','wind','earth','light','dark','magic'].map(k=>[k,enemy.res]))});
+      const r = engine.getLastResult();
+      if (r?.mode === 'mixed' && r.attackCount > 0 && !r.singleHit) {
+        const timing = r.physical.timing;
+        const interval = Math.max(timing.activationIntervalSec, timing.durationSec ?? 0);
+        return {dps:r.expected / interval,interval,nonOverlap:true};
+      }
+      return {dps:r?.dps,interval:r?.timing?.activationIntervalSec ?? r?.interval};
+    }
+    engine.setSupport(support);
+    engine.setSupplies(supplies);
+      engine.syncFromCharacter(ch,f,ab,barrel,scrolls);
+      const field=id=>fragment.getElementById('dmg-in-'+id);
+      for (const id of ['mobCut','mMobCut']) field(id).value=enemy.cut;
+      const min=field('weaponMin').valueAsNumber, max=field('weaponMax').valueAsNumber;
+      function sample(mode,weapon) {
+        field('mDmgMode').value=mode;
+        field('weaponMax').value=weapon;
+        engine.selectTarget(enemy);
+        return engine.getLastResult();
+      }
+      return {skillLv:$('damage-skill-lv').value,r:sample('avg',(min+max)/2),low:sample('min',min)};
+    }
+    engine.syncFromCharacter(ch, f, ab, barrel, scrolls);
+    const result = engine.getLastResult();
+    const name = $('damage-skill-select').selectedOptions[0]?.textContent;
+    return { skill: result ? name : name + '（ダメージ計算対象外）',
+      context: result && JSON.stringify([currentJobId, getState(), target, getCurrentMapSubInfo()]),
+      expected: result?.expected, dps: result?.dps ?? result?.dpsPerHit };
+  }
+
+  let sokominSkillLoadRevision = 0;
+  return { init, compare, setModel, getModel: () => model, readAilments, resetAilments, getFirstCast: () => firstCast,
+    duelCp: () => currentCpAuto || supplies?.active('heart') || !$('dmg-in-mCurrentCp').value.trim()
+      ? undefined : Number($('dmg-in-mCurrentCp').value), selectTarget, setSupport: value => { support = value; }, setSupplies: value => { supplies = value; }, syncFromCharacter, loadForJob, getLastResult, refresh, getState, setState,
+    getAutomaticInputs: () => [...automaticInputs].filter(id => $(id)?.classList.contains('is-auto')),
+    graceExcluded: () => excludesGrace(getSelectedSkill()),
+    skillStatus() {
+      const skill = getSelectedSkill();
+      if (!skill) return 'スキル選択なし';
+      if (lastResult) return '選択スキルの期待値を計算（基礎SLv＋スキル補正）';
+      if (standaloneRate(skill) || specialOnly(skill.id)) return '専用の効果欄で計算するため通常の期待値には含めません';
+      if (!skill.hasPhysDmgPct && !skill.hasMagicDmgRange && !musketSpecForSkill(skill))
+        return '物理・魔法ダメージの表記がないため計算対象外です';
+      return '計算条件を満たしていません。ダメージ計算の表示をご覧ください。';
+    },
+    prepareState, fetchSkillDb, getSkillDb: () => skillDb, barrelAttackPct, resetCannonInputs, resetRanzanDistance, resetScrollInputs };
+  }
+}
