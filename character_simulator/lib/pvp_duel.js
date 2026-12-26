@@ -1,5 +1,8 @@
 import { validateSessionData, SESSION_UPLOAD_MAX_BYTES } from './persistence.js';
+import { savedPvpCp } from './pvp_profile.js';
 import { JOB_SKILL_DB, calculateSkillBase, calculatePvpHit } from './pvp_battle.js';
+
+const opponentCp = new WeakMap();
 
 export function parseOpponent(text) {
   let data;
@@ -15,6 +18,7 @@ export function parseOpponent(text) {
   }
   delete data.pvpProfile;
   delete data.mapMonster;
+  opponentCp.set(data, savedPvpCp(data.damageCalc));
   delete data.damageCalc;
   delete data.incomingDamageCalc;
   data.character ??= {};
@@ -56,7 +60,7 @@ function restore(data, signal) {
   }).finally(() => { clearTimeout(timer); frame.remove(); });
 }
 
-export function bindDuel(current, statKeys, statLabels) {
+export function bindDuel(current, statKeys, statLabels, readAilments) {
   const el = key => document.getElementById('duel-' + key);
   const status = text => { el('status').textContent = text; };
   const sides = ['自分', '相手'].map((label, i) => {
@@ -122,11 +126,21 @@ export function bindDuel(current, statKeys, statLabels) {
       const lv = side.level.valueAsNumber;
       if (!Number.isSafeInteger(lv) || lv < 1 || lv > 50) { side.result.textContent = 'SLvは1～50です'; return; }
       const base = calculateSkillBase(p, skill, lv, map);
-      const hit = calculatePvpHit(p, profiles[1-i], base, map);
+      const ailments = i ? null : readAilments?.(skill,base.effectiveLevel,base.attr,true);
+      const hit = calculatePvpHit(p, profiles[1-i], base, map, { ailments });
       const fmt = n => n.toLocaleString('ja-JP', { maximumFractionDigits: 2 });
       side.result.textContent = hit.calculable
-        ? (i ? '被ダメージ ' : '与ダメージ ') + fmt(hit.total) + '（1HIT ' + fmt(hit.perHit) + '・' + hit.hitCount + ' HIT・命中 ' + fmt(hit.hitChance) + '%） 残HP ' + fmt(hit.hpLeft)
+        ? (i ? '被ダメージ ' : '与ダメージ ') + fmt(hit.total) + '（1HIT ' + fmt(hit.perHit) + '・' + hit.hitCount + ' HIT・命中 ' + fmt(hit.hitChance) + '%） 残HP ' + fmt(hit.hpLeft) + (hit.healing ? '（吸収回復 ' + fmt(hit.healing) + '）' : '')
         : hit.reason;
+      if (hit.graceExtra) side.result.textContent += ' ／ 恩寵 +' + fmt(hit.graceExtra) + '（1HIT）';
+      if (hit.second) {
+        side.result.textContent += ' ／ 初回 ' + fmt(hit.first.total) + ' ／ 2回目 ' + fmt(hit.second.total)
+          + ' ／ 継続 ' + fmt(hit.total) + '（物理限界 +' + fmt(hit.graceCap) + '）';
+      }
+      if (hit.calculable && ailments?.phase) {
+        if (!hit.second && ailments.phase === 2) side.result.textContent += ' ／ 初回 ' + fmt(calculatePvpHit(p, profiles[1-i], base, map).total);
+        if (hit.dps != null) side.result.textContent += ' ／ DPS ' + fmt(hit.dps);
+      }
     });
   }
   async function apply(data, signal, retry) {
@@ -145,6 +159,7 @@ export function bindDuel(current, statKeys, statLabels) {
         line.textContent = [row.slot, row.displayName, row.options, row.requirements].join('　');
         el('items').append(line);
       }
+      if (profile.offense.thirst) profile.offense.currentCp = opponentCp.get(data);
       opponent = profile;
       status('');
       el('match').hidden = false;

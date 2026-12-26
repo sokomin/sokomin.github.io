@@ -1,4 +1,4 @@
-import { magicHitChancePercent } from './set_op_bonus.js';
+import { magicHitChancePercent, thirstMagicBonusPercent } from './set_op_bonus.js';
 export const PVP_ENGINE_VERSION = 'v1';
 
 export const JOB_SKILL_DB = Object.freeze({
@@ -120,7 +120,9 @@ export function calculateSkillBase(profile, skill, baseLevel, map = null, option
   if (!mode) return { calculable: false, reason: 'ダメージ表記を持たないスキルです。' };
   const offense = profile?.offense || {};
   const mapState = applyPvpMap(profile, map);
-  const effectiveLevel = Math.max(1, num(baseLevel, 50) + num(offense.skillBonus));
+  const excluded = /^(バインドブレイズ|ポイズンガス|モータルクラウド)$/.test(skill.name);
+  const grace = excluded ? null : offense.grace;
+  const effectiveLevel = Math.max(1, num(baseLevel, 50) + num(offense.skillBonus) - (excluded ? num(offense.grace?.skill) : 0));
   const row = interpolateSkillLevel(skill, effectiveLevel);
   if (!row) return { calculable: false, reason: 'スキルレベルデータがありません。' };
   const hitCount = Math.max(1, num(row.attackCount, 1));
@@ -132,6 +134,7 @@ export function calculateSkillBase(profile, skill, baseLevel, map = null, option
     let normal = (1 + weapon) * (1 + strength / 200) * ((100 + skillPct + num(offense.physDamagePct)) / 100);
     normal *= 1 + num(offense.limitBreakPhysPct) / 100;
     const cap = Math.max(1, num(options.physicalCap, 20000) + num(offense.limitBreakPhysFlat));
+    const headroom = Math.max(0, normal - cap);
     normal = Math.min(normal, cap);
     normal *= 1 + num(offense.finalPhysPct) / 100;
     normal *= 1 + num(offense.bloodFieldFinalPct) / 100;
@@ -142,7 +145,7 @@ export function calculateSkillBase(profile, skill, baseLevel, map = null, option
     const pCrit = clamp01(num(offense.physCritRate) / 100) * (1 - pStrong);
     const pDouble = pCrit * clamp01(num(offense.doubleCritRate) / 100);
     const expectedPerHit = Math.max(0, (1 - pStrong - pCrit) * normal + (pCrit - pDouble) * crit + pDouble * double + pStrong * strong);
-    return { calculable: true, mode, effectiveLevel, row, hitCount, expectedPerHit, normal, crit, double, strong, mapState };
+    return { calculable: true, mode, effectiveLevel, row, hitCount, expectedPerHit, normal, crit, double, strong, mapState, grace, headroom, cap };
   }
 
   const attr = ATTRS.includes(skill.magicAttr) ? skill.magicAttr : 'magic';
@@ -151,7 +154,13 @@ export function calculateSkillBase(profile, skill, baseLevel, map = null, option
   const max = num(row.magicDmgMax);
   const baseValue = options.magicRoll === 'min' ? min : options.magicRoll === 'avg' ? (min + max) / 2 : max;
   let normal = baseValue * (1 + intBonus(intelligence) * intelligence / 200);
-  normal *= (100 + num(offense.magicDamagePct) + num(offense.enhance?.[attr])) / 100;
+  let bonus = 0;
+  if (offense.thirst && offense.currentCp != null) {
+    try { bonus = thirstMagicBonusPercent(offense.thirst, offense.currentCp, offense.maxCp); }
+    catch (error) { return { calculable: false, reason: error.message }; }
+  }
+  const magicPct = Math.min(num(offense.magicDamagePct) + bonus, 400 + num(offense.magicEnhanceCapBonus));
+  normal *= (100 + magicPct + num(offense.enhance?.[attr])) / 100;
   const cap = Math.max(1, num(options.magicCap, 20000) + num(offense.magicDamageCapFlat));
   if (normal > cap) normal = cap + (normal - cap) * (num(offense.limitBreakMagicPct) / 100);
   normal += num(offense.limitBreakMagicFlat);
@@ -162,7 +171,7 @@ export function calculateSkillBase(profile, skill, baseLevel, map = null, option
   const pStrong = clamp01(num(offense.magicStrongRate) / 100);
   const pCrit = clamp01(num(offense.magicCritRate) / 100) * (1 - pStrong);
   const expectedPerHit = Math.max(0, (1 - pStrong - pCrit) * normal + pCrit * crit + pStrong * strong);
-  return { calculable: true, mode, attr, effectiveLevel, row, hitCount, expectedPerHit, normal, crit, strong, mapState };
+  return { calculable: true, mode, attr, effectiveLevel, row, hitCount, expectedPerHit, normal, crit, strong, mapState, grace };
 }
 
 export function pvpLevelCoefficient(attackerLevel, defenderLevel) {
@@ -170,8 +179,52 @@ export function pvpLevelCoefficient(attackerLevel, defenderLevel) {
   return Math.sqrt(Math.max(0, diff * (-0.00000003 * diff * diff + 0.0045) + 1));
 }
 
+export function pvpSetDefense(defense, physical, beforeAbsorb, status) {
+  const absorbed = physical ? beforeAbsorb * clamp01(num(defense?.physicalAbsorb) / 100) : 0;
+  const dot = Math.max(0, num(status?.dot));
+  const poisonBleed = Math.min(dot, Math.max(0, num(status?.poison)) + Math.max(0, num(status?.bleed)));
+  const reduction = clamp01((num(defense?.damageReducePercent) + num(defense?.poisonBleedReduction)) / 100);
+  return { perHit: beforeAbsorb - absorbed, absorbed, dot: dot - poisonBleed * reduction };
+}
+
+export function pvpGraceDamage(g, white, resistance, cap) {
+  if (!g || g.blocked || g.excluded) return 0;
+  const base = white * (g.damageFactor ?? 1) * Math.max(0, 1 - resistance / 100);
+  const part = rate => Math.max(0, Math.min(cap, base * rate));
+  return (g.common ? part(.3) : 0) + (g.id === 0 && g.attack ? part(g.plus ? .2 : .1) : 0);
+}
+
+export function pvpCasts(cast, phase, max) {
+  const first = cast(null, 0);
+  if (phase === 1) return first;
+  const active = phase === 2;
+  if (!max) return active ? cast(true, 0) : first;
+  const next = hit => Math.min(max, hit.graceExtra || 0);
+  const bonus = next(first);
+  const second = cast(active, bonus);
+  if (!bonus && !next(second)) return second;
+  let steady = second;
+  for (let i = 0; i < 48 && Math.abs(next(steady) - steady.graceCap) > 1e-8; i++) {
+    steady = cast(active, next(steady));
+  }
+  return { ...steady, first, second };
+}
+
 export function calculatePvpHit(attacker, defender, skillBase, map = null, options = {}) {
+  if (!skillBase?.calculable || !skillBase.grace) return singleHit(attacker, defender, skillBase, map, options);
+  const max = skillBase.mode === 'physical' ? attacker.offense.gracePhysicalCapMax : 0;
+  return pvpCasts((active, graceCap) => {
+    const scale = graceCap ? 1 + Math.min(skillBase.headroom, graceCap) / skillBase.cap : 1;
+    const base = { ...skillBase, normal: skillBase.normal * scale, expectedPerHit: skillBase.expectedPerHit * scale };
+    const opts = active ? options : { ...options, ailments: options.ailments && {phase:1,sec:options.ailments.sec} };
+    return { ...singleHit(attacker, defender, base, map, opts), graceCap };
+  }, options.ailments?.phase, max);
+}
+
+function singleHit(attacker, defender, skillBase, map, options) {
   if (!skillBase?.calculable) return { calculable: false, reason: skillBase?.reason || '計算できません。' };
+  const s = options.ailments?.phase === 2 ? options.ailments : null;
+  const effect = key => Math.max(0, num(s?.[key]));
   const attack = attacker?.offense || {};
   const defense = defender?.defense || {};
   const defenderMap = applyPvpMap(defender, map);
@@ -186,23 +239,39 @@ export function calculatePvpHit(attacker, defender, skillBase, map = null, optio
   let provisional = false;
   if (skillBase.mode === 'physical') {
     const ignore = clamp(num(attack.targetFinalDefenseIgnorePercent), 0, 100);
-    adjustedDefense *= 1 - ignore / 100;
+    adjustedDefense *= (1 - ignore / 100) * Math.max(0, 1 - effect('def') / 100);
     preSqrt = adjustedAttack > 0 ? adjustedAttack / (1 + adjustedDefense / adjustedAttack) : 0;
   } else {
     provisional = true;
     adjustedDefense = 0;
     const attr = skillBase.attr;
     const weaken = num(attack.weaken?.[attr]);
-    resistPct = clamp(num(defenderMap.resist?.[attr]) - weaken, -100, defenderMap.resistCap);
+    resistPct = clamp(num(defenderMap.resist?.[attr]) - weaken - effect('res'), -100, defenderMap.resistCap);
     preSqrt = adjustedAttack * Math.max(0, 1 - resistPct / 100);
   }
   const afterPvpFormula = options.useSquareRoot === false ? preSqrt : Math.sqrt(Math.max(0, preSqrt));
-  const levelCoef = options.useLevelCorrection === false ? 1 : pvpLevelCoefficient(attacker?.level, defender?.level);
+  const levelCoef = options.useLevelCorrection === false ? 1 : pvpLevelCoefficient(attacker?.level, effect('level') ? Math.max(1, num(defender?.level) - effect('level')) : defender?.level);
   const humanReduceCoef = Math.max(0, 1 - num(defense.humanDamageReducePct) / 100);
   const damageCutCoef = Math.max(0, 1 - num(options.damageCutPct) / 100);
-  const perHit = afterPvpFormula * levelCoef * humanReduceCoef * damageCutCoef;
+  const beforeAbsorb = afterPvpFormula * levelCoef * humanReduceCoef * damageCutCoef
+    * (1 + effect('shock') / 100) * Math.max(0, 1 - effect('stone') / 100);
+  const physical = skillBase.mode === 'physical';
+  const direct = pvpSetDefense(defense, physical, beforeAbsorb, s);
+  const {absorbed, dot} = direct;
+  let graceExtra = 0;
+  const g = skillBase.grace;
+  if (g && !options.whiteOnly) {
+    const white = singleHit(attacker, defender, { ...skillBase, expectedPerHit: skillBase.normal }, map,
+      { ...options, whiteOnly: true }).perHit;
+    const attr = ATTRS[g.id];
+    const resistance = g.resistance ?? (num(defenderMap.resist[attr]) - num(s?.resByAttr?.[attr] ?? s?.res));
+    graceExtra = pvpGraceDamage(g, white, resistance, num(options.magicCap, 20000)
+      + num(attack.magicDamageCapFlat) + num(attack.limitBreakMagicFlat));
+  }
+  const perHit = direct.perHit + graceExtra;
+  const healing = absorbed * skillBase.hitCount;
   const hitChance = skillBase.mode === 'magic'
-    ? magicHitChancePercent(num(defense.magicEvasion), num(attack.magicAccuracy), num(attack.chs) * (skillBase.mapState?.statCoef ?? 1))
+    ? magicHitChancePercent(effect('evade') ? Math.max(0, num(defense.magicEvasion) - effect('evade')) : num(defense.magicEvasion), num(attack.magicAccuracy), num(attack.chs) * (skillBase.mapState?.statCoef ?? 1))
     : 100;
   const total = perHit * skillBase.hitCount * hitChance / 100;
   const hp = Math.max(0, num(defense.maxHp));
@@ -219,11 +288,14 @@ export function calculatePvpHit(attacker, defender, skillBase, map = null, optio
     humanReduceCoef,
     damageCutCoef,
     perHit,
+    ...(g ? { graceExtra } : {}),
     hitChance,
     hitCount: skillBase.hitCount,
     total,
+    ...(options.ailments?.phase && options.ailments.sec > 0 ? { dps: total / options.ailments.sec + dot } : {}),
     hp,
-    hpLeft: hp - total,
-    hitsToDefeat: perHit > 0 && hp > 0 ? Math.ceil(hp / perHit) : 0,
+    healing,
+    hpLeft: Math.min(hp, hp - total + healing),
+    hitsToDefeat: perHit > absorbed && hp > 0 ? Math.ceil(hp / (perHit - absorbed)) : 0,
   };
 }

@@ -58,6 +58,12 @@ export function buildPvpProfile(character, stats, abilities) {
       doubleCritDamagePct: finite(stats.doubleCritDamage),
       physStrongDamagePct: finite(stats.physStrongDamage),
       magicDamagePct: finite(stats.attrMagic),
+      ...(stats.setThirstMaxPercent ? { thirst: stats.setThirstMaxPercent, maxCp: abilities.cpMax } : {}),
+      ...(stats.grace && (stats.graceDamageBonus || stats.gracePhysicalCapMax) ? {
+        grace: { ...stats.grace, damageFactor: 1 + finite(stats.graceDamageBonus) / 100 },
+        gracePhysicalCapMax: finite(stats.gracePhysicalCapMax),
+      } : {}),
+      magicEnhanceCapBonus: finite(stats.magicEnhanceCapBonus),
       magicDamageCapFlat: finite(stats.magicDamageCapFlat),
       magicAccuracy: finite(stats.magicAccuracy),
       chs: finite(stats.chs),
@@ -87,8 +93,19 @@ export function buildPvpProfile(character, stats, abilities) {
       fieldAttrCapResistPct: finite(stats.fieldAttrCapResist),
       resist: attrTable(stats, 'Resist'),
       absorb: attrTable(stats, 'Absorb'),
+      physicalAbsorb: finite(stats.physicalAbsorb),
+      poisonBleedReduction: finite(stats.poisonBleedReduction),
+      damageReducePercent: finite(stats.damageReducePercent),
+      movementImpairmentResist: finite(stats.movementImpairmentResist),
     },
   };
+}
+
+export function savedPvpCp(saved) {
+  const cp = saved?.inputs?.['dmg-in-mCurrentCp'];
+  if (saved?.currentCpAuto || cp == null || !String(cp).trim()) return undefined;
+  if (!['number','string'].includes(typeof cp) || !Number.isFinite(Number(cp))) throw Error('現在CPが不正です');
+  return Number(cp);
 }
 
 export function getPvpProfile(session) {
@@ -101,6 +118,9 @@ export function getPvpProfile(session) {
   }
   if (!profile.offense || typeof profile.offense !== 'object' || !profile.defense || typeof profile.defense !== 'object') {
     throw new Error('PVPプロフィールの攻撃・防御データが不正です。');
+  }
+  if (profile.offense.thirst) {
+    return { ...profile, offense: { ...profile.offense, currentCp: savedPvpCp(session.damageCalc) } };
   }
   return profile;
 }

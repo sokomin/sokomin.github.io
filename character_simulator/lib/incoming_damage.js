@@ -1,5 +1,6 @@
 export const INCOMING_ELEMENTS = ['Fire', 'Water', 'Wind', 'Earth', 'Light', 'Dark'];
 
+const otherAttacks = ['Physical', 'Poison', 'Bleed'];
 const finite = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const percent = (value) => Math.max(0, Math.min(100, finite(value)));
 
@@ -47,6 +48,8 @@ export function incomingDefenseFromStats(stats, wisdomBonus, resistCap) {
       resist: Math.min(resistCap, Math.floor(finite(stats['attr' + element + 'Resist']) + wisdomBonus)),
       elementAbsorb: Math.floor(Math.max(0, finite(stats['attr' + element + 'Absorb']) - finite(stats['attr' + element + 'AbsorbShared']))),
     }])),
+    physicalAbsorb: finite(stats.physicalAbsorb),
+    poisonBleedReduction: finite(stats.poisonBleedReduction),
     magicAbsorb: finite(stats.attrMagicAbsorb),
     reduction: finite(stats.damageReducePercent),
   };
@@ -76,21 +79,34 @@ export function createIncomingDamageCalculator({ document, onChange, firstAid, s
 
   function syncInputs() {
     const auto = node('auto').checked;
-    if (auto && defense && node('element').value) {
-      const values = { ...defense.elements[node('element').value], magicAbsorb: defense.magicAbsorb, reduction: defense.reduction };
+    const kind = node('element').value;
+    const elemental = !otherAttacks.includes(kind);
+    const dot = kind === 'Poison' || kind === 'Bleed';
+    const unused = elemental ? [] : ['weaken', 'resist', 'magicAbsorb', ...(dot ? ['elementAbsorb'] : [])];
+    for (const key of ['weaken', 'resist', 'magicAbsorb', 'elementAbsorb']) {
+      const row = node(key).closest?.('tr');
+      if (row) row.hidden = unused.includes(key);
+    }
+    if (auto && defense && kind) {
+      const values = elemental
+        ? { ...defense.elements[kind], magicAbsorb: defense.magicAbsorb, reduction: defense.reduction }
+        : { resist: 0, magicAbsorb: 0, elementAbsorb: dot ? 0 : defense.physicalAbsorb,
+            reduction: percent(defense.reduction + (dot ? defense.poisonBleedReduction : 0)) };
       for (const key of DEFENSE_FIELDS) node(key).value = String(values[key]);
     }
     for (const key of DEFENSE_FIELDS) {
       node(key).readOnly = auto;
       node(key).classList.toggle('is-auto', auto);
     }
+    return unused;
   }
 
   function render() {
-    syncInputs();
+    const unused = syncInputs();
     const input = getState();
+    for (const key of unused) input[key] = 0;
     
-    const invalid = NUMERIC_FIELDS.some((key) => node(key).value.trim() === '' || !Number.isFinite(Number(node(key).value)));
+    const invalid = NUMERIC_FIELDS.some((key) => !unused.includes(key) && (node(key).value.trim() === '' || !Number.isFinite(Number(node(key).value))));
     const error = !input.element ? '攻撃属性を選択し、素ダメージを入力してください。' : invalid ? '計算条件に数値を入力してください。'
       : input.rawMin < 0 || input.rawMax < input.rawMin ? '素ダメージは 0 以上で、最大値を最小値以上にしてください。'
       : input.weaken < 0 || input.elementAbsorb < 0 || input.magicAbsorb < 0 || input.reduction < 0 || input.reduction > 100
@@ -125,7 +141,7 @@ export function createIncomingDamageCalculator({ document, onChange, firstAid, s
     const state = raw && typeof raw === 'object' ? raw : {};
     node('auto').checked = typeof state.auto === 'boolean' ? state.auto : DEFAULT_STATE.auto;
     showTarget?.('');
-    node('element').value = state.element === '' || INCOMING_ELEMENTS.includes(state.element) ? state.element : DEFAULT_STATE.element;
+    node('element').value = state.element === '' || INCOMING_ELEMENTS.includes(state.element) || otherAttacks.includes(state.element) ? state.element : DEFAULT_STATE.element;
     for (const key of NUMERIC_FIELDS) {
       node(key).value = (key === 'rawMin' || key === 'rawMax') && state[key] === ''
         ? '' : String(finite(state[key] ?? DEFAULT_STATE[key], DEFAULT_STATE[key]));

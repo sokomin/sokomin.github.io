@@ -55,6 +55,8 @@ export function computePetStats(mob, petLv, chStats, jobId) {
   
   
   const petOpsRaw = {
+    damageReductionPct: Number(chStats?.petDamageReduction) || 0,
+    magicAccuracyPct:   Number(chStats?.petMagicAccuracy) || 0,
     physCritDamageReduce: Number(chStats?.petPhysCritDamageReduce) || 0,
     doubleCritDamageReduce: Number(chStats?.petDoubleCritDamageReduce) || 0,
     allStat:            Number(chStats?.petAllStat)              || 0,
