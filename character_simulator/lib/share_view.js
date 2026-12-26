@@ -195,9 +195,10 @@ export async function showShare(api, input, onClose) {
   const status = node('div','読み込み中…');
   status.setAttribute('role','status');
   dialog.append(toolbar,status);
+  let invalidLink = false;
   dialog.onclose = () => {
     dialog.remove();
-    if (active === dialog) { active = null; onClose?.(); }
+    if (active === dialog) { active = null; onClose?.(invalidLink); }
   };
   document.body.append(dialog);
   dialog.showModal();
@@ -350,6 +351,20 @@ export async function showShare(api, input, onClose) {
     if (!link && !status.textContent) status.textContent = 'URLに収まらないため、JSONで共有してください。';
   } catch (error) {
     console.warn('[Share]',error);
+    invalidLink = typeof input === 'string';
+    
+    if (invalidLink && !api.localStats && dialog.open) {
+      const back = node('a','キャラシミュトップに戻る');
+      back.href = location.pathname + location.search;
+      back.className = 'share-back';
+      back.onclick = event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        dialog.close();
+      };
+      toolbar.lastElementChild.replaceWith(back);
+      back.focus();
+    }
     status.textContent = '構成を開けません。共有データの形式・版・サイズと装備を確認してください。';
   }
 }

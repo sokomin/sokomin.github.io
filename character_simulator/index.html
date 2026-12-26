@@ -103,7 +103,7 @@
     #share-dialog::backdrop { background:#171006b8 }
     #share-dialog header,#share-dialog footer { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:8px }
     #share-dialog header { justify-content:space-between }
-    #share-dialog button { font:inherit; background:#62421e; color:white; border:0; border-radius:5px; padding:6px 10px; cursor:pointer }
+    #share-dialog a.share-back, #share-dialog button { font:inherit; background:#62421e; color:white; border:0; border-radius:5px; padding:6px 10px; cursor:pointer }
     #share-dialog button:disabled { opacity:.5 }
     #share-dialog [role=status]:not(:empty) { margin:8px 0; color:#84340c }
     #share-dialog textarea { width:95% }
@@ -431,8 +431,20 @@
     .session-history #session-redo:enabled { background: #12665d; border-color: #91e3cf; }
     .session-history button:disabled { color: #56616a; background: #e1e6e9; border-color: #bcc4ca; cursor: default; }
     .session-history button:enabled:hover, .session-history button:focus-visible { filter: brightness(1.2); }
+    #sim-notices {
+      position:fixed; right:12px; bottom:max(12px,env(safe-area-inset-bottom)); z-index:10;
+      display:grid; justify-items:end; gap:8px; max-width:calc(100vw - 24px); pointer-events:none;
+    }
+    #sim-notices > * { pointer-events:auto; }
+    #sim-notices #history-error:empty { display:none; }
+    #correction-bar:not([hidden]) {
+      display:flex; gap:8px; align-items:center; padding:8px 12px; background:#203441;
+      color:white; font-size:14px; border-radius:5px; overflow-wrap:anywhere;
+    }
+    #correction-bar button { flex:none; color:inherit; font:inherit; cursor:pointer;
+      border:1px solid currentColor; border-radius:4px; background:transparent; padding:6px; }
     #history-error:not(:empty) {
-      position: fixed; right: 12px; bottom: 12px; z-index: 10; padding: 5px 8px;
+      padding: 5px 8px;
       color: #fff; background: #821e14; font-size: 13px;
     }
     @media (max-width: 900px) {
@@ -3239,7 +3251,13 @@
         <a class="sim-help" id="sim-help" href="manual.html#tab-item" target="_blank" rel="noopener"
            aria-label="アイテムの使い方（新しいタブで開く）">使い方</a>
       </div>
-      <span id="history-error" role="alert"></span>
+      <div id="sim-notices">
+        <div id="correction-bar" hidden>
+          <span id="correction-message" role="status" aria-atomic="true"></span>
+          <button type="button" id="correction-close">閉じる</button>
+        </div>
+        <span id="history-error" role="alert"></span>
+      </div>
       <script>
         document.addEventListener('DOMContentLoaded', () => {
           const spinner = document.getElementById('initial-spinner');
@@ -6241,7 +6259,7 @@ import { formatOpText, stripOpTags, isLosslessDisplayTemplate, translatePrefixDi
 import { nativeOptionExtra } from './lib/native_option_defs.js';
 import { recordSharedAbsorption } from './lib/absorption.js';
 import {
-  updateEquipmentMetadata,
+  updateEquipmentMetadata, evaluateStReq,
 } from './lib/equipment_meta.js';
 import { computeItemRequiredLv, computeRequiredLvBreakdown } from './lib/req_lv.js';
 import { calcOpValue, applyOpToSTTemp, aggregateAllOpsForItem } from './lib/op_calc.js';
@@ -9460,6 +9478,19 @@ async function renderInventoryGrid() {
   }
 }
 
+function trialMismatch(inv, item, character, finalStats) {
+  const reason = inv.mismatchReason || '';
+  if (!/^(lv|stat):/.test(reason)) return mismatchLabel(reason);
+  const reasons = reason.startsWith('lv:') ? [mismatchLabel(reason)] : [];
+  for (const key of STAT_KEYS) {
+    if (!item.req?.st?.[key]) continue;
+    const need = inv.reqStatOverride?.[key] ?? item.req.st[key];
+    const have = finalStats[key] ?? character.stats.base[key] ?? 0;
+    if (evaluateStReq(need, have, have, character.stats.base[key], 1) === 0)
+      reasons.push(STAT_LABEL[key] + '不足 (' + have + '/' + need + ')');
+  }
+  return reasons.join('・') || mismatchLabel(reason);
+}
 async function prepareTryOn(candidate, detached = false) {
   hideItemDetailPopup();
   if (recalcDebounce != null) {
@@ -9536,7 +9567,7 @@ async function prepareTryOn(candidate, detached = false) {
       const disabled = isAreaBossRing(candidate.itemId) && id !== 'ring_9';
       async function calculate(entries) {
         const expected = entries.map(e => e.inv.equippedSlot);
-        const result = await recalcAllNow({trialValues:true, preview:entries, validateSet:true});
+        const result = await recalcAllNow({trialValues:true, preview:entries, validateSet:true, trialReasons:!detached});
         if (entries.some((e,i) => e.inv.equippedSlot !== expected[i]))
           throw Error('ほかの装備枠が変わるため装着できません');
         return result;
@@ -10365,7 +10396,7 @@ function collectMagicLimitBreak(equipped, nativePct, setPct, titlePct, potential
   };
 }
 
-async function recalcAllNow({ trialStat, trialValues = false, strict = false, preview, validateSet, statsOnly, validOnly = false } = {}) {
+async function recalcAllNow({ trialStat, trialValues = false, strict = false, preview, validateSet, statsOnly, validOnly = false, trialReasons = false } = {}) {
   const ch = readCharacter();
   if (preview && trialStat) ch.stats.base[trialStat]++;
   const graceId = Number($('ch-grace').value);
@@ -10510,7 +10541,8 @@ async function recalcAllNow({ trialStat, trialValues = false, strict = false, pr
   if (preview) {
     const excluded = (validateSet || validOnly) ? equipped.filter(({inv}) => !inv.equippedSlot || !inv.canEquip)
       .map(({inv, item}) => {
-        const reason = inv.canEquip ? (isBlackFireUnique(inv.itemId) ? 'ブラックファイヤー装備・遺物は合計1個まで' : '指輪の個数制限') : mismatchLabel(inv.mismatchReason);
+        const reason = inv.canEquip ? (isBlackFireUnique(inv.itemId) ? 'ブラックファイヤー装備・遺物は合計1個まで' : '指輪の個数制限')
+          : trialReasons ? trialMismatch(inv, item, ch, f.equipped) : mismatchLabel(inv.mismatchReason);
         return stripGameTags(item.name) + '（' + (reason || '装備条件不足') + '）';
       }) : [];
     if (validateSet && !validOnly && excluded.length) throw Error([...new Set(excluded)].join('、'));
@@ -12515,6 +12547,12 @@ async function applySnapshot(data, { parsed, restoredInventory }, { damageDb, st
 
   if (data.pet && Array.isArray(data.pet.slots)) {
     petState.slots = [0, 1, 2].map((i) => normalizePetSlot(data.pet.slots[i]));
+    const corrected = petState.slots.findIndex((slot, i) =>
+      slot?.customLv != null && slot.customLv !== Number(data.pet.slots[i].customLv));
+    if (corrected >= 0) {
+      showCorrection('ペット' + (corrected + 1) + 'のLv', data.pet.slots[corrected].customLv,
+        petState.slots[corrected].customLv, '1～9999');
+    }
   } else {
     petState.slots = [null, null, null];
   }
@@ -13932,12 +13970,40 @@ function petDisplayName(mob) {
   return mob.name.replace(/^\[T\]/, '');
 }
 
+let correctionTimer, correctionField;
+function hideCorrection() {
+  clearTimeout(correctionTimer);
+  $('correction-bar').hidden = true;
+  $('correction-message').textContent = '';
+  correctionField = null;
+}
+$('correction-close').addEventListener('click', hideCorrection);
+function showCorrection(label, raw, value, range) {
+  if (raw !== '' && Number(raw) === value) {
+    if (correctionField === label) hideCorrection();
+    return;
+  }
+  clearTimeout(correctionTimer);
+  correctionField = label;
+  $('correction-bar').hidden = false;
+  $('correction-message').textContent = label + 'を' + value + 'に補正しました（' + range + '）。';
+  correctionTimer = setTimeout(hideCorrection, 5000);
+}
+
+document.addEventListener('input', event => {
+  const input = event.target;
+  if (correctionField && input.matches?.('#potential-stage-num, #potential-stage-range, #blood-lv-num, #blood-lv-range, #damage-skill-lv, .pet-slot-lv-input'))
+    hideCorrection();
+});
+function petLevel(value) {
+  return Math.min(9999, Math.max(1, Math.trunc(value)));
+}
 function normalizePetSlot(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const mobid = Number(raw.mobid);
   if (!Number.isFinite(mobid) || mobid <= 0) return null;
   const customLv = (raw.customLv != null && Number.isFinite(Number(raw.customLv)))
-    ? Math.max(1, Number(raw.customLv)) : null;
+    ? petLevel(raw.customLv) : null;
   return { mobid, customLv };
 }
 
@@ -14195,7 +14261,9 @@ function bindPetSlotEvents(_tameables) {
       const v = Number(inp.value);
       const charLv = getCharacterLvForPet();
       
-      slot.customLv = (Number.isFinite(v) && v >= 1 && v !== charLv) ? v : null;
+      const level = inp.value === '' || !Number.isFinite(v) ? charLv : petLevel(v);
+      showCorrection('ペットLv', inp.value, level, '1～9999');
+      slot.customLv = level === charLv ? null : level;
       renderPetTab();
       scheduleAutosave();
     });
@@ -18016,7 +18084,7 @@ const shareApi = {
 };
 async function showSharedBuild(input, close) {
   try {
-    const {showShare} = await import('./lib/share_view.js?report=3');
+    const {showShare} = await import('./lib/share_view.js?report=4');
     return await showShare(shareApi,input,close);
   } catch {
     $('history-error').textContent = '共有画面を開けませんでした。';
@@ -18029,8 +18097,13 @@ function openShareLink() {
     document.querySelector('.sim-frame-shell').hidden = true;
     document.querySelector('#share-return')?.remove();
   }
-  return showSharedBuild(location.href,()=>{
+  return showSharedBuild(location.href,invalid=>{
     history.replaceState(null,'',location.pathname + location.search);
+    if (invalid) {
+      if (standalone) location.reload();
+      else window.scrollTo(0, 0);
+      return;
+    }
     if (standalone) {
       const go = document.createElement('a');
       go.href = location.pathname;
@@ -20915,8 +20988,19 @@ const Potential = (() => {
     const r = $('potential-stage-range');
     const i = $('potential-stage-num');
     if (r) r.addEventListener('input', () => setStage(r.value));
-    if (i) i.addEventListener('input', () => setStage(i.value));
-    if (i) i.addEventListener('change', () => setStage(i.value));
+    if (i) {
+      
+      i.addEventListener('input', () => {
+        const raw = i.value;
+        setStage(raw);
+        if (i.value !== raw) i.value = raw;
+      });
+      i.addEventListener('change', () => {
+        const raw = i.value;
+        setStage(raw);
+        showCorrection('潜在段階', raw, state.stage, '0～' + MAX_STAGE);
+      });
+    }
   }
   function getState() { return { stage: state.stage }; }
   function setState(s) {
@@ -23426,7 +23510,11 @@ const BloodRecord = (() => {
       }
     };
     if (range) range.addEventListener('input', () => sync(range.value));
-    if (num)   num.addEventListener('change', () => sync(num.value));
+    if (num) num.addEventListener('change', () => {
+      const raw = num.value;
+      sync(raw);
+      showCorrection('ブラッドLv', raw, state.lv, '0～' + MAX_LV);
+    });
     const reset = document.getElementById('blood-alloc-reset');
     if (reset) {
       reset.addEventListener('click', () => {
@@ -26320,7 +26408,9 @@ const DamageCalc = (() => {
     $('damage-skill-select')?.addEventListener('change', onSkillChange);
     $('damage-skill-lv')?.addEventListener('input', onSkillChange);
     $('damage-skill-lv')?.addEventListener('change', e => {
+      const raw = e.target.value;
       e.target.value = readDamageSkillLevel();
+      showCorrection('基礎SLv', raw, Number(e.target.value), '1～50');
       onSkillChange();
     });
     $('damage-auto-sync')?.addEventListener('change', () => {
