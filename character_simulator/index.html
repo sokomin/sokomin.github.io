@@ -5312,11 +5312,16 @@
 
                 
                 <div class="title-row">
-                  <span class="title-name">5次転生</span>
+                  <label class="title-name" for="title-fifth-on">5次転生</label>
                   <label style="display:inline-flex; align-items:center; gap:4px;">
-                    <input type="checkbox" id="title-fifth-on"> ON
+                    <input type="checkbox" id="title-fifth-on"> 称号取得
                   </label>
                   <span class="title-effect" id="title-fifth-effect">OFF</span>
+                </div>
+                <div class="title-row">
+                  <label class="title-name" for="title-ring-quest">指輪枠クエスト</label>
+                  <label><input type="checkbox" id="title-ring-quest"> 完了</label>
+                  <span class="title-effect" id="title-ring-effect">追加枠なし</span>
                 </div>
 
                 
@@ -5398,7 +5403,7 @@
 
                 <div style="margin-top: 8px; padding: 6px 8px; background:#1f1a08; border:1px solid #443823; font-size:11px; color:#b0944c; line-height:1.5;">
                   <strong style="color:#ffd070;">補足</strong><br>
-                  ・<strong>5次転生 ON</strong> で「1個まで」リング (記憶/思い出/願い/希望/刻印 等) が 2個まで装着可能。<br>
+                  ・5次転生後に指輪枠クエストを完了すると、対象の指輪は1種類だけ2個まで装備できます。<br>
                   ・<strong>錬金術 Lv</strong> = 純粋な魔法ダメ +(Lv×2)% (= ダメ計算タブ「錬金術 Lv」へ自動連動)。<br>
                   ・<strong>ベルセルク ON</strong> = 最終ステータス × (1 + (80+Lv×2)/100) (Lv1=82%, Lv10=100%)。<br>
                   ・<strong>MQ ON</strong> = カリスマ+2 / 敏捷+5 / 力+3 (flat)。<br>
@@ -6231,7 +6236,7 @@
     "./lib/native_option_defs.js": "./lib/native_option_defs.js?v=348296989634",
     "./lib/excel_report.js": "./lib/excel_report.js?v=8f21da9d3777",
     "./lib/op_calc.js": "./lib/op_calc.js?v=c51440f0d262",
-    "./lib/title_rings.js": "./lib/title_rings.js?v=8ea132f7303a",
+    "./lib/title_rings.js": "./lib/title_rings.js?v=6989f42942cb",
     "./lib/npcop_enhancement.js": "./lib/npcop_enhancement.js?v=b38466e63747"
   }
 }
@@ -8611,59 +8616,59 @@ function findFreeRingSlot() {
 
 
 const LOTTO_RING_IDS = new Set([14407, 14408, 14409, 14481, 14482, 14483]);
+function titleRingLimit(id, equipped) {
+  const max = Titles.computeBonus().soloRingMaxAllowed || 1;
+  if (max === 1) return 1;
+  const seen = new Set();
+  for (const inv of equipped) {
+    const other = Number(inv.itemId);
+    if (!inv.equippedSlot || other === id || !isSoloEquipRing(other)) continue;
+    if (seen.has(other)) return 1;
+    seen.add(other);
+  }
+  return max;
+}
+
 function equipmentLimitText(itemId) {
   const id = Number(itemId);
   const shared = isBlackFireUnique(id);
-  const ancient = AncientIncusedRing.isTargetId(id);
   const boss = isAreaBossRing(id);
-  if (!shared && !ancient && !boss && !LOTTO_RING_IDS.has(id) && !isSoloEquipRing(id)) return '';
-  const limit = isSoloEquipRing(id) && !LOTTO_RING_IDS.has(id) && !ancient && !boss ? Titles.computeBonus().soloRingMaxAllowed || 1 : 1;
+  if (!shared && !boss && !isSoloEquipRing(id)) return '';
+  const limit = isSoloEquipRing(id) ? titleRingLimit(id, inventory.items()) : 1;
   const count = [...inventory.items()].filter(inv => inv.equippedSlot &&
-    (shared ? isBlackFireUnique(inv.itemId) : ancient ? AncientIncusedRing.isTargetId(inv.itemId)
-      : boss ? isAreaBossRing(inv.itemId) : Number(inv.itemId) === id)).length;
+    (shared ? isBlackFireUnique(inv.itemId)
+      : boss ? isAreaBossRing(Number(inv.itemId)) : Number(inv.itemId) === id)).length;
   return count + '/' + limit + (shared ? '（BF・遺物共通）' : '');
 }
 
 function enforceSoloRingLimit(items = [...inventory.items()]) {
-  const maxAllowed = (Titles.computeBonus().soloRingMaxAllowed) || 1;
   let blackFireEquipped = false;
-  for (const inv of items) {
-    if (!inv.equippedSlot || !isBlackFireUnique(inv.itemId)) continue;
-    if (blackFireEquipped) inv.equippedSlot = null;
-    blackFireEquipped = true;
-  }
-  const ancientEquipped = [];
-  for (const inv of items) {
-    if (inv.equippedSlot && AncientIncusedRing.isTargetId(inv.itemId)) ancientEquipped.push(inv);
-  }
-  if (ancientEquipped.length > 1) {
-    ancientEquipped.sort((a, b) => {
-      const na = Number(String(a.equippedSlot || 'ring_0').replace(/[^0-9]/g, '')) || 0;
-      const nb = Number(String(b.equippedSlot || 'ring_0').replace(/[^0-9]/g, '')) || 0;
-      return nb - na;
-    });
-    for (let i = 0; i < ancientEquipped.length - 1; i++) ancientEquipped[i].equippedSlot = null;
-  }
-  const byId = new Map();
+  const rings = [];
   for (const inv of items) {
     if (!inv.equippedSlot) continue;
     const id = Number(inv.itemId);
-    if (!LOTTO_RING_IDS.has(id) && !isSoloEquipRing(id)) continue;
-    const arr = byId.get(id) || [];
-    arr.push(inv);
-    byId.set(id, arr);
+    if (isBlackFireUnique(id)) {
+      if (blackFireEquipped) inv.equippedSlot = null;
+      blackFireEquipped = true;
+    } else if (isAreaBossRing(id)) {
+      if (inv.equippedSlot !== 'ring_9' && items.some(x => x.equippedSlot === 'ring_9')) {
+        inv.equippedSlot = null;
+      } else {
+        inv.equippedSlot = 'ring_9';
+        rings.push(inv);
+      }
+    } else if (isSoloEquipRing(id)) {
+      rings.push(inv);
+    }
   }
-  for (const [id, arr] of byId) {
-    const limit = LOTTO_RING_IDS.has(id) ? 1 : maxAllowed;
-    if (arr.length <= limit) continue;
-
-    arr.sort((a, b) => {
-      const na = Number(String(a.equippedSlot || 'ring_0').replace(/[^0-9]/g, '')) || 0;
-      const nb = Number(String(b.equippedSlot || 'ring_0').replace(/[^0-9]/g, '')) || 0;
-      return nb - na;
-    });
-    const toRemove = arr.length - limit;
-    for (let i = 0; i < toRemove; i++) arr[i].equippedSlot = null;
+  rings.sort((a, b) => Number(a.equippedSlot.slice(5)) - Number(b.equippedSlot.slice(5)));
+  const kept = [];
+  for (const inv of rings) {
+    const id = Number(inv.itemId);
+    const limit = isSoloEquipRing(id) ? titleRingLimit(id, kept) : 1;
+    const count = kept.filter(x => isAreaBossRing(id) ? isAreaBossRing(Number(x.itemId)) : Number(x.itemId) === id).length;
+    if (count >= limit) inv.equippedSlot = null;
+    else kept.push(inv);
   }
 }
 
@@ -8676,7 +8681,6 @@ async function equipInvItem(inv) {
   
   if (inv.equippedSlot) return;
   let slot = inv.candidateSlot;
-  
   if (isBlackFireUnique(inv.itemId) && [...inventory.items()].some(other =>
       other.equippedSlot && other.equippedSlot !== slot && isBlackFireUnique(other.itemId))) {
     setSessionStatus('ブラックファイヤー装備・遺物は合わせて1個までです');
@@ -8691,36 +8695,13 @@ async function equipInvItem(inv) {
         other.equippedSlot = null;
       }
     }
-  } else if (AncientIncusedRing.isTargetId(inv.itemId)) {
-    for (const other of inventory.items()) {
-      if (other === inv) continue;
-      if (other.equippedSlot && AncientIncusedRing.isTargetId(other.itemId)) {
-        other.equippedSlot = null;
-      }
-    }
-    slot = findFreeRingSlot();
-    if (!slot) {
-      setSessionStatus('指スロット 10 個すべて埋まっています');
+  } else if (isSoloEquipRing(Number(inv.itemId))) {
+    const id = Number(inv.itemId);
+    const limit = titleRingLimit(id, inventory.items());
+    const count = [...inventory.items()].filter(other => other.equippedSlot && Number(other.itemId) === id).length;
+    if (count >= limit) {
+      setSessionStatus(limit === 1 && LOTTO_RING_IDS.has(id) ? '同じ種類のロト指は1個まで装備できます' : `このリングは${limit}個まで装備できます`);
       return;
-    }
-  } else if (LOTTO_RING_IDS.has(Number(inv.itemId)) || isSoloEquipRing(inv.itemId)) {
-    const maxAllowed = (Titles.computeBonus().soloRingMaxAllowed) || 1;
-    const sameIdEquipped = [];
-    for (const other of inventory.items()) {
-      if (other === inv) continue;
-      if (other.equippedSlot && Number(other.itemId) === Number(inv.itemId)) sameIdEquipped.push(other);
-    }
-    if (sameIdEquipped.length && LOTTO_RING_IDS.has(Number(inv.itemId))) {
-      setSessionStatus('同じ種類のロト指は1個まで装備できます');
-      return;
-    }
-    if (sameIdEquipped.length >= maxAllowed) {
-      const msg = maxAllowed === 1
-        ? `このリングは 1 個まで (5次転生 ON で 2 個まで)`
-        : `このリングは ${maxAllowed} 個までしか装着できません`;
-      setSessionStatus(msg);
-      
-      sameIdEquipped[0].equippedSlot = null;
     }
     slot = findFreeRingSlot();
     if (!slot) {
@@ -11541,6 +11522,7 @@ function bindEvents() {
       updateGenderLabel();
       invalidateFeasibleCache();
 
+      if (id === 'ch-rebirth') Titles.renderRingBonus();
       if (id === 'ch-job' && isSkillTabActive()) refreshSkillFrame();
 
       if (id === 'ch-job') {
@@ -12038,7 +12020,8 @@ async function buildBonusReportRows(character) {
   }
   if (titleState.limitBreakPhysLv) pushReportRow(rows, '称号', '限界突破', '物理限界突破', `Lv ${titleState.limitBreakPhysLv}`);
   if (titleState.limitBreakMagicLv) pushReportRow(rows, '称号', '限界突破', '魔法限界突破', `Lv ${titleState.limitBreakMagicLv}`);
-  if (titleState.fifthRebirthOn) pushReportRow(rows, '称号', '転生', '5次転生者', 'ON', '同一指輪の装備上限 2個');
+  if (titleState.fifthRebirthOn) pushReportRow(rows, '称号', '転生', '5次転生者', 'ON');
+  if (titleState.ringQuestComplete) pushReportRow(rows, '称号', '転生', '指輪枠クエスト', '完了', Titles.computeBonus().soloRingMaxAllowed === 2 ? '1種類だけ2個まで' : '追加枠なし');
   if (titleState.alchemyLv) pushReportRow(rows, '称号', '錬金術', '錬金術', `Lv ${titleState.alchemyLv}`, `属性強化 +${titleState.alchemyLv * 2}%`);
   if (titleState.berserkOn) pushReportRow(rows, '称号', 'ベルセルク', 'ベルセルク', `Lv ${titleState.berserkLv}`, `全基本能力 +${80 + titleState.berserkLv * 2}%`);
   if (titleState.mqOn) pushReportRow(rows, '称号', 'メインクエスト', 'メインクエスト補正', 'ON', '力+3 / 敏捷+5 / カリスマ+2');
@@ -12589,6 +12572,7 @@ async function applySnapshot(data, { parsed, restoredInventory }, { damageDb, st
   }
   Costume.refreshAppearance();
   if (c.rebirth != null && $('ch-rebirth')) $('ch-rebirth').value = c.rebirth;
+  Titles.renderRingBonus();
   $('ch-grace').value = Number.isInteger(c.grace) && c.grace >= 0 && c.grace <= 5 ? c.grace : -1;
   restoreGrace(c.grace >= 0 ? c.graceState : undefined);
   if (c.base) {
@@ -20070,6 +20054,7 @@ const Titles = (() => {
     limitBreakPhysLv: 0,
     limitBreakMagicLv: 0,
     fifthRebirthOn: false,
+    ringQuestComplete: false,
     alchemyLv: 0,
     berserkOn: false,
     berserkLv: 1,
@@ -20205,7 +20190,7 @@ const Titles = (() => {
       magicPct:  magic.pct,
       
       fifthRebirthOn:  !!state.fifthRebirthOn,
-      soloRingMaxAllowed: state.fifthRebirthOn ? 2 : 1,
+      soloRingMaxAllowed: ringBonusActive() ? 2 : 1,
       
       alchemyLv: Math.max(0, Math.min(10, Number(state.alchemyLv) || 0)),
       
@@ -20253,7 +20238,19 @@ const Titles = (() => {
     }
   }
 
+  function ringBonusActive() {
+    return state.fifthRebirthOn && state.ringQuestComplete && Number($('ch-rebirth')?.value) === 5;
+  }
+
+  function renderRingBonus() {
+    const effect = $('title-ring-effect');
+    if (effect) effect.textContent = ringBonusActive() ? '1種類だけ2個まで'
+      : !state.ringQuestComplete ? '追加枠なし'
+      : Number($('ch-rebirth')?.value) !== 5 ? '5次転生が必要' : '称号取得が必要';
+  }
+
   function renderEffects() {
+    renderRingBonus();
     const phys  = levelFor('phys',  state.limitBreakPhysLv);
     const magic = levelFor('magic', state.limitBreakMagicLv);
     const physTxt  = `+${phys.flat.toLocaleString('en-US')} / +${phys.pct}%`;
@@ -20267,7 +20264,7 @@ const Titles = (() => {
 
     
     if ($('title-fifth-effect')) {
-      $('title-fifth-effect').textContent = state.fifthRebirthOn ? 'ON (1個→2個)' : 'OFF';
+      $('title-fifth-effect').textContent = state.fifthRebirthOn ? 'ON' : 'OFF';
     }
     if ($('title-alchemy-effect')) {
       const lv = Number(state.alchemyLv) || 0;
@@ -20293,6 +20290,7 @@ const Titles = (() => {
   function applyToSelectors() {
     const p = $('title-lb-phys');  if (p) p.value = String(state.limitBreakPhysLv);
     const m = $('title-lb-magic'); if (m) m.value = String(state.limitBreakMagicLv);
+    if ($('title-ring-quest')) $('title-ring-quest').checked = !!state.ringQuestComplete;
     if ($('title-fifth-on'))       $('title-fifth-on').checked      = !!state.fifthRebirthOn;
     if ($('title-alchemy-lv'))     $('title-alchemy-lv').value      = String(state.alchemyLv);
     if ($('title-berserk-on'))     $('title-berserk-on').checked    = !!state.berserkOn;
@@ -20327,6 +20325,7 @@ const Titles = (() => {
     bindSelect('title-lb-phys',     'limitBreakPhysLv');
     bindSelect('title-lb-magic',    'limitBreakMagicLv');
     bindCheckbox('title-fifth-on',  'fifthRebirthOn');
+    bindCheckbox('title-ring-quest', 'ringQuestComplete');
     bindSelect('title-alchemy-lv',  'alchemyLv');
     bindCheckbox('title-berserk-on','berserkOn');
     bindSelect('title-berserk-lv',  'berserkLv');
@@ -20336,9 +20335,14 @@ const Titles = (() => {
     bindCheckbox('title-skillmaster-on','skillMasterOn');
   }
 
-  function getState()  { return { ...state }; }
+  function getState() {
+    const snapshot = { ...state };
+    if (!snapshot.ringQuestComplete) delete snapshot.ringQuestComplete;
+    return snapshot;
+  }
   function setState(s) {
     if (!s) return;
+    state.ringQuestComplete = s.ringQuestComplete === true;
     if (typeof s.limitBreakPhysLv  === 'number') state.limitBreakPhysLv  = s.limitBreakPhysLv;
     if (typeof s.limitBreakMagicLv === 'number') state.limitBreakMagicLv = s.limitBreakMagicLv;
     if (typeof s.fifthRebirthOn === 'boolean')   state.fifthRebirthOn    = s.fifthRebirthOn;
@@ -20359,6 +20363,7 @@ const Titles = (() => {
     state.limitBreakPhysLv  = 0;
     state.limitBreakMagicLv = 0;
     state.fifthRebirthOn    = false;
+    state.ringQuestComplete = false;
     state.alchemyLv         = 0;
     state.berserkOn         = false;
     state.berserkLv         = 1;
@@ -20370,7 +20375,7 @@ const Titles = (() => {
     renderEffects();
   }
 
-  return { init, alignment, alignmentText, factions, applyAlignment, computeBonus, applyToSTTemp, applyBerserkPostFinalize, getState, setState, reset, LIMIT_BREAK_LEVELS };
+  return { init, renderRingBonus, alignment, alignmentText, factions, applyAlignment, computeBonus, applyToSTTemp, applyBerserkPostFinalize, getState, setState, reset, LIMIT_BREAK_LEVELS };
 })();
 
 
