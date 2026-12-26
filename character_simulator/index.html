@@ -187,7 +187,7 @@
     .sim-stat-input { color: #f8f000; }
     #work-log { margin: 8px 0; line-height: 1.6; overflow-wrap: anywhere; }
     #work-log summary { color: #ffe895; padding: 10px 0; cursor: pointer; }
-    #work-log ol, #work-log ul { margin: 4px 0 10px; padding-left: 2.5em; }
+    #work-log ol { margin: 4px 0 10px; padding-left: 2.5em; }
     #work-log ol { max-height: 12em; overflow: auto; }
     #grace-panel { font-size:12px; line-height:1.65; padding:4px 0; }
     #grace-panel label { display:inline-block; margin-right:4px; }
@@ -206,9 +206,13 @@
     .sim-kv-grid, .sim-stat-grid, .sim-detail-grid {
       display: grid; gap: 1px; background: #8b6a28; border: 1px solid #8b6a28;
     }
-    #ability-goals { margin-top:5px; font-size:12px; line-height:1.6; color:#ddd; }
+    #ability-goals { margin-bottom:8px; font-size:12px; line-height:1.6; color:#ddd; }
     #ability-goals summary { cursor:pointer; color:#f2d58b; }
-    #ability-goals label { display:grid; grid-template-columns:1fr minmax(0, 45%); align-items:center; border-top:1px solid #493b26; padding:5px 0; }
+    #ability-goal-rows {
+      display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 260px),1fr));
+      column-gap:20px; align-items:start;
+    }
+    #ability-goals label { display:grid; grid-template-columns:1fr minmax(0, min(45%, 12em)); align-items:center; border-top:1px solid #493b26; padding:5px 0; }
     #ability-goals input { width:100%; min-width:0; box-sizing:border-box; }
     #ability-goals span { grid-column:1/-1; overflow-wrap:anywhere; }
     #ability-goals .gap { color:#ffbf88; }
@@ -260,6 +264,7 @@
       position:static; display:block; min-width:0; padding:0; white-space:pre-line;
       border:0; box-shadow:none; font-size:14px; overflow-wrap:anywhere;
     }
+    .stat-details .sim-stat-popup .pop-row { grid-template-columns: min(9em, 60%) minmax(0, 1fr); }
     .stat-details button { margin-top:10px; min-height:36px; width:100%; }
     .inv-cell:focus-visible, .equip-slot:focus-visible { outline: 2px solid #ffe066; outline-offset: 1px; }
     .sim-stat-popup .pop-title {
@@ -327,6 +332,15 @@
     }
 
     
+    #skill-frame-error:not([hidden]) {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      padding: 10px; color: #542711; background: #fffbef; text-shadow: none;
+    }
+    #skill-retry {
+      padding: 8px 12px; border: 1px solid #62421e; border-radius: 4px;
+      font: inherit; color: white; background: #62421e; cursor: pointer;
+    }
+    #skill-frame-error:not([hidden]) + .skill-frame { display: none; }
     .skill-frame {
       display: block;
       width: 100%;
@@ -605,7 +619,11 @@
       font:bold 12px Meiryo,sans-serif; cursor:pointer;
     }
     .settings-layout .session-tools button:hover { filter:brightness(1.25); }
-    .settings-layout #btn-clear-session { color:white; grid-column:1/-1; }
+    #session-panel #btn-clear-session {
+      grid-column:1/-1; justify-self:end; margin-top:10px; width:auto;
+      min-height:28px; padding:3px 10px; font-size:12px;
+      color:#ffc5ba; background:#301511; border-color:#a55d4e;
+    }
     .settings-layout #session-json-text { box-sizing:border-box; }
     .settings-layout .form-table td { overflow-wrap:anywhere; }
     .settings-layout #session-panel .session-tools { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -1301,9 +1319,9 @@
     }
     .creature-slot-name {
       color: #f4e7a2; font-size: 12px;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      white-space: normal; overflow-wrap: anywhere;
     }
-    .creature-slot-name.is-empty { color: #6a5530; font-style: italic; }
+    .creature-slot-name.is-empty { color: #d8bd88; font-style: italic; }
     .creature-slot-meta { color: #d8a743; font-size: 10.5px; }
     .creature-slot-clear {
       background: linear-gradient(#a02020,#5e0808); color: #fff;
@@ -3337,10 +3355,6 @@
                 <div class="sim-kv"><span class="sim-kv-name" id="ab-cp-label">CP</span><span class="sim-kv-value" id="ab-cp">-</span></div>
                 <div class="sim-kv"><span class="sim-kv-name">防御力</span><span class="sim-kv-value" id="ab-def">-</span></div>
               </div>
-              <details id="ability-goals">
-                <summary>目標不足と上限超過</summary>
-                目標は任意です。空欄で解除できます。目標との差は有効値で、上限超過は生値で計算します。
-              </details>
             </div>
           </section>
 
@@ -4333,22 +4347,13 @@
                     <span style="border-left:1px solid #8b6a28; height:14px; margin:0 2px;"></span>
                     <button id="btn-save-local" title="ブラウザに保存 (このサイト内のみ)">💾 ブラウザに保存</button>
                     <button id="btn-load-local" title="ブラウザから読込">💿 ブラウザから読込</button>
-                    <button id="btn-clear-session" style="background:linear-gradient(#a02020,#5e0808)" title="現在の構成と自動・手動保存を消去">🗑 全消去</button>
+                    <button type="button" id="btn-clear-session" title="現在の構成と自動・手動保存を消去">全消去</button>
                     <span id="session-status" style="margin-left:auto; font-size:11px; color:#a08858"></span>
                   </div>
                   <details id="work-log">
                     <summary>作業ログ</summary>
                     <strong>操作履歴</strong>（新しい順・直近50件・再読み込みで消去）
                     <ol reversed id="work-events" aria-label="操作履歴"></ol>
-                    <strong>計算への反映状況</strong>
-                    <ul>
-                      <li id="work-titles"></li>
-                      <li id="work-grace"></li>
-                      <li>種族補正は種族別の表に表示します。通常のダメージ計算では敵の種族で補正を自動選択しません。対人戦の自動取得には人間型の値を使います。</li>
-                      <li>スキルシミュレーターの振り分けは育成の試算です。本体のLvやダメージ計算の基礎SLvは変わりません。超越スキルの補正は本体の計算に使います。</li>
-                      <li id="work-skill"></li>
-                      <li>クリーチャーの理論編成は試算専用です。本体には装着中の編成を使います。</li>
-                    </ul>
                   </details>
                   <div id="json-text-panel" hidden>
                     <label for="session-json-text">現在の構成の保存用JSON（読み取り専用）</label>
@@ -4918,6 +4923,10 @@
           
           
           <div class="tab-pane" data-tab="skill">
+            <div id="skill-frame-error" hidden>
+              <span role="alert">スキルを読み込めませんでした。</span>
+              <button type="button" id="skill-retry">スキルを再読み込み</button>
+            </div>
             <iframe class="skill-frame" id="skill-frame" title="スキルシミュレーター" loading="lazy"
               sandbox="allow-scripts" referrerpolicy="strict-origin-when-cross-origin"></iframe>
           </div>
@@ -5585,6 +5594,11 @@
           
           
           <div class="tab-pane" data-tab="damage">
+            <details id="ability-goals" class="damage-panel">
+              <summary>目標不足と上限超過</summary>
+              目標は任意です。空欄で解除できます。目標との差は有効値で、上限超過は生値で計算します。
+              <div id="ability-goal-rows"></div>
+            </details>
             <div class="damage-panel mapmon-transfer" id="damage-transfer" hidden>
               <div class="monster-target" id="damage-target" role="status"></div>
               <button type="button" id="mapmon-to-damage">与ダメへ</button>
@@ -8573,6 +8587,7 @@ async function onMake() {
   }
   if (!inventory.add(inv)) return setSessionStatus('インベントリが満杯です');
   selectedInv = { inv, item: rec };
+  logWork('「' + stripGameTags(rec.name) + '」を作成しました');
   await recalcAll();
 }
 
@@ -8724,6 +8739,7 @@ async function equipInvItem(inv) {
     }
   }
   inv.equippedSlot = slot;
+  logWork('所持枠' + (inv.slotIndex + 1) + 'のアイテムを装着しました');
   await recalcAll();
 }
 
@@ -8731,6 +8747,7 @@ async function unequipInvItem(inv) {
   if (!inv) return;
   if (!inv.equippedSlot) return;
   inv.equippedSlot = null;
+  logWork('所持枠' + (inv.slotIndex + 1) + 'のアイテムを外しました');
   await recalcAll();
 }
 
@@ -9592,7 +9609,7 @@ function bindInventoryGridEvents() {
     if (!inv) return;
     
     if (e.shiftKey) {
-      inventory.remove(idx);
+      removeLoggedItem(idx);
       if (selectedInv && selectedInv.inv.slotIndex === idx) selectedInv = null;
       if (editTargetSlotIdx === idx) {
         editTargetSlotIdx = -1;
@@ -9613,6 +9630,12 @@ function bindInventoryGridEvents() {
       await equipInvItem(inv);
     }
   });
+}
+
+function removeLoggedItem(index) {
+  if (!inventory.get(index)) return;
+  inventory.remove(index);
+  logWork('所持枠' + (index + 1) + 'のアイテムを削除しました');
 }
 
 function renderInventoryList() {
@@ -9648,7 +9671,7 @@ function renderInventoryList() {
   }
   el.querySelectorAll('.remove-btn').forEach((b) => {
     b.addEventListener('click', () => {
-      inventory.remove(Number(b.getAttribute('data-slot')));
+      removeLoggedItem(Number(b.getAttribute('data-slot')));
       if (selectedInv && selectedInv.inv.slotIndex === Number(b.getAttribute('data-slot'))) {
         selectedInv = null;
       }
@@ -10118,7 +10141,7 @@ function calcPotionHealingPerSecond(health, potionSpeedPercent, lifeSpeedPercent
 }
 
 function showAbilityGoal(key, label, unit, raw, effective, cap = null) {
-  const panel = $('ability-goals');
+  const panel = $('ability-goal-rows');
   let input = $('goal-' + key);
   if (!input) {
     const row = document.createElement('label');
@@ -11016,7 +11039,6 @@ async function recalcAllNow({ trialStat, trialValues = false, strict = false, pr
   }
 
   
-  showWorkEffects();
   scheduleAutosave();
 }
 
@@ -11154,6 +11176,7 @@ function bindEvents() {
       selectedInv = { inv, item: record };
       clearImagePreview();
       result.textContent = record.name + 'を追加しました。';
+      logWork('画像から「' + stripGameTags(record.name) + '」を追加しました');
       await recalcAll();
     } catch (error) {
       if (request === imageRequest || !candidate && imageRequest === request + 1)
@@ -11179,7 +11202,7 @@ function bindEvents() {
       selectedInv = { inv, item: rec };
       
       if (e.shiftKey) {
-        inventory.remove(inv.slotIndex);
+        removeLoggedItem(inv.slotIndex);
         selectedInv = null;
         await recalcAll();
         return;
@@ -11496,11 +11519,13 @@ function bindEvents() {
     const el = $(id);
     if (!el) continue;
     const stat = id.startsWith('st-') ? id.slice(3) : null;
+    let previous;
+    el.addEventListener('focus', () => { previous = el.value; });
     if (stat) {
       el.setAttribute('aria-describedby', 'stat-message stat-overflow');
       el.addEventListener('focus', () => { $('stat-message').textContent = ''; });
     }
-    el.addEventListener('change', () => {
+    el.addEventListener('change', event => {
       $('stat-message').textContent = '';
       if (stat) {
         const [floor, max] = statBounds(stat);
@@ -11526,6 +11551,16 @@ function bindEvents() {
         el.value = String(lv);
       }
       normalizeBaseStatInputs({ preserveAllocation: id === 'ch-job' || id === 'ch-lv' });
+      if (event.isTrusted && previous !== el.value && !historyBusy && !suppressAutosave) {
+        if (stat || id === 'ch-lv') {
+          const label = stat ? STAT_LABEL[stat] : 'Lv';
+          const before = previous == null ? '' : previous + ' → ';
+          logWork(label + 'を変更しました（' + before + el.value + '）');
+        } else if (id === 'ch-rebirth' || id === 'ch-grace') {
+          logWork((id === 'ch-grace' ? '恩寵' : '転生回数') + 'を「' + selectedOptionText(id) + '」に変更しました');
+        }
+      }
+      previous = el.value;
       updateGenderLabel();
       invalidateFeasibleCache();
 
@@ -11533,7 +11568,7 @@ function bindEvents() {
       if (id === 'ch-job' && isSkillTabActive()) refreshSkillFrame();
 
       if (id === 'ch-job') {
-        logWork('職業変更・初期値と自動成長分を更新');
+        logWork('職業変更・' + selectedOptionText(id) + 'に変更しました');
         TransSkill.rerender();
         Costume.refreshAppearance();
         refreshJobPresets({ selectDefault: true });
@@ -12351,10 +12386,15 @@ async function loadSnapshotCalculationData(data) {
 }
 
 function validateSavedBuild(data) {
-  if (data?.v !== 'rs-character-sim-v1' && !/^2026-\d{2}-\d{2}$/.test(data?.v)) {
+  const version = data?.v;
+  const legacyDate = typeof version === 'string' && /^2026-\d{2}-\d{2}$/.test(version)
+    && Number.isFinite(Date.parse(version)) && new Date(version).toISOString().slice(0, 10) === version;
+  if (version !== 'rs-character-sim-v1' && !legacyDate) {
     throw Error('対応していない保存形式です');
   }
-  if (!Number.isInteger(data.character?.job) || !Number.isFinite(data.character?.realLv) ||
+  const { job, realLv } = data.character ?? {};
+  if (!JOB_OPTIONS.some(option => option.id === job) ||
+      !Number.isInteger(realLv) || characterLevel(realLv) !== realLv ||
       !Array.isArray(data.inventory)) {
     throw Error('職業・レベル・所持品を確認してください');
   }
@@ -12648,29 +12688,23 @@ function logWork(message) {
   list.start = (Number(list.getAttribute('start')) || 0) + 1;
 }
 
-function showWorkEffects() {
-  if (!$('work-log').open || !$('work-log').closest('.is-active')) return;
-  const titles = Titles.getState();
-  const berserk = titles.berserkOn ? '能力値 +' + Titles.computeBonus().berserkFinalPct + '%'
-    : 'OFF（Lvを選んでも能力値に加算なし）';
-  $('work-titles').textContent = '称号｜ベルセルク ' + berserk
-    + ' ／ メインクエスト ' + (titles.mqOn ? '力+3・敏捷+5・カリスマ+2' : 'OFF（能力値に加算なし）')
-    + ' ／ スキルマスター ' + (titles.skillMasterOn ? '全スキルLv +5' : 'OFF（スキルLvに加算なし）');
-  const g = graceEffects(Number($('ch-grace').value), readSelectedRealLv(), graceState());
-  const excluded = g.excluded || DamageCalc.graceExcluded();
-  const effects = [];
-  if (g.speed) effects.push('移動速度 +' + g.speed + '%');
-  if (g.skill) effects.push(excluded ? '本体のスキルLv +1（対象外スキルには加算なし）' : 'スキルLv +1');
-  if (g.resist) effects.push('全属性抵抗 +15%');
-  if (g.defense !== 1 && !excluded) effects.push('物理計算の敵防御補正（初撃・対象外スキルを除く）');
-  if (excluded) effects.push('対象外スキルのため追加ダメージなし');
-  else if (DamageCalc.getLastResult()?.graceExtra != null) effects.push('追加ダメージを期待値に算入');
-  else if (g.common || g.attack || g.hit) effects.push('現在の発動条件と攻撃では期待値への加算なし');
-  $('work-grace').textContent = '恩寵｜' + (g.id < 0 ? 'なし（補正なし）'
-    : g.blocked ? '敵Lvまたは発動制限により補正なし'
-    : effects.join(' ／ ') || '発動条件を満たしていないため補正なし');
-  $('work-skill').textContent = 'ダメージ計算｜' + DamageCalc.skillStatus()
-    + ($('damage-auto-sync').checked ? '（左パネル自動取得ON）' : '（自動取得OFF・手入力値を使用）');
+function bindWorkLog() {
+  const switches = {
+    'title-berserk-on': 'ベルセルク', 'title-mq-on': 'メインクエスト',
+    'title-skillmaster-on': 'スキルマスター', 'damage-auto-sync': 'ダメージ計算の左パネル自動取得',
+    'grace-plus': '恩寵の強化', 'grace-hit': '恩寵の被弾時発動', 'grace-attack': '恩寵の打撃時発動',
+    'grace-blocked': '恩寵の発動制限', 'grace-excluded': '恩寵の対象外スキル',
+  };
+  document.addEventListener('change', ({ target, isTrusted }) => {
+    if (!isTrusted) return;
+    const label = switches[target.id];
+    if (Object.hasOwn(switches, target.id)) logWork(label + 'を' + (target.checked ? 'ON' : 'OFF') + 'にしました');
+    if (target.id === 'damage-skill-select') logWork('攻撃スキルを「' + selectedOptionText(target.id) + '」に変更しました');
+    if (target.closest('#ability-goals')) {
+      const goal = target.getAttribute('aria-label');
+      logWork(goal + (target.value ? 'を' + target.value + 'に設定しました' : 'を解除しました'));
+    }
+  });
 }
 
 let sessionHistory;
@@ -15077,6 +15111,14 @@ function applyMinipetToSTTemp(STTemp, ch) {
 
 const deferredTabInits = {};
 
+function syncViewHelp(selected = document.querySelector('.sim-tab-btn.is-active')) {
+  const simple = document.documentElement.dataset.view === 'simple';
+  const help = $('sim-help');
+  help.href = simple ? 'manual.html#start' : 'manual.html#tab-' + selected.dataset.tabBtn;
+  const label = simple ? '簡易画面' : selected.textContent.trim();
+  help.setAttribute('aria-label', label + 'の使い方（新しいタブで開く）');
+}
+
 function bindTabBar() {
   const bar = document.querySelector('.sim-tab-bar');
   const buttons = [...bar.querySelectorAll('.sim-tab-btn')];
@@ -15093,10 +15135,8 @@ function bindTabBar() {
     }
   }).observe(tools);
   const settings = document.querySelector('.tab-pane[data-tab="settings"]');
-  const help = $('sim-help');
   function syncSelectedTab(selected) {
-    help.href = 'manual.html#tab-' + selected.dataset.tabBtn;
-    help.setAttribute('aria-label', selected.textContent.trim() + 'の使い方（新しいタブで開く）');
+    syncViewHelp(selected);
     buttons.forEach((button) => {
       const active = button === selected;
       button.classList.toggle('is-active', active);
@@ -15340,6 +15380,26 @@ function handleSkillFrameMessage(event) {
 }
 window.addEventListener('message', handleSkillFrameMessage);
 
+$('skill-retry').addEventListener('click', refreshSkillFrame);
+
+function loadSkillDocument(frame, srcdoc, file) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => finish(false), 20000);
+    function finish(ok) {
+      clearTimeout(timer);
+      window.removeEventListener('message', receive);
+      if (ok) resolve();
+      else reject(new Error('スキル画面を初期化できませんでした'));
+    }
+    function receive({ source, data }) {
+      if (source !== frame.contentWindow || data?.channel !== SKILL_BRIDGE_CHANNEL || data.file !== file) return;
+      if (data.type === 'ready' || data.type === 'load-error') finish(data.type === 'ready');
+    }
+    window.addEventListener('message', receive);
+    frame.srcdoc = srcdoc;
+  });
+}
+
 async function refreshSkillFrame() {
   while (skillFramePending) await skillFramePending;
   if (!isSkillTabActive()) return;
@@ -15355,34 +15415,26 @@ async function refreshSkillFrame() {
   const frameKey = layout ? fullUrl + '#' + layout : fullUrl;
   if (stateKey === skillFrameLoaded && frameKey === skillFrameLoadedUrl) return;
 
+  const error = $('skill-frame-error');
+  error.hidden = true;
+  frame.style.visibility = 'hidden';
+  frame.loading = 'eager';
+  skillFrameLoaded = skillFrameLoadedUrl = '';
   skillFrameExpected = stateKey;
   skillFramePending = (async () => {
     try {
       const srcdoc = await buildSkillSrcdoc(m, layout);
-      
-      await new Promise((resolve) => {
-        frame.addEventListener('load', resolve, { once: true });
-        frame.removeAttribute('src');
-        frame.srcdoc = srcdoc;
-      });
+      await loadSkillDocument(frame, srcdoc, stateKey);
       skillFrameLoaded = stateKey;
       skillFrameLoadedUrl = frameKey;
       const saved = skillStates[stateKey];
       if (saved) postSkillRestore(frame, stateKey, saved);
+      frame.style.visibility = '';
     } catch (err) {
-      if (stateKey === 'canonner') {
-        console.warn('skill simulator fetch failed:', err);
-        frame.removeAttribute('src');
-        frame.srcdoc = '<p lang="ja">スキルを読み込めませんでした。</p>';
-        skillFrameLoaded = '';
-        skillFrameLoadedUrl = '';
-        return;
-      }
-      console.warn('skill simulator fetch failed, fallback to raw iframe src:', err);
+      console.warn('skill simulator load failed:', err);
+      skillFrameExpected = '';
       frame.removeAttribute('srcdoc');
-      frame.src = fullUrl;
-      skillFrameLoaded = stateKey;
-      skillFrameLoadedUrl = fullUrl;
+      error.hidden = false;
     } finally {
       skillFramePending = null;
     }
@@ -15496,7 +15548,7 @@ async function buildSkillSrcdoc(m, layout) {
   const necro = layout === SKILL_LAYOUTS.get('necro');
   const layoutRows = necro ? NECRO_AWAKENING_ROWS : layout ? MUSKET_AWAKENING_ROWS : '';
   const [res, canonnerRows] = await Promise.all([
-    fetch(fullUrl),
+    fetch(fullUrl, { signal: AbortSignal.timeout(20000) }),
     canonner ? buildCannonerSkillRows() : '',
   ]);
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${fullUrl}`);
@@ -15525,6 +15577,11 @@ async function buildSkillSrcdoc(m, layout) {
   (function () {
     var CHANNEL = ${JSON.stringify(SKILL_BRIDGE_CHANNEL)};
     var FILE = ${JSON.stringify(m.stateKey ?? m.file)};
+    if (window.skillScriptFailed || typeof JN === 'undefined' || typeof SS === 'undefined' ||
+        typeof SkillRefresh !== 'function' || typeof jQuery !== 'function') {
+      send('load-error');
+      return;
+    }
     var LAYOUT = ${JSON.stringify(layout)};
     var TRANS_TYPES = ${JSON.stringify(SKILL_TRANS_TYPE_IDS)};
     var TRANS_LEVELS = ${JSON.stringify(SKILL_TRANS_LEVEL_IDS)};
@@ -15644,6 +15701,11 @@ async function buildSkillSrcdoc(m, layout) {
 <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
 <link rel="stylesheet" href="${SOKOMIN_BASE}material.indigo-pink.min.css">
 <link rel="stylesheet" href="${SOKOMIN_BASE}styles.css">
+<script>
+  window.addEventListener('error', function (event) {
+    if (event.target instanceof HTMLScriptElement) window.skillScriptFailed = true;
+  }, true);
+<\/script>
 <script src="${SOKOMIN_BASE}design/jquery-3.4.1.min.js"><\/script>
 <script>var rswitch = true;<\/script>
 <script src="js2023/skill_${m.file}.js"><\/script>${m.isBack ? '' : ({ knight: KNIGHT_SKILL_NAMES, maid: MAID_SKILL_NAMES })[m.file] ?? ''}${layoutRows}${canonnerRows}
@@ -18134,6 +18196,7 @@ function bindSessionEvents() {
       const job = String(report.character.job || 'character').replace(/[\\/:*?"<>|]/g, '_');
       downloadCharacterReportXlsx(`character_report_${job}_Lv${report.character.level}_${ts}.xlsx`, report);
       setSessionStatus('Excelレポートのダウンロードを要求しました。保存状況はブラウザで確認してください。');
+      logWork('Excelレポートのダウンロードを要求しました');
     } catch (error) {
       console.warn('[ExcelReport] export failed:', error);
       setSessionStatus(`Excelレポート出力失敗: ${error?.message || error}`);
@@ -18157,6 +18220,7 @@ function bindSessionEvents() {
       const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
       downloadJsonFile(`character_session_${ts}.json`, data);
       setSessionStatus('JSONのダウンロードを要求しました。保存状況はブラウザで確認してください。');
+      logWork('JSONのダウンロードを要求しました');
     } catch (error) {
       setSessionStatus(`JSON出力失敗: ${error?.message || error}`);
     } finally {
@@ -18188,7 +18252,7 @@ function bindSessionEvents() {
   $('btn-load-file').addEventListener('click', () => {
     uploadJsonFile(async (data) => {
       try { validateSavedBuild(data); }
-      catch (err) { setSessionStatus('読込失敗: ' + err.message); return; }
+      catch (err) { logWork('ファイル読込失敗'); setSessionStatus('読込失敗: ' + err.message); return; }
       fillMissingEnemyInputs(data);
       if (historyBusy || fullBuildApplying) return logWork('ファイル読込・他の処理中のため中止');
       const wasSuppressed = suppressAutosave;
@@ -19122,6 +19186,7 @@ function bindBuildViews(showBuild, restored) {
   function switchView(view, manual = false) {
     const simple = view === 'simple';
     root.dataset.view = view;
+    syncViewHelp();
     $('quick-status').textContent = '';
     for (const mode of ['simple', 'full']) {
       $('view-' + mode).setAttribute('aria-pressed', String(mode === view));
@@ -27300,8 +27365,7 @@ async function main() {
   });
   const showBuild = bindFullBuildEvents();
   bindBuildViews(showBuild, !!auto);
-  $('work-log').addEventListener('toggle', showWorkEffects);
-  document.querySelector('[data-tab-btn="settings"]').addEventListener('click', () => queueMicrotask(showWorkEffects));
+  bindWorkLog();
   bindSessionHistory();
   document.documentElement.classList.remove('restoring');
 }
@@ -27344,7 +27408,7 @@ function bindEditInventoryEvents() {
     const inv = inventory.get(idx);
     if (!inv) return;
     if (e.shiftKey) {
-      inventory.remove(idx);
+      removeLoggedItem(idx);
       if (selectedInv?.inv === inv) selectedInv = null;
       if (editTargetSlotIdx === idx) {
         editTargetSlotIdx = -1;
@@ -28460,7 +28524,7 @@ function bindEditTabEvents() {
     if (!item || idx !== editTargetSlotIdx || inv !== inventory.get(idx)) return;
     const name = reportEquippedDisplayName(inv, item);
     if (!confirm('所持枠 ' + (idx + 1) + '「' + name + '」' + (inv.equippedSlot ? '（装備中）' : '') + 'を削除しますか？')) return;
-    inventory.remove(idx);
+    removeLoggedItem(idx);
     if (selectedInv?.inv === inv) selectedInv = null;
     editTargetSlotIdx = -1;
     await refreshEditUI();
@@ -28471,6 +28535,7 @@ function bindEditTabEvents() {
   if (btnApply) btnApply.addEventListener('click', async () => {
     try {
       if (!await applyEditToInv()) return;
+      logWork('所持枠' + (editTargetSlotIdx + 1) + 'のアイテムに強化内容を適用しました');
       btnApply.value = '適用しました';
       clearTimeout(btnApply.feedbackTimer);
       btnApply.feedbackTimer = setTimeout(() => { btnApply.value = '適用 (再計算)'; }, 1800);
