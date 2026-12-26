@@ -53,6 +53,9 @@
         .appraisal { max-width:820px; margin:auto; text-align:left; color:#28231e; }
         .appraisal p { margin:6px 0; line-height:1.55; }
         .appraisal .intro { margin-bottom:14px; }
+        .appraisal .searchBase { display:flex; align-items:center; gap:10px; margin-bottom:6px; white-space:nowrap; }
+        .appraisal #baseSearch { max-width:28em; }
+        .appraisal #breakdownMessage, .appraisal #wideBand { color:#8a3708; }
         .appraisal .setup { display:grid; grid-template-columns:1.1fr 2.2fr .55fr; gap:12px; }
         .appraisal label { display:block; min-width:0; font-weight:bold; }
         .appraisal select, .appraisal input { width:100%; min-width:0; box-sizing:border-box; color:#222; background:white; border:1px solid #aaa197; padding:6px; font:inherit; font-weight:normal; }
@@ -153,14 +156,17 @@
                 <div class="appraisal">
 <p class="intro">製錬なし・錬成枠未開放の装備が対象です。露店の出品価格の目安で、成約価格とは異なります。1本＝1億G。</p>
 <section class="entry" aria-label="鑑定する装備">
+    <label class="searchBase">ベース検索<input type="search" id="baseSearch" placeholder="装備名・部位で絞り込み" disabled></label>
+    <span id="matches" role="status" class="hint"></span>
     <div class="setup">
         <label>サーバー<select id="server"><option value="b">Bridgehead</option><option value="s">Strasserad</option><option value="v">Valutish</option></select></label>
         <label>ベース装備<select id="base"></select></label>
         <label>枠数<select id="count"></select></label>
     </div>
+    <p class="hint">少数＝この鯖で1〜2構成、出品なし＝0構成。どちらも同部位から推定します。</p>
     <p class="hint" id="source"></p>
     <label>近い出品例から始める（任意）<select id="preset"></select></label>
-    <p class="hint">ベースが3構成未満なら同部位を参照します。OPは同部位に出品例があり、3鯖で計5構成以上ある種類から選べます。</p>
+    <p class="hint">OPは同部位に出品例があり、3鯖で計5構成以上ある種類から選べます。</p>
     <p id="notice" role="status"></p>
     <button type="button" id="retry" hidden>再読み込み</button>
 </section>
@@ -171,6 +177,8 @@
         <div class="headline">推定出品価格 <strong id="price"></strong></div>
         <div id="band"></div>
         <span id="confidence"></span>
+        <span class="hint" id="levels">信頼度は中（最高）・低・参考の3段階です。</span>
+        <details id="wideBand" hidden><summary>ばらつきが大きいため参考値です。幅を見る</summary><p id="wideValues"></p></details>
         <p id="basis"></p>
         <p class="hint">出品価格の目安です。基本性能の個体差や売り手の事情でも価格は変わります。</p>
     </section>
@@ -182,14 +190,17 @@
     <input type="text" id="shareUrl" readonly hidden aria-label="共有用URL">
     <details id="breakdown">
         <summary>内訳を見る</summary>
+        <p id="breakdownMessage"></p>
+        <div id="breakdownBody">
         <p>土台価格に各OPと組み合わせの倍率を掛けると推定価格になります。表示は丸めているため、掛け算の結果には丸めの差が出ます。</p>
         <table id="table10"><thead><tr><th>項目</th><th>価格・倍率</th></tr></thead><tbody id="factors"></tbody></table>
         <p id="pairEffect"></p>
         <p>倍率は出品の傾向です。1倍未満でも、そのOPが弱いとは限りません。ほかのOPや出品者の違いで、補正値を下げた方が推定価格が上がる場合もあります。</p>
+        </div>
     </details>
     <details id="compare">
         <summary>1枠変えた場合と比べる（任意）</summary>
-        <p>変更する1枠だけを指定します。ほかの枠は上の入力に連動し、変更対象の枠を選び直すと元の値から始まります。</p>
+        <p>変更する1枠だけを指定します。ほかの枠は上の入力に連動し、変更対象の枠を選び直すと元の値から始まります。差額は表示した価格同士の引き算です。</p>
         <label>変更する枠<select id="target"></select></label>
         <div id="replacement"></div>
         <p id="difference" aria-live="polite"></p>
@@ -197,7 +208,7 @@
     <details id="method">
         <summary>集計方法と読み方</summary>
         <h2>価格の幅と信頼度</h2>
-        <p>同じベース・同じOP・同じ補正値の例がある場合は「中」、一致例がないときは「低」、別ベースや他鯖のOPを使う場合や観測範囲外は「参考」です。信頼度は出品例の近さを表します。</p>
+        <p>同じベース・同じOP・同じ補正値の例がある場合は「中」、一致例がないときは「低」、別ベースや他鯖のOPを使う場合や観測範囲外は「参考」です。信頼度は出品例の近さを表します。出品価格と成約価格は異なるため、最高でも「中」としています。</p>
         <p>検証時に推定と出品の高い方を低い方で割り、ずれを倍率にしました。鯖ごとに、小さい順で50％・70％・85％の位置の倍率を「中」「低」「参考」に使い、推定価格をその倍率で割った額から掛けた額までを表示します。個々の装備がその範囲で売れる確率を示すものではありません。</p>
         <p id="score"></p>
         <h2>ベース装備とOPの扱い</h2>
@@ -226,8 +237,11 @@
 'use strict';
 const links={"b": "appraisal-b.js?v=1285b334ff6305eb75ec78baf76b76b48841305a92bf327983880963ae519031", "s": "appraisal-s.js?v=f126caeb34af3f0f0b9600640d0e2f51feec447ef2e6ee9f70dc7131df01fd83", "v": "appraisal-v.js?v=9264eb4cf3949bd6ee1235f8a12b2e60c03680dbeceeec968ea62ab09b6f7bf2"}, data={};
 const el=id=>document.getElementById(id);
-const fmt=n=>Number(n.toPrecision(2)).toLocaleString('ja-JP',{maximumSignificantDigits:2});
-const money=n=>fmt(n)+'本';
+// Keep display prices in units of 10,000 G, including sub-ingot estimates.
+const rounded=n=>n<1?Math.round(Number(n.toPrecision(2))*10000):Math.round(Number(n.toPrecision(2)))*10000;
+const amount=n=>n%10000===0?(n/10000).toLocaleString('ja-JP')+'本':n.toLocaleString('ja-JP')+'万G';
+const money=n=>amount(rounded(n));
+const signed=n=>(n===0?'':n>0?'+':'−')+amount(Math.abs(n));
 const date=d=>d.slice(0,4)+'/'+d.slice(4,6)+'/'+d.slice(6);
 const label=(k,v)=>k.replace('◆',v);
 const opName=k=>k.replace(/\s*[+-]?◆％?$/,'').replace(/\s*\(％\)/g,'')+(k.includes('-◆')?'低下':'');
@@ -239,12 +253,14 @@ function fill(node,items,value){
     node.replaceChildren(...items.map(([v,t])=>new Option(t,v)));
     if(value!==undefined) node.value=String(value);
 }
-let m,baseId,group,options,slots=[],other,request=0;
+let m,baseId,group,options,slots=[],other,request=0,baseList=[],followTarget=false,manualTarget=false;
 const active=()=>slots.slice(0,Number(el('count').value));
 function predict(m,b,entries){
     const g=m.groups[b],w=m.w;
     if(!g || !Object.hasOwn(w,'b'+b) || !Object.hasOwn(w,'n'+entries.length))
-        return {error:'比較に必要な出品例が足りません。'};
+        return {error:'推定に必要な出品例が足りません。'};
+    const missing=entries.flatMap(([k],i)=>k?[]:['OP'+(i+1)]);
+    if(missing.length)return {error:missing.join('・')+'の種類を選んでください。'};
     const ops=Object.fromEntries(entries),keys=Object.keys(ops).sort();
     if(keys.length!==entries.length) return {error:'同じOPは1つだけ選んでください。'};
     const soil=Math.exp(m.avg+w['b'+b]+w['n'+keys.length]);
@@ -253,7 +269,7 @@ function predict(m,b,entries){
     for(const k of keys){
         if(!m.parts[g.part].includes(k)) return {error:'各枠のOPを選んでください。'};
         const v=ops[k],pool=m.pool[k],lo=pool[0],hi=pool.at(-1);
-        if(!Number.isFinite(v)||v<0) return {error:'各補正値に0以上の数値を入力してください。'};
+        if(!Number.isFinite(v)||v<=0) return {error:opName(k)+'の補正値に0より大きい数値を入力してください。'};
         if(v<lo-(hi-lo)||v>hi+(hi-lo)) return {error:opName(k)+'は観測範囲から離れすぎているため推定できません。'};
         outside ||= v<lo||v>hi;
         borrowed ||= !!m.shared[k];
@@ -279,8 +295,8 @@ function rangeText(k,v){
     const pool=m.pool[k],lo=pool[0],hi=pool.at(-1),u=unit(k);
     const extras=[];
     if(m.shared[k])extras.push('3鯖を参照');
-    if(v!==null && (v<lo||v>hi))extras.push('範囲外（外挿）');
-    else if(v!==null&&!pool.includes(v))extras.push('未出品値（内挿）');
+    if(v>0 && (v<lo||v>hi))extras.push('範囲外（外挿）');
+    else if(v>0&&!pool.includes(v))extras.push('未出品値（内挿）');
     return opName(k)+' ｜ '+lo+u+'〜'+hi+u+'（'+(m.shared[k]||m.freq[k])+'構成）'+extras.map(t=>'　'+t).join('');
 }
 function picker(item,i,compare=false){
@@ -291,7 +307,7 @@ function picker(item,i,compare=false){
     const available=options.filter(t=>!active().some(([a],j)=>j!==i&&a===t));
     fill(op,[['','OPを選択'],...available.map(t=>[t,opName(t)])],k);
     op.setAttribute('aria-label',title+' 種類');
-    input.type='number';input.min='0';input.step='any';input.inputMode='decimal';
+    input.type='number';input.step='any';input.inputMode='decimal';
     input.setAttribute('aria-label',title+' 補正値'+unit(k));input.value=v??'';input.disabled=!k;
     range.id=compare?'compareRange':'range'+i;input.setAttribute('aria-describedby',range.id);
     slot.append(title,op,input,unit(k),range);
@@ -302,18 +318,26 @@ function picker(item,i,compare=false){
     hint();
     op.onchange=()=>{
         const next=[op.value,null];
-        if(compare){other=next;renderCompare();}
+        if(compare){manualTarget=true;followTarget=false;other=next;renderCompare();}
         else{slots[i]=next;edit('',true);}
     };
     input.oninput=()=>{
         item[1]=Number.isFinite(input.valueAsNumber)?input.valueAsNumber:null;
         hint();
-        if(compare) comparePrice();
+        if(compare){manualTarget=true;followTarget=false;comparePrice();}
         else {
             clearPreset();
-            if(!el('compare').open)selectTarget();
+            if(i===Number(el('target').value)&&!manualTarget&&(followTarget||!el('compare').open)){
+                if(!predict(m,baseId,[item]).error || followTarget){
+                    other=[...item];
+                    renderCompare();
+                }
+            }
             render();
         }
+    };
+    if(!compare)input.onblur=()=>{
+        if(i===Number(el('target').value)&&!predict(m,baseId,[item]).error)followTarget=false;
     };
     return slot;
 }
@@ -327,10 +351,17 @@ function render(){
     const result=predict(m,baseId,active());
     el('factors').replaceChildren();
     for(const id of ['price','band','confidence','basis'])el(id).textContent='';
-    el('breakdown').hidden=el('share').disabled=!!result.error;
+    el('pairEffect').textContent='';
+    el('share').disabled=el('breakdownBody').hidden=!!result.error;
+    el('breakdownMessage').textContent=result.error||'';
+    el('wideBand').hidden=!!result.error||result.level!==2;
+    el('wideValues').textContent='';
+    el('levels').hidden=!!result.error;
     if(result.error){el('basis').textContent=result.error;comparePrice();return;}
     el('price').textContent='約'+money(result.value);
-    el('band').textContent='目安の幅　'+fmt(result.low)+'〜'+money(result.high);
+    const band='目安の幅　約'+money(result.low)+'〜'+money(result.high);
+    if(result.level===2)el('wideValues').textContent=band;
+    else el('band').textContent=band;
     el('confidence').textContent=result.badge;
     el('confidence').className=result.level?'caution':'';
     const ref=group.ref;
@@ -339,35 +370,39 @@ function render(){
     function row(text,n){
         const tr=el('factors').insertRow();tr.insertCell().textContent=text;tr.insertCell().textContent=n;
     }
-    row('土台　'+group.name+'・'+active().length+'枠',result.soil.toLocaleString('ja-JP',{maximumFractionDigits:2})+'本');
+    row('土台　'+group.name+'・'+active().length+'枠','約'+money(result.soil));
     for(const [text,n] of result.terms.concat(result.combos))row(text,'×'+n.toFixed(3));
     if(!result.combos.length)row('組み合わせの補正','適用なし');
     row('推定出品価格','約'+money(result.value));
-    const difference=result.value-result.terms.reduce((p,t)=>p*t[1],result.soil);
+    const difference=rounded(result.value)-rounded(result.terms.reduce((p,t)=>p*t[1],result.soil));
     el('pairEffect').textContent=result.combos.length?
-        '組み合わせの倍率をすべて1倍にした場合との差額は約'+(difference<0?'−':'+')+money(Math.abs(difference))+'です。':'';
+        '組み合わせの倍率をすべて1倍にした場合との差額は'+signed(difference)+'です。':'';
     comparePrice();
 }
 function comparePrice(){
     const i=Number(el('target').value);
     const a=predict(m,baseId,active()),b=predict(m,baseId,active().map((x,j)=>i===j?other:x));
-    if(a.error||b.error){el('difference').textContent=a.error||b.error;return;}
-    const diff=b.value-a.value;
-    el('difference').textContent='変更後 約'+money(b.value)+' ／ 差額 '+(diff===0?'0本':'約'+(diff>0?'+':'−')+money(Math.abs(diff)))+'　'+b.badge;
+    if(b.error){el('difference').textContent='変更後の装備　'+b.error;return;}
+    const delta=a.error?'元の装備を推定できると差額を表示します。':
+        '差額 '+signed(rounded(b.value)-rounded(a.value));
+    el('difference').textContent='変更後 約'+money(b.value)+' ／ '+delta+'　'+b.badge;
 }
 function renderCompare(){
     el('replacement').replaceChildren(picker(other,Number(el('target').value),true));
     comparePrice();
 }
 function selectTarget(){
-    other=[...active()[Number(el('target').value)]];renderCompare();
+    other=[...active()[Number(el('target').value)]];
+    manualTarget=false;
+    followTarget=!other[0]||!Number.isFinite(other[1])||other[1]<=0;
+    renderCompare();
 }
 function edit(preset='',keep=false){
     clearPreset();el('preset').value=preset;
     const i=Math.min(Number(el('target').value),active().length-1);
     el('slots').replaceChildren(...active().map((x,j)=>picker(x,j)));
     fill(el('target'),active().map(([k],j)=>[j,(j+1)+'枠目 '+opName(k)]),i);
-    if(keep&&el('compare').open&&other&&options.includes(other[0])&&!active().some(([k],j)=>i!==j&&k===other[0]))renderCompare();
+    if(keep&&!followTarget&&(manualTarget||el('compare').open)&&other&&options.includes(other[0])&&!active().some(([k],j)=>i!==j&&k===other[0]))renderCompare();
     else selectTarget();
     render();
 }
@@ -376,8 +411,19 @@ function example(i){
     el('count').value=slots.length;
     edit(String(i));
 }
+function normalizeName(text){
+    return text.normalize('NFKC').toLowerCase().replace(/\s/g,'').replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+96));
+}
+function filterBases(){
+    const q=normalizeName(el('baseSearch').value);
+    const hits=baseList.filter(([id,text])=>normalizeName(text).includes(q));
+    const list=hits.some(([id])=>id===baseId)?hits:[[baseId,'選択中　'+group.name],...hits];
+    fill(el('base'),list,baseId);
+    el('matches').textContent=q?(hits.length?hits.length+'件。ベース装備から選択してください。':'該当なし。検索語を変えてください。'):'';
+}
+el('baseSearch').oninput=filterBases;
 function setBase(b,reset=false){
-    baseId=b;group=m.groups[b];el('base').value=b;
+    baseId=b;group=m.groups[b];el('baseSearch').value='';filterBases();
     options=m.parts[group.part]||[];
     const max=Math.min(5,options.length);
     const count=Math.min(max,Number(el('count').value)||5);
@@ -410,7 +456,7 @@ function load(s){
 }
 async function server(reset=false,shared=null){
     const id=++request,s=el('server').value;
-    el('workspace').hidden=true;el('base').disabled=el('count').disabled=el('preset').disabled=true;
+    el('workspace').hidden=true;el('baseSearch').disabled=el('base').disabled=el('count').disabled=el('preset').disabled=true;
     el('source').textContent='相場を読み込んでいます…';el('notice').textContent='';
     el('retry').hidden=true;
     try{
@@ -422,10 +468,10 @@ async function server(reset=false,shared=null){
         el('source').textContent='相場を読み込めませんでした。';el('retry').hidden=false;return;
     }
     const list=Object.entries(m.groups).sort((a,b)=>b[1].n-a[1].n||a[1].name.localeCompare(b[1].name,'ja'));
-    fill(el('base'),list.map(([k,g])=>[k,g.name+'（'+g.part+' Lv'+g.lv+'）'+(g.n===0?' 出品なし':g.n<3?' 少数':'')]));
+    baseList=list.map(([k,g])=>[k,g.name+'（'+g.part+' Lv'+g.lv+'）'+(g.n===0?' 出品なし':g.n<3?' 少数':'')]);
     const score=m.score;
     el('score').textContent='12月15日までのデータで、12月16日以降の新規'+score.total+'構成のうち'+score.n+'構成を検証しました。推定と出品価格の差の絶対値を平均すると'+money(score.mae)+'です。ベース別中央値とも比較できた'+score.matched+'構成では、鑑定が'+money(score.model)+'、中央値が'+money(score.baseline)+'でした。';
-    el('base').disabled=el('count').disabled=false;
+    el('baseSearch').disabled=el('base').disabled=el('count').disabled=false;
     if(shared){
         const g=typeof shared.b==='string'&&Object.hasOwn(m.groups,shared.b)&&m.groups[shared.b];
         if(g&&Array.isArray(shared.o)&&shared.o.length>=1&&shared.o.length<=5&&
