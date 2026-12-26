@@ -4404,7 +4404,7 @@
                   <table class="form-table"><tbody>
                     <tr><td colspan="7" id="edit-target-info" class="tdtext"
                             style="padding:6px; color:#cbe79b; min-height:18px">
-                      (右のインベントリからアイテムをクリックで選択)
+                      (インベントリからアイテムを選択)
                     </td></tr>
                     <tr id="edit-target-actions" style="display:none">
                       <td colspan="7">
@@ -9291,7 +9291,7 @@ function buildItemDetailHtml(inv, rec, character) {
     if (def) {
       const valTxt = arcanaFormatValue(def, tierIdx);
       const tierTxt = ARCANA_TIER_LABELS[tierIdx] || '';
-      html += `<span class="idp-op is-base" style="border-left:2px solid #8f6acf; padding-left:4px">- ${esc(def.label)} <span style="color:#ffff00">${esc(valTxt)}</span> <span style="color:#a89eb3; font-size:11px">[${esc(tierTxt)}]</span> <span class="idp-ui-label">[ベース1]</span></span>`;
+      html += `<span class="idp-op is-base" style="border-left:2px solid #8f6acf; padding-left:4px">- ${esc(def.label.replace(/ \+%?$/, ''))} <span style="color:#ffff00">${esc(valTxt)}</span> <span style="color:#a89eb3; font-size:11px">[${esc(tierTxt)}]</span> <span class="idp-ui-label">[ベース1]</span></span>`;
     }
   }
 
@@ -9373,7 +9373,10 @@ function buildItemDetailHtml(inv, rec, character) {
   
   let statusLine = '';
   if (inv) {
-    if (inv.equippedSlot) statusLine = `装備中 (${inv.equippedSlot})`;
+    if (inv.equippedSlot) {
+      const label = reportEquipmentSlotEntries(character).find(([id]) => id === inv.equippedSlot)?.[1];
+      statusLine = label ? `装備中（${label}）` : '装備中';
+    }
     else if (!inv.canEquip) statusLine = `装着 NG: ${inv.mismatchReason || ''}`;
     else statusLine = 'インベントリ';
   }
@@ -10740,7 +10743,7 @@ async function recalcAllNow({ trialStat, trialValues = false, strict = false, pr
     const fr  = Math.floor(f.equipped['from' + r + 'DmgReduce'] || 0);
     if (vsPhysTds[i])   vsPhysTds[i].textContent   = (vsP >= 0 ? '+' : '') + vsP + '%';
     if (vsMagicTds[i])  vsMagicTds[i].textContent  = (vsM >= 0 ? '+' : '') + vsM + '%';
-    if (fromRaceTds[i]) fromRaceTds[i].textContent = (fr  >= 0 ? '-' : '+') + Math.abs(fr) + '%';
+    if (fromRaceTds[i]) fromRaceTds[i].textContent = (fr === 0 ? '' : fr > 0 ? '-' : '+') + Math.abs(fr) + '%';
   }
 
 
@@ -27517,7 +27520,7 @@ async function refreshEditUI() {
   const actions = document.getElementById('edit-target-actions');
   const sections = document.getElementById('edit-sections');
   if (editTargetSlotIdx < 0) {
-    if (info) info.textContent = '(右のインベントリからアイテムをクリックで選択)';
+    if (info) info.textContent = '(インベントリからアイテムを選択)';
     if (actions) actions.style.display = 'none';
     if (sections) sections.style.display = 'none';
     return;
