@@ -1833,6 +1833,30 @@
       #damage-result-mixed:not([hidden]) ~ details .damage-breakdown td.dbd-val { white-space: normal; }
     }
 
+    #damage-pin:not([hidden]) {
+      position: sticky; bottom: 0; z-index: 4;
+      display: grid; grid-template-columns: 1fr auto; align-items: center;
+      padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px));
+      border: 1px solid #987039; background: #180f05; color: #ffd070;
+      line-height: 1.5; overflow-wrap: anywhere;
+    }
+    #damage-pin-value { margin-left: 8px; font-size: 16px; color: #00ff66; font-variant-numeric: tabular-nums; }
+    #damage-pin-toggle, #damage-pin-extra { display: none; }
+    [data-tab="damage"]:has(#damage-pin:not([hidden])) :focus {
+      scroll-margin-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    }
+    @media (max-width: 700px) {
+      #damage-pin:not([hidden]) { padding: 0 8px env(safe-area-inset-bottom, 0px); }
+      #damage-pin-toggle {
+        display: block; min-height: 44px; padding: 0 8px; border: 0;
+        color: inherit; background: transparent; font: inherit; cursor: pointer;
+      }
+      #damage-pin-extra:not([hidden]) {
+        display: grid; grid-column: 1 / -1; grid-template-columns: auto 1fr;
+        gap: 4px 8px; padding: 6px 0; border-top: 1px solid #795629;
+      }
+      #damage-pin-extra b { text-align: right; color: #fff2bd; }
+    }
     .damage-expected, .damage-dps {
       margin-top: 6px; padding: 4px 6px;
       background: #120c04; border: 1px solid #443823;
@@ -5829,6 +5853,14 @@
               </details>
               </div>
 
+            </div>
+            <div id="damage-pin" hidden>
+              <div role="status"><span id="damage-pin-label"></span> <strong id="damage-pin-value"></strong></div>
+              <button type="button" id="damage-pin-toggle" aria-controls="damage-pin-extra" aria-expanded="false">内訳を開く</button>
+              <div id="damage-pin-extra" hidden>
+                <span id="damage-pin-first"></span><b id="damage-pin-first-value"></b>
+                <span id="damage-pin-second"></span><b id="damage-pin-second-value"></b>
+              </div>
             </div>
           </div>
 
@@ -28555,6 +28587,58 @@ function initEnhanceTab() {
 
   renderEditInventoryGrid().catch(() => {  });
 }
+
+function initDamagePin() {
+  const pin = $('damage-pin');
+  const pane = pin.closest('[data-tab]');
+  const toggle = $('damage-pin-toggle');
+  const extra = $('damage-pin-extra');
+  function expand(open) {
+    extra.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = open ? '内訳を閉じる' : '内訳を開く';
+  }
+  toggle.addEventListener('click', () => expand(extra.hidden));
+  toggle.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !extra.hidden) {
+      e.stopPropagation();
+      expand(false);
+    }
+  });
+  pane.addEventListener('focusin', e => {
+    if (!pin.contains(e.target) && !extra.hidden) expand(false);
+  });
+  new ResizeObserver(() => {
+    if (!toggle.offsetWidth && !extra.hidden) expand(false);
+  }).observe(toggle);
+
+  // Mirror the rendered result so formatting and damage units stay in sync.
+  function sync() {
+    const mixed = !$('damage-result-mixed').hidden;
+    const value = $(mixed ? 'dmg-mix-total-expected' : 'damage-expected-value').textContent;
+    pin.hidden = !value || value === '-';
+    if (pin.hidden) {
+      expand(false);
+      return;
+    }
+    const set = (id, text) => {
+      const node = $('damage-pin-' + id);
+      if (node.textContent !== text) node.textContent = text;
+    };
+    set('label', (mixed ? '直撃合計 ' : '') + $('damage-expected-label').textContent);
+    set('value', value);
+    set('first', mixed ? '物理' : $('dmg-rlabel-normal').textContent);
+    set('first-value', $(mixed ? 'dmg-mix-phys-expected' : 'dmg-r-normal').textContent);
+    set('second', mixed ? '直撃風' : $('damage-dps-label').textContent);
+    set('second-value', $(mixed ? 'dmg-mix-wind-expected' : 'damage-dps-value').textContent);
+  }
+  const observer = new MutationObserver(sync);
+  for (const id of ['damage-expected-single', 'damage-result-mixed', 'damage-dps-single', 'damage-result-tbody']) {
+    observer.observe($(id), {childList:true, subtree:true, attributeFilter:['hidden']});
+  }
+  sync();
+}
+initDamagePin();
 
 const startupReady = (isShareLink() ? openShareLink() : main());
 if (duelFrame) window.opponentReady = startupReady;
