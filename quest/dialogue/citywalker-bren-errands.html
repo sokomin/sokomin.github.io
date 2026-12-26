@@ -2,18 +2,190 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=960">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>オレの頼みを聞いて！のNPC会話　赤石の民衆</title>
   <meta name="description" content="「オレの頼みを聞いて！」のNPC会話。アウグスタのブレンから伝言を頼まれ、ヘグリッタ修道女と欲張りティロンを訪ねる場面を読めます。">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:regular,bold&amp;lang=en">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+  <link rel="stylesheet" href="https://sokomin.github.io/material.indigo-pink.min.css">
+  <link rel="stylesheet" href="../../styles.css">
   <link rel="stylesheet" href="reading.css">
+  <link rel="icon" href="../../design/RedStoneLogo.png">
+  <script src="../../design/jquery-3.4.1.min.js"></script>
+  <script>
+    function enter() {
+      if (window.event.keyCode === 13) {
+        var query = document.getElementById('search-field').value;
+        window.location.href = 'https://www.google.com/search?hq=inurl:sokomin.github.io&q=' + encodeURIComponent(query);
+      }
+    }
+  </script>
+
   <link rel="canonical" href="https://sokomin.github.io/quest/dialogue/citywalker-bren-errands.html" />
+<style>
+.quest-reading.branch-reader{max-width:66rem;margin:auto;line-height:1.75;letter-spacing:.012em;overflow-wrap:anywhere}
+.branch-reader .chapter{border-top:4px solid #336654;border-bottom:1px solid #c6d4cd;padding:1.4em .15em 1.2em;margin-bottom:1.5em}
+.branch-reader .chapter h1{font-size:clamp(1.75em,4vw,2.3em);padding:.25em 0 .35em;font-weight:750;letter-spacing:.02em}
+.branch-reader .chapter p,.branch-reader .scene .situation{font-size:1em;line-height:1.8;margin:0;color:#365048}
+.branch-reader .chapter .area{color:#62502d;font-size:.94em;font-weight:600}
+.branch-reader .level{display:inline-block;margin-right:.85em;color:#1d5947;font-variant-numeric:tabular-nums}
+.branch-reader .flow{display:grid;grid-template-columns:14.6em minmax(0,1fr);align-items:start;gap:1.6em}
+.branch-reader .scene-nav{position:sticky;top:.65rem;display:block;padding:0;margin:0;max-height:92vh;overflow-y:auto}
+.branch-reader .scene-nav strong{display:block;padding:0 .4em .55em;color:#345644}
+.branch-reader .scene-nav a{display:flex;gap:.5em;min-height:44px;align-items:center;padding:.45em .5em;border:none;border-bottom:1px solid #d5e0da;border-radius:0;box-sizing:border-box;font-weight:500;font-size:.94em;text-decoration:none;line-height:1.55}
+.branch-reader .scene-nav a:hover,.branch-reader .scene-nav a:focus-visible{background:#e6f2eb}
+.branch-reader .scene-nav b{flex:none;white-space:nowrap;font-size:.86em;color:#876228;font-variant-numeric:tabular-nums}
+.branch-reader .scene-nav a span{min-width:0}
+.branch-reader .scene{scroll-margin-top:.7em;margin-bottom:1.35em;padding:1.22em 1.3em;border:1px solid #c8d6cb;border-radius:.55em;background:#fff}
+.branch-reader .scene:target{outline:2px solid #3d7661;outline-offset:-1px}
+.branch-reader .scene .state{display:flex;align-items:center;gap:.6em;font-size:.86em;line-height:1.6;font-weight:bold;color:#28614d;margin-bottom:.35em}
+.branch-reader .scene .state span{font-variant-numeric:tabular-nums;border-right:1px solid #a1baae;padding-right:.6em}
+.branch-reader .scene.side .state{color:#875820}
+.branch-reader .scene h2{font-weight:700;font-size:1.32em;line-height:1.5;margin:0 0 .45em}
+.branch-reader .scene .situation{margin-bottom:.9em}
+.branch-reader .scene .meta{font-size:.9em;margin-bottom:.65em;line-height:1.55}
+.branch-reader .dialogue-window{max-width:none;font-size:1em;box-shadow:none}
+.branch-reader .dialogue-title{justify-content:space-between;padding:.65em 1em}
+.branch-reader .npc-role{font-variant-numeric:tabular-nums;font-size:.88em}
+.branch-reader .turn{scroll-margin-top:1em}
+.branch-reader .conversation .turn:target{background-color:#fff6d9}
+.branch-reader .choices li{font-size:1em;line-height:1.65}
+.branch-reader .choices li a{display:flex;align-items:center;min-height:44px;font-weight:600}
+.branch-reader .dialogue-actions{display:flex;flex-wrap:wrap;gap:.55em 1em;align-items:center;justify-content:space-between;border-radius:0 0 .5em .5em}
+.branch-reader .dialogue-actions a,.branch-reader .jump{display:inline-flex;box-sizing:border-box;align-items:center;min-height:44px;color:#204e41;font-size:.9em;font-weight:600;text-underline-offset:.24em}
+.branch-reader .dialogue-actions .return{color:#4b371d;background:transparent;padding:0 .15em;border:none;text-decoration:underline}
+.branch-reader .jump{margin-top:.5em}
+.branch-reader .turn .speaker{font-size:.9em}
+@media(max-width:800px){
+ .quest-reading.branch-reader{padding:.9rem;max-width:100%}
+ .branch-reader .flow{display:block}
+ .branch-reader .scene-nav{position:static;max-height:none;display:grid;grid-template-columns:1fr 1fr;gap:.12em .7em;margin-bottom:1.25em}
+ .branch-reader .scene-nav strong{grid-column:1/-1}
+ .branch-reader .scene-nav a{font-size:.84em}
+ .branch-reader .scene{padding:.9em}
+ .branch-reader .conversation{padding:0 .75em}
+ .branch-reader .dialogue-actions{gap:0;flex-direction:column;align-items:stretch}
+ .branch-reader .dialogue-actions a{justify-content:center}
+}
+@media(max-device-width:600px){
+ .quest-reading.branch-reader{font-size:1.1rem}
+ .branch-reader .dialogue-window{font-size:1em}
+ .branch-reader .dialogue-title{font-size:1em}
+}
+@media(max-width:355px){.branch-reader .scene-nav{grid-template-columns:1fr}}
+
+.branch-reader .summary{padding:.85em 1em;margin:0;line-height:1.85}
+.branch-reader .summary b{font-size:.82em;color:#826234;display:block}
+.branch-reader .scene-nav a span small{display:block;color:#7b5723;font-size:.85em}
+.branch-reader .dialogue-title{gap:.5em;flex-wrap:wrap}
+.branch-reader .dialogue-title .npc-role{white-space:nowrap}
+.branch-reader .jump{margin-right:1em}
+</style>
 </head>
 <body>
-  <main class="quest-reading">
-    <nav class="quest-crumb" aria-label="パンくず"><a href="../titlequest.html">称号クエスト一覧</a> › オレの頼みを聞いて！</nav>
-    <h1>オレの頼みを聞いて！のNPC会話</h1>
-    <nav class="scene-nav" aria-label="場面"><a href="#citywalker-bren-errands-11">アウグスタで受諾</a><a href="#citywalker-bren-errands-17">伝言</a><a href="#citywalker-bren-errands-20">伝言</a><a href="#citywalker-bren-errands-21">完了・次の町へ</a></nav>
-    <section class="scene" id="citywalker-bren-errands-11" tabindex="-1" aria-labelledby="citywalker-bren-errands-11-heading"><h2 id="citywalker-bren-errands-11-heading">アウグスタで受諾</h2><section class="dialogue-window" aria-label="ブレン"><h3 class="dialogue-title"><span class="npc">ブレン</span><span class="npc-role">NPC</span></h3><ol class="conversation" aria-label="アウグスタで受諾"><li class="turn screen-label">アウグスタで受諾</li><li class="turn"><p class="speaker">ブレン</p><blockquote>ヘヘッ！こんちはー！オレの名前は、ブレンさっ。キミ、足が速そうだから、ちょっとオレの頼みをきいてくれない？見ての通り、オレは子供だからさぁ、早く走ったり出来ないし。</blockquote><div class="choices"><span>選択肢</span><ol><li value="1">どんな頼みなの？</li></ol></div></li><li class="turn"><p class="speaker">ブレン</p><blockquote>まあ、大したことじゃないよ。いつもオレを可愛がってくださる ヘグリッタ修道女さまに感謝の言葉を伝えて、アウグスタ大聖堂の井戸で冷たい水を汲んでくるだけださ。</blockquote><div class="choices"><span>選択肢</span><ol><li value="1">それだけなの？</li></ol></div></li><li class="turn"><p class="speaker">ブレン</p><blockquote>いや～、その後で、共同墓地に行って、おじいちゃんのお墓が壊れたりしてないか確認してきて！あとね、あとね。ぶどう畑に行って、いつも自慢ばっかりしてる 欲張りティロンに、オレの言葉を伝えて。</blockquote><div class="choices"><span>選択肢</span><ol><li value="1">うーん･･･。なんだか、ややこしいなぁ？どんな言葉を伝えれば良いの？</li></ol></div></li><li class="turn"><p class="speaker">ブレン</p><blockquote>&#x27;よ～く聞け！これからは、後ろに気をつけて歩けよ！&#x27;って伝えてくれればオッケー。そしたら、またオレのところに戻って来てよね。キミなら、すっごい早く走れると思うんだ！だから、頼むよ～！ひたすら走って、走って、走ってくれれば良いから！分かった？ねえ、どう？手伝ってくれるでしょ～？</blockquote><div class="choices"><span>選択肢</span><ol><li value="1">手伝ってあげよう！</li><li value="2">ゴメン。今は、手伝ってあげられないよ～</li></ol></div></li><li class="turn"><p class="speaker">ブレン</p><blockquote>よーし！それじゃ、先に修女院に行って、ヘグリッタ修道女さまに、いつも可愛がってくださってありがとうございますって伝えてよね。そんなこと、恥ずかしくてオレから直接言えないもんっ。そしたら、アウグスタ大聖堂で空の小さなビンに水を入れる！次は墓地に行って、おじいちゃんのお墓が壊れてないか確認してよ。最後に、ぶどう畑に行って 欲張りティロンのやつにオレの言葉を伝えるんだよ！ぜーんぶ覚えた？</blockquote></li></ol><div class="dialogue-actions"><a class="return" href="../citywalker.html#npc-dialogue-title-citywalker-bren-errands-11">← この攻略箇所へ戻る</a></div></section></section><section class="scene" id="citywalker-bren-errands-17" tabindex="-1" aria-labelledby="citywalker-bren-errands-17-heading"><h2 id="citywalker-bren-errands-17-heading">伝言</h2><section class="dialogue-window" aria-label="ヘグリッタ修道女"><h3 class="dialogue-title"><span class="npc">ヘグリッタ修道女</span><span class="npc-role">NPC</span></h3><ol class="conversation" aria-label="伝言"><li class="turn screen-label">伝言</li><li class="turn"><p class="speaker">ヘグリッタ修道女</p><blockquote>あら･･････。ブレンですね！いつも、とんでもないイタズラばかりしてる子ですけど、本当は凄く優しい子なんですよ。</blockquote><div class="choices"><span>選択肢</span><ol><li value="1">ブレンに、いつも可愛がってくださってありがとうございます、という感謝の気持ちを伝えてほしいと言われました。</li></ol></div></li><li class="turn"><p class="speaker">ヘグリッタ修道女</p><blockquote>まあ、あの子が、感謝の言葉を！昨日も修女院で暴れてメチャメチャにしてくれたので、お仕置きで木から吊るしてみたのが効果あったみたいですね！</blockquote><div class="choices"><span>選択肢</span><ol><li value="1">･･････。</li></ol></div></li></ol><div class="dialogue-actions"><a class="return" href="../citywalker.html#npc-dialogue-title-citywalker-bren-errands-17">← この攻略箇所へ戻る</a></div></section></section><section class="scene" id="citywalker-bren-errands-20" tabindex="-1" aria-labelledby="citywalker-bren-errands-20-heading"><h2 id="citywalker-bren-errands-20-heading">伝言</h2><section class="dialogue-window" aria-label="欲張りティロン"><h3 class="dialogue-title"><span class="npc">欲張りティロン</span><span class="npc-role">NPC</span></h3><ol class="conversation" aria-label="伝言"><li class="turn screen-label">伝言</li><li class="turn"><p class="speaker">欲張りティロン</p><blockquote>あっ、ブレン君！？昨日の遊びも本当にすごく楽しかったよ！だけどさ、ブレン君のイタズラは、すごいヒドイんだ！昨日もね、ボクの腕をへし折ろうとしてさぁ！他の友達に、ボコボコにされたんだ。だけど、ブレン君は、面白い友達だよ！</blockquote><div class="choices"><span>選択肢</span><ol><li value="1">ブレンが、&#x27;よ～く聞け！これからは、後ろに気をつけて歩けよ！&#x27;って、伝えてくれと言われたよ。</li></ol></div></li><li class="turn"><p class="speaker">欲張りティロン</p><blockquote>後ろに気をつけて歩けって？あはははっ。ちっとも怖くないって伝えてよ！あとね、また殴られたければ、いつでもかかって来い！って伝えといてね！</blockquote><div class="choices"><span>選択肢</span><ol><li value="1">･･････。</li></ol></div></li><li class="turn"><p class="speaker">欲張りティロン</p><blockquote>でも、もしブレン君が、またボクに、ひど～いイタズラをしたら、絶対許さないんだ！この言葉も一緒に伝えてね！</blockquote></li></ol><div style="border-top:1px solid #c8d6cb;padding:.7em 1em"><strong>同じ依頼での会話</strong><p style="margin:.3em 0">進行状況や選択によって返答が変わります。</p></div><ul class="conversation"><li class="turn"><blockquote>こんにちはっ！ボクは、良い子のティロンだよ。</blockquote></li></ul><div class="dialogue-actions"><a class="return" href="../citywalker.html#npc-dialogue-title-citywalker-bren-errands-20">← この攻略箇所へ戻る</a></div></section></section><section class="scene" id="citywalker-bren-errands-21" tabindex="-1" aria-labelledby="citywalker-bren-errands-21-heading"><h2 id="citywalker-bren-errands-21-heading">完了・次の町へ</h2><section class="dialogue-window" aria-label="ブレン"><h3 class="dialogue-title"><span class="npc">ブレン</span><span class="npc-role">NPC</span></h3><ol class="conversation" aria-label="完了・次の町へ"><li class="turn screen-label">完了・次の町へ</li><li class="turn"><p class="speaker">ブレン</p><blockquote>ようっ！帰って来たね！思ったよりも早かったじゃん！ヘヘッ！</blockquote><div class="choices"><span>選択肢</span><ol><li value="1">ヘグリッタ修道女さまが、ありがとうって言っていたよ。</li></ol></div></li><li class="turn"><p class="speaker">ブレン</p><blockquote>さっすが～！やったぁ！これで冷たい水を飲むことができる！ヘヘッ～！</blockquote><div class="choices"><span>選択肢</span><ol><li value="1">あと、おじいさんのお墓は壊れてなかったし、きれいだったよ。</li></ol></div></li><li class="turn"><p class="speaker">ブレン</p><blockquote>あ～、良かった！おじいちゃんが死んじゃってから、もう一週間なんだよ！</blockquote><div class="choices"><span>選択肢</span><ol><li value="1">えーっと。最後に、欲張りティロンが言っていたよ。&#x27;また殴られたければ、いつでもかかって来い！&#x27;だって。</li></ol></div></li><li class="turn"><p class="speaker">ブレン</p><blockquote>チェッ！欲張りティロンのヤツ！必ず仇を討ってやるぞぉ～！とにかく、オレが頼んだこと、ぜ～んぶやってくれてありがとう！これ、オレの頼みを聞いてくれたお礼だよ！</blockquote><div class="choices"><span>選択肢</span><ol><li value="1">私が手伝えそうな人を他に知っているかな？</li></ol></div></li><li class="turn"><p class="speaker">ブレン</p><blockquote>ん～、港街ブリッジヘッドの ウィルモアおじさんが、すごく忙しいって言ってたよ！忙しいから、きっと色々手伝えることがあるんじゃない？もっと立派な大人になったら、ウィルモアおじさんのところに行ってみると良いよ！ヘヘッ！</blockquote></li></ol><div style="border-top:1px solid #c8d6cb;padding:.7em 1em"><strong>同じ依頼での会話</strong><p style="margin:.3em 0">進行状況や選択によって返答が変わります。</p></div><ul class="conversation"><li class="turn"><blockquote>冷たい水を汲むためのオレの小さなビンを持って行くんだってば！カバンの中をキレイにしてきて！</blockquote></li><li class="turn"><blockquote>チェッ～！大人のくせに、たったこれだけの仕事で、弱音を吐くのかよ？</blockquote></li><li class="turn"><blockquote>神聖都市アウグスタは、本当に広いんだ！アウグスタをよく分からないなら、あっちこっち歩き回って、よ～く周りを見ると良いよ！</blockquote></li><li class="turn"><blockquote>ちゃんと自分の足で走ってきてって言ったじゃん！大人は、たったこれだけの仕事も、楽しようとしちゃうわけ？もうっ、走る気になったら、また来てよね！</blockquote></li><li class="turn"><blockquote>オレの頼んだ仕事が、全部終わらせたから遊んでるわけ？</blockquote></li><li class="turn"><blockquote>オレの仕事は、自分の足であっちこっち走り回って解決してって言ったじゃん！すぐに楽しようとして～！もう頼まないよっ！</blockquote></li></ul><div class="dialogue-actions"><a class="return" href="../citywalker.html#npc-dialogue-title-citywalker-bren-errands-21">← この攻略箇所へ戻る</a></div></section></section>
-  </main>
+  <div class="mdl-layout mdl-js-layout mdl-layout--fixed-header">
+            <a name="container"></a>
+            <div class="android-header mdl-layout__header mdl-layout__header--waterfall">
+                <div class="mdl-layout__header-row">
+                    <span class="android-title mdl-layout-title">
+                        <a href="https://sokomin.github.io/index.html">
+                            <img class="android-logo-image" src="../../design/logo3.png">
+                        </a>
+                    </span>
+                    <!-- Add spacer, to align navigation to the right in desktop -->
+                    <div class="android-header-spacer mdl-layout-spacer"></div>
+                    <div class="android-search-box mdl-textfield mdl-js-textfield mdl-textfield--expandable mdl-textfield--floating-label mdl-textfield--align-right mdl-textfield--full-width">
+                        <label class="mdl-button mdl-js-button mdl-button--icon" for="search-field">
+                            <i class="material-icons">search</i>
+                        </label>
+                        <div class="mdl-textfield__expandable-holder">
+                            <input
+                                placeholder="サイト内検索(Enterで実行)"
+                                class="mdl-textfield__input"
+                                type="text"
+                                onkeypress="enter();"
+                                id="search-field"
+                            >
+                        </div>
+                    </div>
+                    <!-- Navigation -->
+                    <div class="android-navigation-container">
+                        <nav class="android-navigation mdl-navigation">
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/index.html">ホーム</a>
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/calculator.html">計算機</a>
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/history.html">赤石史</a>
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/link.html">リンク</a>
+                        </nav>
+                    </div>
+                    <span class="android-mobile-title mdl-layout-title">
+                        <a href="https://sokomin.github.io/index.html">
+                            <img class="android-logo-image" src="../../design/logo3.png">
+                        </a>
+                    </span>
+                    <button class="android-more-button mdl-button mdl-js-button mdl-button--icon mdl-js-ripple-effect" id="more-button">
+                        <i class="material-icons">more_vert</i>
+                    </button>
+                    <ul class="mdl-menu mdl-js-menu mdl-menu--bottom-right mdl-js-ripple-effect" for="more-button">
+                        <li class="mdl-menu__item">
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/calculator.html">計算機</a>
+                        </li>
+                        <li class="mdl-menu__item">
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/history.html">赤石史</a>
+                        </li>
+                        <li disabled class="mdl-menu__item">
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/link.html">リンク</a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+            <div class="android-drawer mdl-layout__drawer">
+                <span class="mdl-layout-title">
+                    <h2>メニュー</h2>
+                </span>
+                <nav class="mdl-navigation">
+                    <a class="mdl-navigation__link sokomin-layout-item" href="../../item/item.html">
+                        <strong>アイテム</strong>
+                    </a>
+                    <a class="mdl-navigation__link sokomin-layout-skill" href="../../skill/skill.html">
+                        <strong>スキル</strong>
+                    </a>
+                    <a class="mdl-navigation__link sokomin-layout-pt" href="../../monster/monster.html">
+                        <strong>モンスター</strong>
+                    </a>
+                    <a class="mdl-navigation__link sokomin-layout-pt" href="../../secret/secret.html">
+                        <strong>ダンジョン</strong>
+                    </a>
+                    <a class="mdl-navigation__link sokomin-layout-quest" href="../../quest/quest.html">
+                        <strong>クエスト</strong>
+                    </a>
+                    <a class="mdl-navigation__link sokomin-layout-guild" href="../../guild/guild.html">
+                        <strong>ギルド</strong>
+                    </a>
+                    <a class="mdl-navigation__link sokomin-layout-friend" href="../../korea/korea-update.html">
+                        <strong>韓国情報</strong>
+                    </a>
+                    <a class="mdl-navigation__link sokomin-layout-info" href="../../information/information.html">
+                        <strong>雑学</strong>
+                    </a>
+                </nav>
+            </div>
+            
+    <div class="android-large-table mdl-layout__content quest-reading-layout" data-first-view>
+      <nav class="quest-crumb" style="text-align:left;margin:8px 12px;padding:0" data-breadcrumb aria-label="パンくず"><a href="../../index.html">トップ</a> ＞ <a href="../quest.html">クエスト</a> ＞ <a href="../titlequest.html">称号クエスト一覧</a> › <span aria-current="page">オレの頼みを聞いて！のNPC会話</span></nav>
+<div class="main-background mdl-typography--text-center korea-content"><main class="quest-reading branch-reader" id="contents"><header class="chapter"><h1>オレの頼みを聞いて！のNPC会話</h1><p>4場面　22発話　ブレン ・ ヘグリッタ修道女 ・ 欲張りティロン</p></header>
+<div class="flow"><nav class="scene-nav" aria-label="場面"><strong>場面を選ぶ</strong><a href="#citywalker-bren-errands-11"><b>01</b><span>アウグスタで受諾</span></a><a href="#citywalker-bren-errands-17"><b>02</b><span>伝言</span></a><a href="#citywalker-bren-errands-20"><b>03</b><span>伝言</span></a><a href="#citywalker-bren-errands-21"><b>04</b><span>完了・次の町へ</span></a></nav><div><section class="scene" id="citywalker-bren-errands-11" tabindex="-1" aria-labelledby="citywalker-bren-errands-11-heading"><h2 id="citywalker-bren-errands-11-heading">アウグスタで受諾</h2><section class="dialogue-window" aria-label="ブレン"><h3 class="dialogue-title"><span class="npc">ブレン</span><span class="npc-role">NPC</span></h3><ol class="conversation" aria-label="アウグスタで受諾"><li class="turn screen-label">アウグスタで受諾</li><li class="turn"><p class="speaker">ブレン</p><blockquote>ヘヘッ！こんちはー！オレの名前は、ブレンさっ。キミ、足が速そうだから、ちょっとオレの頼みをきいてくれない？見ての通り、オレは子供だからさぁ、早く走ったり出来ないし。</blockquote><div class="choices"><span>選択肢</span><ol><li value="1">どんな頼みなの？</li></ol></div></li><li class="turn"><p class="speaker">ブレン</p><blockquote>まあ、大したことじゃないよ。いつもオレを可愛がってくださる ヘグリッタ修道女さまに感謝の言葉を伝えて、アウグスタ大聖堂の井戸で冷たい水を汲んでくるだけださ。</blockquote><div class="choices"><span>選択肢</span><ol><li value="1">それだけなの？</li></ol></div></li><li class="turn"><p class="speaker">ブレン</p><blockquote>いや～、その後で、共同墓地に行って、おじいちゃんのお墓が壊れたりしてないか確認してきて！あとね、あとね。ぶどう畑に行って、いつも自慢ばっかりしてる 欲張りティロンに、オレの言葉を伝えて。</blockquote><div class="choices"><span>選択肢</span><ol><li value="1">うーん･･･。なんだか、ややこしいなぁ？どんな言葉を伝えれば良いの？</li></ol></div></li><li class="turn"><p class="speaker">ブレン</p><blockquote>&#x27;よ～く聞け！これからは、後ろに気をつけて歩けよ！&#x27;って伝えてくれればオッケー。そしたら、またオレのところに戻って来てよね。キミなら、すっごい早く走れると思うんだ！だから、頼むよ～！ひたすら走って、走って、走ってくれれば良いから！分かった？ねえ、どう？手伝ってくれるでしょ～？</blockquote><div class="choices"><span>選択肢</span><ol><li value="1">手伝ってあげよう！</li><li value="2">ゴメン。今は、手伝ってあげられないよ～</li></ol></div></li><li class="turn"><p class="speaker">ブレン</p><blockquote>よーし！それじゃ、先に修女院に行って、ヘグリッタ修道女さまに、いつも可愛がってくださってありがとうございますって伝えてよね。そんなこと、恥ずかしくてオレから直接言えないもんっ。そしたら、アウグスタ大聖堂で空の小さなビンに水を入れる！次は墓地に行って、おじいちゃんのお墓が壊れてないか確認してよ。最後に、ぶどう畑に行って 欲張りティロンのやつにオレの言葉を伝えるんだよ！ぜーんぶ覚えた？</blockquote></li></ol><div class="dialogue-actions"><a class="return" href="../citywalker.html#npc-dialogue-title-citywalker-bren-errands-11">← この攻略箇所へ戻る</a></div></section></section><section class="scene" id="citywalker-bren-errands-17" tabindex="-1" aria-labelledby="citywalker-bren-errands-17-heading"><h2 id="citywalker-bren-errands-17-heading">伝言</h2><section class="dialogue-window" aria-label="ヘグリッタ修道女"><h3 class="dialogue-title"><span class="npc">ヘグリッタ修道女</span><span class="npc-role">NPC</span></h3><ol class="conversation" aria-label="伝言"><li class="turn screen-label">伝言</li><li class="turn"><p class="speaker">ヘグリッタ修道女</p><blockquote>あら･･････。ブレンですね！いつも、とんでもないイタズラばかりしてる子ですけど、本当は凄く優しい子なんですよ。</blockquote><div class="choices"><span>選択肢</span><ol><li value="1">ブレンに、いつも可愛がってくださってありがとうございます、という感謝の気持ちを伝えてほしいと言われました。</li></ol></div></li><li class="turn"><p class="speaker">ヘグリッタ修道女</p><blockquote>まあ、あの子が、感謝の言葉を！昨日も修女院で暴れてメチャメチャにしてくれたので、お仕置きで木から吊るしてみたのが効果あったみたいですね！</blockquote><div class="choices"><span>選択肢</span><ol><li value="1">･･････。</li></ol></div></li></ol><div class="dialogue-actions"><a class="return" href="../citywalker.html#npc-dialogue-title-citywalker-bren-errands-17">← この攻略箇所へ戻る</a></div></section></section><section class="scene" id="citywalker-bren-errands-20" tabindex="-1" aria-labelledby="citywalker-bren-errands-20-heading"><h2 id="citywalker-bren-errands-20-heading">伝言</h2><section class="dialogue-window" aria-label="欲張りティロン"><h3 class="dialogue-title"><span class="npc">欲張りティロン</span><span class="npc-role">NPC</span></h3><ol class="conversation" aria-label="伝言"><li class="turn screen-label">伝言</li><li class="turn"><p class="speaker">欲張りティロン</p><blockquote>あっ、ブレン君！？昨日の遊びも本当にすごく楽しかったよ！だけどさ、ブレン君のイタズラは、すごいヒドイんだ！昨日もね、ボクの腕をへし折ろうとしてさぁ！他の友達に、ボコボコにされたんだ。だけど、ブレン君は、面白い友達だよ！</blockquote><div class="choices"><span>選択肢</span><ol><li value="1">ブレンが、&#x27;よ～く聞け！これからは、後ろに気をつけて歩けよ！&#x27;って、伝えてくれと言われたよ。</li></ol></div></li><li class="turn"><p class="speaker">欲張りティロン</p><blockquote>後ろに気をつけて歩けって？あはははっ。ちっとも怖くないって伝えてよ！あとね、また殴られたければ、いつでもかかって来い！って伝えといてね！</blockquote><div class="choices"><span>選択肢</span><ol><li value="1">･･････。</li></ol></div></li><li class="turn"><p class="speaker">欲張りティロン</p><blockquote>でも、もしブレン君が、またボクに、ひど～いイタズラをしたら、絶対許さないんだ！この言葉も一緒に伝えてね！</blockquote></li></ol><div style="border-top:1px solid #c8d6cb;padding:.7em 1em"><strong>同じ依頼での会話</strong><p style="margin:.3em 0">進行状況や選択によって返答が変わります。</p></div><ul class="conversation"><li class="turn"><blockquote>こんにちはっ！ボクは、良い子のティロンだよ。</blockquote></li></ul><div class="dialogue-actions"><a class="return" href="../citywalker.html#npc-dialogue-title-citywalker-bren-errands-20">← この攻略箇所へ戻る</a></div></section></section><section class="scene" id="citywalker-bren-errands-21" tabindex="-1" aria-labelledby="citywalker-bren-errands-21-heading"><h2 id="citywalker-bren-errands-21-heading">完了・次の町へ</h2><section class="dialogue-window" aria-label="ブレン"><h3 class="dialogue-title"><span class="npc">ブレン</span><span class="npc-role">NPC</span></h3><ol class="conversation" aria-label="完了・次の町へ"><li class="turn screen-label">完了・次の町へ</li><li class="turn"><p class="speaker">ブレン</p><blockquote>ようっ！帰って来たね！思ったよりも早かったじゃん！ヘヘッ！</blockquote><div class="choices"><span>選択肢</span><ol><li value="1">ヘグリッタ修道女さまが、ありがとうって言っていたよ。</li></ol></div></li><li class="turn"><p class="speaker">ブレン</p><blockquote>さっすが～！やったぁ！これで冷たい水を飲むことができる！ヘヘッ～！</blockquote><div class="choices"><span>選択肢</span><ol><li value="1">あと、おじいさんのお墓は壊れてなかったし、きれいだったよ。</li></ol></div></li><li class="turn"><p class="speaker">ブレン</p><blockquote>あ～、良かった！おじいちゃんが死んじゃってから、もう一週間なんだよ！</blockquote><div class="choices"><span>選択肢</span><ol><li value="1">えーっと。最後に、欲張りティロンが言っていたよ。&#x27;また殴られたければ、いつでもかかって来い！&#x27;だって。</li></ol></div></li><li class="turn"><p class="speaker">ブレン</p><blockquote>チェッ！欲張りティロンのヤツ！必ず仇を討ってやるぞぉ～！とにかく、オレが頼んだこと、ぜ～んぶやってくれてありがとう！これ、オレの頼みを聞いてくれたお礼だよ！</blockquote><div class="choices"><span>選択肢</span><ol><li value="1">私が手伝えそうな人を他に知っているかな？</li></ol></div></li><li class="turn"><p class="speaker">ブレン</p><blockquote>ん～、港街ブリッジヘッドの ウィルモアおじさんが、すごく忙しいって言ってたよ！忙しいから、きっと色々手伝えることがあるんじゃない？もっと立派な大人になったら、ウィルモアおじさんのところに行ってみると良いよ！ヘヘッ！</blockquote></li></ol><div style="border-top:1px solid #c8d6cb;padding:.7em 1em"><strong>同じ依頼での会話</strong><p style="margin:.3em 0">進行状況や選択によって返答が変わります。</p></div><ul class="conversation"><li class="turn"><blockquote>冷たい水を汲むためのオレの小さなビンを持って行くんだってば！カバンの中をキレイにしてきて！</blockquote></li><li class="turn"><blockquote>チェッ～！大人のくせに、たったこれだけの仕事で、弱音を吐くのかよ？</blockquote></li><li class="turn"><blockquote>神聖都市アウグスタは、本当に広いんだ！アウグスタをよく分からないなら、あっちこっち歩き回って、よ～く周りを見ると良いよ！</blockquote></li><li class="turn"><blockquote>ちゃんと自分の足で走ってきてって言ったじゃん！大人は、たったこれだけの仕事も、楽しようとしちゃうわけ？もうっ、走る気になったら、また来てよね！</blockquote></li><li class="turn"><blockquote>オレの頼んだ仕事が、全部終わらせたから遊んでるわけ？</blockquote></li><li class="turn"><blockquote>オレの仕事は、自分の足であっちこっち走り回って解決してって言ったじゃん！すぐに楽しようとして～！もう頼まないよっ！</blockquote></li></ul><div class="dialogue-actions"><a class="return" href="../citywalker.html#npc-dialogue-title-citywalker-bren-errands-21">← この攻略箇所へ戻る</a></div></section></section>
+  </div></div></main>
+        <footer class="android-footer mdl-mega-footer">
+                        <font color="red">当サイトで利用している画像及びデータは、L&K Co., Ltd.に帰属します。
+                            <br>
+                            許可無くご利用又は転用する事は出来ませんので、予めご了承下さい。
+                            <br>
+                        </font>
+                        © L&K Co., Ltd. All Rights Reserved.<br>
+                    </footer>
+      </div>
+    </div>
+    <script src="https://sokomin.github.io/material.min.js"></script>
+  </div>
 </body>
 </html>
