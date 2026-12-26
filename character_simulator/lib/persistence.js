@@ -613,19 +613,20 @@ export function sessionJsonText(data) {
 }
 
 
-export function uploadJsonFile(callback) {
+export function uploadJsonFile(callback, onStop = () => {}) {
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = '.json,application/json';
   input.hidden = true;
   document.body.appendChild(input);
   const cleanup = () => input.remove();
-  input.addEventListener('cancel', cleanup, { once: true });
+  input.addEventListener('cancel', () => { cleanup(); onStop('cancel'); }, { once: true });
   input.addEventListener('change', (e) => {
     const f = e.target.files && e.target.files[0];
     cleanup();
-    if (!f) return;
+    if (!f) return onStop('cancel');
     if (f.size > SESSION_UPLOAD_MAX_BYTES) {
+      onStop('error');
       alert(`ファイルが大きすぎます。上限は ${SESSION_UPLOAD_MAX_BYTES / MIB} MiB です。`);
       return;
     }
@@ -638,11 +639,12 @@ export function uploadJsonFile(callback) {
         validateSessionData(data);
         await callback(data);
       } catch (err) {
+        onStop('error');
         alert('セッション読込エラー: ' + (err && err.message ? err.message : err));
       }
     };
-    reader.onerror = () => alert('セッションファイルを読み込めませんでした。');
+    reader.onerror = () => { onStop('error'); alert('セッションファイルを読み込めませんでした。'); };
     reader.readAsText(f);
   });
-  try { input.click(); } catch (error) { cleanup(); throw error; }
+  try { input.click(); } catch (error) { cleanup(); onStop('error'); throw error; }
 }

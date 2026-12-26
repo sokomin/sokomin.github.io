@@ -85,6 +85,8 @@ export function computeAbilities(character, finalStats, equippedItems, loader) {
 
   return {
     hpMax,
+    hpMaxRaw,
+    hpCap: numOrZero(eq.setHpFixed) > 0 ? null : hpCap,
     cpMax,
     atkMin,
     atkMax,

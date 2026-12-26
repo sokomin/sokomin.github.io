@@ -180,6 +180,10 @@
     }
     
     .sim-stat-input { color: #f8f000; }
+    #work-log { margin: 8px 0; line-height: 1.6; overflow-wrap: anywhere; }
+    #work-log summary { color: #ffe895; padding: 10px 0; cursor: pointer; }
+    #work-log ol, #work-log ul { margin: 4px 0 10px; padding-left: 2.5em; }
+    #work-log ol { max-height: 12em; overflow: auto; }
     #grace-panel { font-size:12px; line-height:1.65; padding:4px 0; }
     #grace-panel label { display:inline-block; margin-right:4px; }
     #grace-panel output { display:block; white-space:pre-line; color:#ffe895; margin:3px 0; }
@@ -197,6 +201,13 @@
     .sim-kv-grid, .sim-stat-grid, .sim-detail-grid {
       display: grid; gap: 1px; background: #8b6a28; border: 1px solid #8b6a28;
     }
+    #ability-goals { margin-top:5px; font-size:12px; line-height:1.6; color:#ddd; }
+    #ability-goals summary { cursor:pointer; color:#f2d58b; }
+    #ability-goals label { display:grid; grid-template-columns:1fr minmax(0, 45%); align-items:center; border-top:1px solid #493b26; padding:5px 0; }
+    #ability-goals input { width:100%; min-width:0; box-sizing:border-box; }
+    #ability-goals span { grid-column:1/-1; overflow-wrap:anywhere; }
+    #ability-goals .gap { color:#ffbf88; }
+    #ability-goals .excess { color:#93d9ff; }
     .sim-kv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .sim-stat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .sim-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1752,6 +1763,13 @@
     }
     .damage-input-table input.is-auto { background: #1a2010; color: #6cc270; }
 
+    .damage-units { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);
+      margin:6px 0; gap:1px; overflow-wrap:anywhere; line-height:1.5; }
+    .damage-units:empty { display:none; }
+    .damage-units > * { padding:3px 5px; background:#302314; margin:0; }
+    .damage-units dt { color:#f4dda9; }
+    .damage-units dd { color:#ffda88; text-align:right; font-variant-numeric:tabular-nums; }
+    #hunt-review, #damage-output-panel { min-width:0; overflow-wrap:anywhere; }
     .damage-result-table { width: 100%; border-collapse: collapse; font-size: 12px; }
     .damage-result-table th,
     .damage-result-table td { padding: 2px 4px; border: 1px solid #5b3d12; }
@@ -3296,6 +3314,10 @@
                 <div class="sim-kv"><span class="sim-kv-name" id="ab-cp-label">CP</span><span class="sim-kv-value" id="ab-cp">-</span></div>
                 <div class="sim-kv"><span class="sim-kv-name">防御力</span><span class="sim-kv-value" id="ab-def">-</span></div>
               </div>
+              <details id="ability-goals">
+                <summary>目標不足と上限超過</summary>
+                目標は任意です。空欄で解除できます。目標との差は有効値で、上限超過は生値で計算します。
+              </details>
             </div>
           </section>
 
@@ -4291,6 +4313,20 @@
                     <button id="btn-clear-session" style="background:linear-gradient(#a02020,#5e0808)" title="現在の構成と自動・手動保存を消去">🗑 全消去</button>
                     <span id="session-status" style="margin-left:auto; font-size:11px; color:#a08858"></span>
                   </div>
+                  <details id="work-log">
+                    <summary>作業ログ</summary>
+                    <strong>操作履歴</strong>（新しい順・直近50件・再読み込みで消去）
+                    <ol reversed id="work-events" aria-label="操作履歴"></ol>
+                    <strong>計算への反映状況</strong>
+                    <ul>
+                      <li id="work-titles"></li>
+                      <li id="work-grace"></li>
+                      <li>種族補正は種族別の表に表示します。通常のダメージ計算では敵の種族で補正を自動選択しません。対人戦の自動取得には人間型の値を使います。</li>
+                      <li>スキルシミュレーターの振り分けは育成の試算です。本体のLvやダメージ計算の基礎SLvは変わりません。超越スキルの補正は本体の計算に使います。</li>
+                      <li id="work-skill"></li>
+                      <li>クリーチャーの理論編成は試算専用です。本体には装着中の編成を使います。</li>
+                    </ul>
+                  </details>
                   <div id="json-text-panel" hidden>
                     <label for="session-json-text">現在の構成の保存用JSON（読み取り専用）</label>
                     <textarea id="session-json-text" readonly style="width:100%;height:180px"></textarea>
@@ -5662,6 +5698,7 @@
               <div class="damage-results">
               <div class="damage-panel" id="damage-output-panel">
                 <h4>予測ダメージ</h4>
+                <dl class="damage-units" id="damage-units"></dl>
                 <table class="damage-result-table" id="damage-result-single">
                   <thead>
                     <tr><th>種別</th><th id="damage-single-column">1回の使用ダメージ（全HIT）</th></tr>
@@ -6157,7 +6194,7 @@
     "./lib/market_shop_search_ui.js": "./lib/market_shop_search_ui.js?v=df0f48dacc5e",
     "./lib/inventory.js": "./lib/inventory.js?v=acf8d88b7f3f",
     "./lib/inventory_view.js": "./lib/inventory_view.js?v=719f4910a2f0",
-    "./lib/persistence.js": "./lib/persistence.js?v=f1052f4aa83f",
+    "./lib/persistence.js": "./lib/persistence.js?v=be7156880f0a",
     "./lib/stat_aggregator.js": "./lib/stat_aggregator.js?v=7239d80c5d57",
     "./lib/op_convert.js": "./lib/op_convert.js?v=e105e92c675d",
     "./lib/req_lv.js": "./lib/req_lv.js?v=c19b1b4ef840",
@@ -6170,7 +6207,7 @@
 }
 </script>
 <script type="module">
-import { createHunt } from './lib/hunt95.js?v=36576d7a';
+import { createHunt, renderDamageUnits } from './lib/hunt95.js?v=edf6634a6c44';
 import { createSoloReview } from './lib/solo95.js';
 import { createShop, restoreShopAvailability, serializeShopAvailability, restoreShopBf, serializeShopBf, renderShopBfEditor, restoreShopNx, serializeShopNx, preserveShopNx, renderShopNxSelection, shopSeirenFamily, shopItemRecord, restoreShopNative, serializeShopNative, preserveShopNative, restoreShopNonstandard, serializeShopNonstandard, restoreShopSeiren, serializeShopSeiren, renderShopGameNative, restoreShopGameCorrections, serializeShopGameCorrections } from './lib/market_shop.js';
 import { mountMarketShop } from './lib/market_shop_search_ui.js';
@@ -6198,7 +6235,7 @@ import { computeItemRequiredLv, computeRequiredLvBreakdown } from './lib/req_lv.
 import { calcOpValue, applyOpToSTTemp, aggregateAllOpsForItem } from './lib/op_calc.js';
 import { npcSource, npcStages, buildNpcopSlot, npcEffect, renderNpcopControls, npcAttachment, npcAttachmentIssue, isNpcopSlot, validateNpcAttachments, removeOptionAt, optionSearchGroup } from './lib/npcop_enhancement.js';
 import { getEffectiveLv, PRIMARY_STAT_IDS } from './lib/character.js';
-import { computeAbilities } from './lib/abilities.js';
+import { computeAbilities } from './lib/abilities.js?v=51b95d5c13be';
 import { bindDuel } from './lib/pvp_duel.js';
 let refreshDuel;
 const duelFrame = window !== parent && location.hash === '#opponent';
@@ -10021,7 +10058,17 @@ const recalcAll = serialTaskQueue(options => {
   if (options?.tryOn) return options.tryOn();
   if (options?.upgrades) return previewUpgrades();
   if (options?.enhancement) return previewEnhancement(options.enhancement);
-  if (options?.inventorySet) return processInventorySet(options.inventorySet);
+  if (options?.inventorySet) {
+    const { apply, set } = options.inventorySet;
+    return processInventorySet(options.inventorySet).then(result => {
+      if (apply) logWork('一括装着完了・装備を更新');
+      else if (set) logWork('装備セット比較・試算のみ');
+      return result;
+    }, error => {
+      logWork(apply ? '一括装着失敗' : '装備セット比較失敗');
+      throw error;
+    });
+  }
   if (!options?.settleOnly) return recalcAllNow(options);
 });
 function calcPotionHealingPerSecond(health, potionSpeedPercent, lifeSpeedPercent = 0) {
@@ -10030,6 +10077,38 @@ function calcPotionHealingPerSecond(health, potionSpeedPercent, lifeSpeedPercent
   const lifeSpeed = Math.max(0, Number(lifeSpeedPercent) || 0);
   const perFrame = Math.floor((1 + lifeSpeed / 100) * (1 + potionSpeed / 100) * (con + 50) / 5 / 16);
   return perFrame * 16;
+}
+
+function showAbilityGoal(key, label, unit, raw, effective, cap = null) {
+  const panel = $('ability-goals');
+  let input = $('goal-' + key);
+  if (!input) {
+    const row = document.createElement('label');
+    input = document.createElement('input');
+    Object.assign(input, { id: 'goal-' + key, type: 'number', step: 'any', placeholder: '目標' });
+    input.setAttribute('aria-label', label + 'の目標' + unit);
+    row.append(label + unit, input, document.createElement('span'), document.createElement('span'), document.createElement('span'));
+    panel.append(row);
+  }
+  const [current, gap, excess] = input.parentElement.querySelectorAll('span');
+  const fmt = n => Number(n.toFixed(6)).toLocaleString('ja-JP', { maximumFractionDigits: 6 }) + unit;
+  const diff = n => {
+    const digits = key === 'hit' ? 3 : 1;
+    const rounded = n.toLocaleString('ja-JP',{useGrouping:false,maximumFractionDigits:digits});
+    return (rounded === '0' && n > 0 ? (digits === 3 ? '0.001' : '0.1') + (unit ? 'pt' : '') + '未満' : rounded + (unit ? 'pt' : ''));
+  };
+  current.textContent = (fmt(raw) !== fmt(effective) ? '生値 ' + fmt(raw) + ' ／ ' : '') +
+    '有効 ' + fmt(effective) + (cap == null ? '' : ' ／ 上限 ' + fmt(cap));
+  excess.className = 'excess';
+  excess.textContent = cap != null && Number((raw - cap).toFixed(6)) > 0 ? '上限超過 ' + diff(raw - cap) : '';
+  input.oninput = () => {
+    const target = input.valueAsNumber;
+    const delta = comparisonValues({ values: { [key]: effective } }, null, key, unit, target)[3];
+    const missing = delta == null ? null : Number((-delta).toFixed(6));
+    gap.className = missing > 0 ? 'gap' : '';
+    gap.textContent = missing == null ? '' : missing > 0 ? '目標まで不足 ' + diff(missing) : '目標達成';
+  };
+  input.oninput();
 }
 
 function renderPotionRecovery(equipped, lifeSpeedPercent) {
@@ -10481,7 +10560,8 @@ async function recalcAllNow({ trialStat, trialValues = false, strict = false, pr
   
   setDetailPercent('dt-hit', f.equipped.hit || 0);
   setDetailPercent('dt-eva', f.equipped.eva || 0);
-  setDetailPercent('dt-potion-heal', renderPotionRecovery(f.equipped, TransSkill.getLifeRecoverySpeedPercent()));
+  const potionTotal = renderPotionRecovery(f.equipped, TransSkill.getLifeRecoverySpeedPercent());
+  setDetailPercent('dt-potion-heal', potionTotal);
 
 
   
@@ -10821,6 +10901,18 @@ async function recalcAllNow({ trialStat, trialValues = false, strict = false, pr
   $('ab-atk').textContent = (ab.atkMin || ab.atkMax) ? `${ab.atkMin}~${ab.atkMax}` : '0';
   $('ab-def').textContent = String(ab.def);
 
+  showAbilityGoal('hpMax', 'HP', '', ab.hpCap == null ? ab.hpMax : ab.hpMaxRaw, ab.hpMax, ab.hpCap);
+  showAbilityGoal('atkMin', '最小攻撃力', '', ab.atkMin, ab.atkMin);
+  showAbilityGoal('atkMax', '最大攻撃力', '', ab.atkMax, ab.atkMax);
+  const hitRate = f.equipped.hit ?? 0;
+  showAbilityGoal('hit', '命中率', '%', hitRate, hitRate);
+  ATTR_KEYS.forEach((k, i) => {
+    const raw = (f.equipped['attr' + k + 'Resist'] || 0) + wisdomBonus;
+    showAbilityGoal('attr' + k + 'Resist', ['火','水','風','大地','光','闇'][i] + '抵抗', '%',
+      raw, Math.min(ATTR_RESIST_CAP, raw), ATTR_RESIST_CAP);
+  });
+  showAbilityGoal('potionHeal', '薬回復速度', '%', potionTotal, Math.min(255, Math.max(0, potionTotal)), 255);
+
   const stEl = $('sttemp-debug');
   if (stEl) stEl.innerHTML = buildStatBreakdownHtml(T, f, equipped);
 
@@ -10885,6 +10977,7 @@ async function recalcAllNow({ trialStat, trialValues = false, strict = false, pr
   }
 
   
+  showWorkEffects();
   scheduleAutosave();
 }
 
@@ -11383,6 +11476,7 @@ function bindEvents() {
         const allocated = STAT_KEYS.some(k => stats[k] > currentStatFloor[k]);
         if ((allocated || [...inventory.items()].some(inv => inv.equippedSlot)) &&
             !confirm('職業を変更しますか？ 初期値と自動成長分が変わり、装備できない品は外れます。手動で振った分と所持品は残ります。')) {
+          logWork('職業変更を取消');
           el.value = String(currentJobIdForStats);
           return;
         }
@@ -11399,6 +11493,7 @@ function bindEvents() {
       if (id === 'ch-job' && isSkillTabActive()) refreshSkillFrame();
 
       if (id === 'ch-job') {
+        logWork('職業変更・初期値と自動成長分を更新');
         TransSkill.rerender();
         Costume.refreshAppearance();
         refreshJobPresets({ selectDefault: true });
@@ -12251,6 +12346,7 @@ async function loadSnapshot(data, sourceLabel) {
   await applySnapshot(data, prepared);
   const { parsed, calculationDataFailures } = prepared;
   setSessionStatus(calculationDataFailures.length ? `${sourceLabel || ''} 読込: ${calculationDataFailures.join('・')}の効果を取得できません。再読込してください。` : `${sourceLabel || ''} 読込完了（所持品${parsed.inventory?.length || 0}件）`);
+  if (calculationDataFailures.length) return 'partial';
 }
 
 async function restoreManualSnapshot(data, direction = 0, buildName = '') {
@@ -12259,11 +12355,12 @@ async function restoreManualSnapshot(data, direction = 0, buildName = '') {
   await recalcAll({ settleOnly: true });
   const previous = buildSnapshot();
   if (!direction && sameBrowserConfiguration(previous, data, DamageCalc.getAutomaticInputs())) {
+    logWork('構成読込・同じ構成のため変更なし');
     setSessionStatus('保存した構成と同じです');
     return;
   }
   const source = buildName ? '「' + buildName + '」' : 'ブラウザに保存した構成';
-  if (!direction && !confirm(source + 'で、現在の構成を置き換えますか？')) return;
+  if (!direction && !confirm(source + 'で、現在の構成を置き換えますか？')) return logWork('構成読込を取消');
 
   const previousItems = [...inventory.items()];
   const previousSelected = selectedInv;
@@ -12309,9 +12406,11 @@ async function restoreManualSnapshot(data, direction = 0, buildName = '') {
       postSkillRestore($('skill-frame'), skillFrameLoaded, skillStates[skillFrameLoaded]);
     }
     if (!$('json-text-panel').hidden) refreshJsonText();
+    logWork(direction < 0 ? '構成を元に戻しました' : '構成をやり直しました');
     setSessionStatus(direction < 0 ? '元に戻しました' : 'やり直しました');
     return;
   }
+  logWork(buildName ? '名前付き構成を読込・本体に反映' : 'ブラウザから読込・本体に反映');
   if (buildName) $('build-message').textContent = '「' + buildName + '」を読み込みました。';
   setSessionStatus(`ブラウザ 読込完了（所持品${prepared.parsed.inventory.length}件）`);
 }
@@ -12482,6 +12581,40 @@ function setSessionStatus(msg) {
 
 let autosaveTimer = null;
 let suppressAutosave = true;
+function logWork(message) {
+  const list = $('work-events');
+  const row = document.createElement('li');
+  row.textContent = message;
+  list.prepend(row);
+  if (list.childElementCount > 50) list.lastElementChild.remove();
+  list.start = (Number(list.getAttribute('start')) || 0) + 1;
+}
+
+function showWorkEffects() {
+  if (!$('work-log').open || !$('work-log').closest('.is-active')) return;
+  const titles = Titles.getState();
+  const berserk = titles.berserkOn ? '能力値 +' + Titles.computeBonus().berserkFinalPct + '%'
+    : 'OFF（Lvを選んでも能力値に加算なし）';
+  $('work-titles').textContent = '称号｜ベルセルク ' + berserk
+    + ' ／ メインクエスト ' + (titles.mqOn ? '力+3・敏捷+5・カリスマ+2' : 'OFF（能力値に加算なし）')
+    + ' ／ スキルマスター ' + (titles.skillMasterOn ? '全スキルLv +5' : 'OFF（スキルLvに加算なし）');
+  const g = graceEffects(Number($('ch-grace').value), readSelectedRealLv(), graceState());
+  const excluded = g.excluded || DamageCalc.graceExcluded();
+  const effects = [];
+  if (g.speed) effects.push('移動速度 +' + g.speed + '%');
+  if (g.skill) effects.push(excluded ? '本体のスキルLv +1（対象外スキルには加算なし）' : 'スキルLv +1');
+  if (g.resist) effects.push('全属性抵抗 +15%');
+  if (g.defense !== 1 && !excluded) effects.push('物理計算の敵防御補正（初撃・対象外スキルを除く）');
+  if (excluded) effects.push('対象外スキルのため追加ダメージなし');
+  else if (DamageCalc.getLastResult()?.graceExtra != null) effects.push('追加ダメージを期待値に算入');
+  else if (g.common || g.attack || g.hit) effects.push('現在の発動条件と攻撃では期待値への加算なし');
+  $('work-grace').textContent = '恩寵｜' + (g.id < 0 ? 'なし（補正なし）'
+    : g.blocked ? '敵Lvまたは発動制限により補正なし'
+    : effects.join(' ／ ') || '発動条件を満たしていないため補正なし');
+  $('work-skill').textContent = 'ダメージ計算｜' + DamageCalc.skillStatus()
+    + ($('damage-auto-sync').checked ? '（左パネル自動取得ON）' : '（自動取得OFF・手入力値を使用）');
+}
+
 let sessionHistory;
 let historyBusy = false;
 let historyGroup = null;
@@ -17735,9 +17868,14 @@ function bindNamedBuilds() {
           row.append(el);
         }
         button('読込', async () => {
-          const data = await readBuild(title);
-          recordHistory();
-          await restoreManualSnapshot(data, 0, title.name);
+          try {
+            const data = await readBuild(title);
+            recordHistory();
+            await restoreManualSnapshot(data, 0, title.name);
+          } catch (error) {
+            logWork('名前付き構成の読込失敗');
+            throw error;
+          }
         });
         button('JSON保存', async () => {
           downloadJsonFile('character_session_' + title.updated + '.json', await readBuild(title));
@@ -17753,12 +17891,13 @@ function bindNamedBuilds() {
     if (previous) {
       await readBuild(previous);
       if (!confirm('「' + name + '」を上書きしますか？\n' + stamp(previous) + '　' + describe(previous) +
-          ' → ' + describe(data.character))) return;
+          ' → ' + describe(data.character))) return logWork('名前付き構成の上書きを取消');
     } else if ((await listBuilds()).some(t => t.name === name)) {
       message.textContent = '同じ名前があります。別の名前を入力してください。現在の構成で置き換える場合は一覧の「上書き」を選びます。';
       return;
     }
     await writeBuild(name, data, previous);
+    logWork(previous ? '名前付き構成を上書き保存' : '名前付き構成を保存');
     if (!previous) field.value = '';
     message.textContent = '「' + name + '」を保存しました。';
     await refresh();
@@ -17956,7 +18095,7 @@ function bindSessionEvents() {
   $('btn-load-file').addEventListener('click', () => {
     uploadJsonFile(async (data) => {
       fillMissingEnemyInputs(data);
-      if (historyBusy || fullBuildApplying) return;
+      if (historyBusy || fullBuildApplying) return logWork('ファイル読込・他の処理中のため中止');
       const wasSuppressed = suppressAutosave;
       const pending = autosaveTimer != null;
       clearTimeout(autosaveTimer);
@@ -17965,12 +18104,15 @@ function bindSessionEvents() {
       let loaded = false;
       try {
         await recalcAll({ settleOnly: true });
-        loaded = await loadSnapshot(data, 'ファイル') !== false;
+        const result = await loadSnapshot(data, 'ファイル');
+        loaded = result !== false;
+        logWork(!loaded ? 'ファイル読込失敗' : result === 'partial'
+          ? 'ファイル読込・一部の効果を取得できず' : 'ファイル読込・本体に反映');
       } finally {
         suppressAutosave = wasSuppressed;
         if (loaded || pending) scheduleAutosave();
       }
-    });
+    }, reason => logWork(reason === 'cancel' ? 'ファイル読込を取消' : 'ファイル読込失敗'));
   });
   $('btn-save-local').addEventListener('click', async () => {
     const snapshot = buildSnapshot();
@@ -17978,10 +18120,12 @@ function bindSessionEvents() {
     if (ok) {
       suppressAutosave = false;
       if (!await saveBrowser(SESSION_KEY, snapshot)) {
+        logWork('手動保存完了・自動保存失敗');
         setSessionStatus('手動保存済み。自動保存に失敗しました');
         return;
       }
     }
+    logWork(ok ? 'ブラウザに保存完了' : 'ブラウザ保存失敗');
     setSessionStatus(ok ? 'ブラウザに保存しました' : '保存失敗。ファイルに保存してください');
   });
   const browserLoad = $('btn-load-local');
@@ -17993,8 +18137,9 @@ function bindSessionEvents() {
     try {
       const data = await loadBrowser(MANUAL_SESSION_KEY);
       if (data) await restoreManualSnapshot(data);
-      else setSessionStatus('手動保存データがありません');
+      else { logWork('ブラウザ読込・保存データなし'); setSessionStatus('手動保存データがありません'); }
     } catch (error) {
+      logWork('ブラウザ読込失敗');
       console.warn('[Manual load]', error);
       setSessionStatus('保存データを読み込めません');
     } finally {
@@ -18002,7 +18147,7 @@ function bindSessionEvents() {
     }
   });
   $('btn-clear-session').addEventListener('click', async () => {
-    if (!confirm('職業を保持したまま Lv・基礎ステータスを初期化し、インベントリ等の全設定と自動・手動保存を削除します。名前付き構成と装備プリセットは残ります。画面の構成は再読み込みまで履歴に残ります。本当によろしいですか?')) return;
+    if (!confirm('職業を保持したまま Lv・基礎ステータスを初期化し、インベントリ等の全設定と自動・手動保存を削除します。名前付き構成と装備プリセットは残ります。画面の構成は再読み込みまで履歴に残ります。本当によろしいですか?')) return logWork('全消去を取消');
     clearTimeout(recalcDebounce);
     recalcDebounce = null;
     recordHistory();
@@ -18098,13 +18243,15 @@ function bindSessionEvents() {
     }
       await recalcAll();
       await refreshItemList();
-      setSessionStatus('全消去完了');
       if (sessionHistory) {
         sessionHistory.record(buildSnapshot(), null, DamageCalc.getAutomaticInputs());
         updateHistoryButtons();
       }
       if (!$('json-text-panel').hidden) refreshJsonText();
+      setSessionStatus('全消去完了');
+      logWork('全消去完了・職業を保持し構成と自動・手動保存を消去');
     } catch (error) {
+      logWork('全消去失敗');
       setSessionStatus('全消去に失敗しました。' + error.message);
     } finally {
       clearTimeout(autosaveTimer);
@@ -18963,9 +19110,10 @@ function bindFullBuildEvents() {
     dialog.showModal();
     if (guide?.immediate) apply.click();
   }
-  cancel.addEventListener('click', () => dialog.close());
+  cancel.addEventListener('click', () => { logWork('ビルド適用を取消'); dialog.close(); });
   dialog.addEventListener('cancel', (event) => {
     if (fullBuildApplying) event.preventDefault();
+    else logWork('ビルド適用を取消');
   });
   backup.addEventListener('click', () => {
     try {
@@ -18990,6 +19138,7 @@ function bindFullBuildEvents() {
     let committed = false;
     try {
       await applyFullBuild(option, $('full-build-inventory').value !== 'replace', guide?.data, guide?.magic);
+      logWork('ビルド適用完了・本体とブラウザ保存を更新');
       committed = true;
       dialog.close();
       $('full-build-status').textContent = 'ビルドを適用しました。';
@@ -18999,6 +19148,7 @@ function bindFullBuildEvents() {
         status.textContent = '装備条件を満たしていません。構成を選び直してください。';
         if (guide.retry) status.append(retry);
       }
+      logWork('ビルド適用失敗');
       console.warn('[FullBuild] apply failed:', error);
     } finally {
       suppressAutosave = wasSuppressed;
@@ -19145,6 +19295,7 @@ async function loadInventoryPreset(entries, { equip = false, tabName } = {}) {
   }));
   const suffix = equip ? ` / 装着${equipped}/${result.prepared.length}件` +
     (details.length ? '　未装着 ' + details.join('、') : '') : '';
+  logWork(equip ? `プリセット装着・${equipped}/${result.prepared.length}件を装着` : 'プリセットを所持品に追加');
   setPresetStatus(`配布完了: +${result.added}件 / 既存${result.reused}件を利用${suffix}`);
   scheduleAutosave();
 }
@@ -19168,6 +19319,7 @@ async function runSelectedPreset(equip = false) {
       /知識|魔法|召喚|ホムンクルス/.test(data.label)) : data.inventory;
     await loadInventoryPreset(entries, { equip, tabName });
   } catch (error) {
+    logWork('プリセット読込失敗');
     setPresetStatus('配布失敗: ' + error.message);
     console.error('[Preset]', error);
   } finally {
@@ -24474,7 +24626,10 @@ const DamageCalc = (() => {
   }
 
   function selectTarget(next, automatic = false) {
-    if (!seed && !next) huntEnemy = null;
+    if (!seed && !next) {
+      huntEnemy = null;
+      if (typeof queueHuntReview === 'function') renderDamageUnits($('damage-units'),lastResult);
+    }
     const previous = target;
     target = next;
     if (!automatic) manualDef = manualResist = false;
@@ -25031,9 +25186,7 @@ const DamageCalc = (() => {
   }
 
   function currentPhysicalDamage(hitType, inputs, skillPctTotal, attackCount) {
-    let base = Math.min(physicalAttackBeforeCap(inputs, skillPctTotal), physicalCap(inputs));
-
-    let finalPhysPct = inputs.finalPhysPct;
+    let base = physicalCapStep(inputs, skillPctTotal).applied;
     if (hitType === 'crit') base *= 2 * (1 + inputs.critDmg / 100);
     else if (hitType === 'double') {
       base *= 4;
@@ -25041,14 +25194,33 @@ const DamageCalc = (() => {
     } else if (hitType === 'strong') {
       base *= 3;
       base *= (1 + inputs.strongDmg / 100);
-      finalPhysPct += inputs.strongCapAmplify;
     }
-    base *= (1 + finalPhysPct / 100);
+    base *= physicalFinalMultiplier(inputs, hitType);
 
     base *= (1 + (inputs.bloodFieldDmg || 0) / 100);
     base *= Math.max(0, 1 - (inputs.mobCut || 0) / 100);
     if (attackCount && attackCount > 1) base *= attackCount;
     return base;
+  }
+
+  function physicalCapStep(inputs, skillPctTotal) {
+    const before = physicalAttackBeforeCap(inputs, skillPctTotal);
+    const applied = Math.min(before, physicalCap(inputs));
+    return { before, applied, overflow: before - applied };
+  }
+
+  function physicalFinalMultiplier(inputs, hitType) {
+    return 1 + (inputs.finalPhysPct + (hitType === 'strong' ? inputs.strongCapAmplify : 0)) / 100;
+  }
+
+  function physicalCapRows({ inputs, skillPct }) {
+    const step = physicalCapStep(inputs, skillPct);
+    return [
+      ['物理上限適用前 → 適用後（1段）', fmtInt(step.before) + ' → ' + fmtInt(step.applied)],
+      ['物理上限で切り捨てた分（1段）', fmtInt(step.overflow)],
+      ['強打時の最終物理ダメ倍率', physicalFinalMultiplier(inputs, 'strong').toFixed(3) + ' 倍'
+        + '（最終物理 ' + fmtSignedPercent(inputs.finalPhysPct) + '、強打専用 ' + fmtSignedPercent(inputs.strongCapAmplify) + '）'],
+    ];
   }
 
   function physicalAttackBeforeCap(inputs, skillPctTotal) {
@@ -25653,7 +25825,10 @@ const DamageCalc = (() => {
     if (bonus) bonus.textContent = r?.graceExtra == null ? '' : '恩寵（期待値 +' + fmt(r.graceExtra)
       + (lastEquipped.grace.common || lastEquipped.grace.id === 0 ? '、敵抵抗 ' + r.graceResistance + '%' : '、感電') + '）';
     lastResult = (r && !r.na) ? r : null;
-    if (!seed) queueHuntReview();
+    if (!seed && typeof queueHuntReview === 'function') {
+      renderDamageUnits($('damage-units'),lastResult,huntEnemy?.hp);
+      queueHuntReview();
+    }
     renderScrollEffects(mainDamage);
     const drainBox = $('damage-hp-drain');
     if (drainBox) {
@@ -25688,6 +25863,7 @@ const DamageCalc = (() => {
         const dance = mixed.windBladeDance;
         const rows = [
           ['実効Lv', mixed.effectiveLv],
+          ...physicalCapRows(mixed.physical),
           ['直撃風の表記', `${fmt(mixed.wind.dmgRange.min)}〜${fmt(mixed.wind.dmgRange.max)}`],
           magicLimitBreakRow(mixed.wind.inputs.limitPct),
           ...(singleHit ? [] : [['攻撃回数', mixed.attackCount], ...physicalTimingRows(mixed.physical)]),
@@ -25813,7 +25989,7 @@ const DamageCalc = (() => {
         ['ダブクリダメ増 倍率', (1 + inp.doubleCritDmg / 100).toFixed(3) + ' 倍'],
         ['強打ダメ増 倍率', (1 + inp.strongDmg / 100).toFixed(3) + ' 倍'],
         ['最終物理ダメ% 倍率', (1 + inp.finalPhysPct / 100).toFixed(3) + ' 倍'],
-        ['強打時の最終物理ダメ倍率', (1 + (inp.finalPhysPct + inp.strongCapAmplify) / 100).toFixed(3) + ' 倍'],
+        ...physicalCapRows(r),
         ['ブラッドレコード最終ダメ% 倍率 (外側)', (1 + (inp.bloodFieldDmg || 0) / 100).toFixed(3) + ' 倍'],
         ['Mobカット 倍率', (1 - (inp.mobCut || 0) / 100).toFixed(3) + ' 倍'],
         ...(r.singleHit ? [] : [
@@ -26222,6 +26398,16 @@ const DamageCalc = (() => {
   let skillLoadRevision = 0;
   return { init, compare, setModel, getModel: () => model, readAilments, resetAilments, getFirstCast: () => firstCast, selectTarget, setSupport: value => { support = value; }, setSupplies: value => { supplies = value; }, syncFromCharacter, loadForJob, getLastResult, refresh, getState, setState,
     getAutomaticInputs: () => [...automaticInputs].filter(id => $(id)?.classList.contains('is-auto')),
+    graceExcluded: () => excludesGrace(getSelectedSkill()),
+    skillStatus() {
+      const skill = getSelectedSkill();
+      if (!skill) return 'スキル選択なし';
+      if (lastResult) return '選択スキルの期待値を計算（基礎SLv＋スキル補正）';
+      if (standaloneRate(skill) || specialOnly(skill.id)) return '専用の効果欄で計算するため通常の期待値には含めません';
+      if (!skill.hasPhysDmgPct && !skill.hasMagicDmgRange && !musketSpecForSkill(skill))
+        return '物理・魔法ダメージの表記がないため計算対象外です';
+      return '計算条件を満たしていません。ダメージ計算の表示をご覧ください。';
+    },
     prepareState, fetchSkillDb, getSkillDb: () => skillDb, barrelAttackPct, resetCannonInputs, resetRanzanDistance, resetScrollInputs };
   }
 })();
@@ -26957,6 +27143,8 @@ async function main() {
   });
   const showBuild = bindFullBuildEvents();
   bindBuildViews(showBuild, !!auto);
+  $('work-log').addEventListener('toggle', showWorkEffects);
+  document.querySelector('[data-tab-btn="settings"]').addEventListener('click', () => queueMicrotask(showWorkEffects));
   bindSessionHistory();
   document.documentElement.classList.remove('restoring');
 }

@@ -41,8 +41,49 @@ export function profile(r,low,accuracy,delay) {
     limited:r.singleHit || r.demonSorceressDirectOnly};
 }
 
+export function renderDamageUnits(box,r,hp,accuracy=100) {
+  box.replaceChildren();
+  if (!r || !valid(r.expected)) return;
+  const main=r.physical ?? r;
+  const damageAmount = n => n.toLocaleString('ja-JP',{maximumFractionDigits:1});
+  const duration=main.timing?.durationSec;
+  const count=r.attackCount ?? (duration ? null : 1);
+  if (!Number.isInteger(count) || count<1) return;
+  const row=(label,value)=>{
+    const term=document.createElement('dt'), amount=document.createElement('dd');
+    term.textContent=label;
+    amount.textContent=value;
+    box.append(term,amount);
+  };
+  const limited=r.singleHit || r.demonSorceressDirectOnly;
+  const mixed=Boolean(r.physical);
+  const type=r.mode==='magic'?'魔法':'物理';
+  const scale=accuracy/100;
+  const total=(mixed ? main.expected+r.wind.expected : r.expected)*scale;
+  const sustained=duration && count>1 && !limited;
+  if (valid(main.strong)) row(type+'強打・1段',damageAmount(main.strong/count));
+  row(type+'平均・1段',damageAmount(main.expected*scale/count));
+  if (mixed) {
+    const basis={max:'最大',min:'最小',avg:'平均'}[r.wind.inputs?.dmgMode];
+    row('直撃風平均・1段'+(basis?'（基礎値'+basis+'）':''),damageAmount(r.wind.expected*scale/count));
+  }
+  if (sustained) {
+    row('初段平均',damageAmount(total/count));
+    row('継続分平均（残り'+(count-1)+'段）',damageAmount(total-total/count));
+  }
+  row(limited?'直撃平均・1段':'1使用の直撃平均（'+count+'段）',damageAmount(total));
+  row(r.windBladeDance?'追撃・風刃の舞':'別発動の追撃','合計に含めず');
+  const cut=main.inputs?.mobCut, windCut=r.wind?.inputs?.mobCut;
+  if (valid(cut)) row('敵カット',mixed && valid(windCut) && cut!==windCut ?
+    '物理 '+fmt(cut)+'% ／ 風 '+fmt(windCut)+'%' : fmt(cut)+'%');
+  if (valid(hp) && hp>0) {
+    row('敵HP',fmt(hp));
+    if (!limited) row('討伐目安・必要使用回数',total>0 && Number.isFinite(hp/total) ? fmt(Math.ceil(hp/total))+'回' : '—');
+  }
+}
+
 export function createHunt(root,choose) {
-  root.innerHTML='<strong>狩場判定</strong> <button type="button">敵を選ぶ</button><div role="status"></div>'+
+  root.innerHTML='<strong>狩場判定</strong> <button type="button">敵を選ぶ</button><div role="status"></div><dl class="damage-units"></dl>'+
     '<details><summary>計算根拠・調整</summary><div></div>'+
     ['敵HP','カット%','追加命中係数%','初弾遅延ms','敵防御','全抵抗%（空欄で自動）'].map(label=>'<label>'+label+'<input type="number" min="0" step="any"></label>').join('')+
     '<button type="button">調整解除</button></details>';
@@ -54,21 +95,24 @@ export function createHunt(root,choose) {
     fields.forEach((f,i)=>f.value=[current?.hp,current?.cut,100,0,current?.def][i] ?? '');
   }
   function render(){
+    const units=root.querySelector('dl');
+    units.replaceChildren();
     detail.textContent='';
     root.querySelector('details').hidden=!current;
     if (!current) {status.textContent='マップと敵を選択してください';return;}
     const [hp,cut,accuracy,delay,def,res]=fields.map(f=>f.valueAsNumber);
     const phase=current.phase;
     const manual=fields.some((f,i)=>f.value!==String([current.hp,current.cut,100,0,current.def,''][i] ?? ''));
-    const title=current.label+(manual?'（調整中）':'')+'\n'+(phase?'位相・5秒以内':'通常・ワンパン')+' ｜ HP '+(valid(hp)?fmt(hp):'—');
+    const title=current.label+(manual?'（調整中）':'')+'\n'+(phase?'位相・5秒以内':'通常・ワンパン');
     const resist=fields[5].value==='' ? current.resist : Object.fromEntries(Object.keys(current.resist).map(k=>[k,res]));
     const data=valid(cut)&&cut<=100 && !fields[5].validity.badInput ? calculate({...current,cut,def:valid(def)?def:null,resist}) : null;
     const plan=profile(data?.r,data?.low,accuracy,delay);
     const result=plan && !(phase && plan.limited) && hunt({...plan,hp,phase});
     if (!result) {
-      status.textContent=title+'\n'+(data?.reason || (phase && plan?.limited?'連続使用の周期を算出できません':'敵条件・スキル・調整値を確認'));
+      status.textContent=title+' ｜ HP '+(valid(hp)?fmt(hp):'—')+'\n'+(data?.reason || (phase && plan?.limited?'連続使用の周期を算出できません':'敵条件・スキル・調整値を確認'));
       return;
     }
+    renderDamageUnits(units,data.r,hp,accuracy);
     const {floor,mean,guaranteed,average,hitGain}=result;
     const gap=n=>n===0?'同値':(Math.abs(n)<0.01?'0.01未満':fmt(Math.abs(n)))+(n<0?'不足':'余裕');
     const factors=[];
@@ -89,7 +133,7 @@ export function createHunt(root,choose) {
       guaranteed>=0?'確定達成':average>=0?'期待達成・確定に届かず':'期待値不足',
       best?best[0]+'で期待 +'+fmt(best[1]):'',
       guaranteed<0 && hitGain>0?'全弾命中で期待 +'+fmt(hitGain):''].filter(Boolean).join('\n');
-    detail.textContent='発動開始を0秒とし、'+(phase?'5秒ちょうどまで再使用。':'1回の直撃のみ。持続の後続分を除外。')+
+    detail.textContent=(plan.limited?'':'討伐目安は敵HP÷1使用の平均（継続込み）を切り上げ。')+'発動開始を0秒とし、'+(phase?'5秒ちょうどまで再使用。':'1回の直撃のみ。持続の後続分を除外。')+
       '基本SLv '+data.skillLv+'・'+plan.count+'段・CT '+fmt(plan.ct ?? 0)+'秒・周期 '+fmt(plan.cycle)+'ms。'+
       (plan.duration?'持続 '+fmt(plan.duration)+'秒、間隔指定なしは始点〜終点に等分、重複なし。':'各段は同時着弾と仮定。')+
       '防御 '+(valid(def)?fmt(def):'—')+'。武器・魔法の最小通常値と平均基礎値での会心込み期待。物理100%・魔法は計算命中率を基に両方へ追加係数を乗算。別発動の追撃は除外。';
