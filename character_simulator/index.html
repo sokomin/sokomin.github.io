@@ -5630,7 +5630,7 @@
                   <tr><th>強打ダメ増%</th><td><input type="number" id="dmg-in-strongDmg" value="0" step="1"></td></tr>
                   <tr><th><label for="dmg-in-strongCapAmplify">強打時限界増幅%</label></th><td><input type="number" id="dmg-in-strongCapAmplify" value="0" step="1"></td></tr>
                   <tr><th>限界突破物理%</th><td><input type="number" id="dmg-in-limitBreakPct" value="0" step="0.1"></td></tr>
-                  <tr><th>物理ダメ上限 (ベース)</th><td><input type="number" id="dmg-in-physCapBase" value="20000" step="1"></td></tr>
+                  <tr><th>物理ダメ上限 (ベース)</th><td><input type="number" id="dmg-in-physCapBase" min="0" value="20000" step="1"></td></tr>
                   <tr><th>物理上限+ (称号/その他)</th><td><input type="number" id="dmg-in-limitBreakFlat" value="0" step="1"></td></tr>
                   <tr><th>攻撃速度%</th><td><input type="number" id="dmg-in-attackSpd" value="0" step="1"></td></tr>
                   <tr><th>スキルCT減少%</th><td><input type="number" id="dmg-in-skillCdReduce" value="0" step="1"></td></tr>
@@ -5710,7 +5710,7 @@
                   <tr><th><label for="dmg-in-mCritDmg">魔法致命打ダメージ%</label></th><td><input type="number" id="dmg-in-mCritDmg" value="0" step="0.1"></td></tr>
                   <tr><th>魔法強打率%</th><td><input type="number" id="dmg-in-mStrongRate" value="0" step="0.1"></td></tr>
                   <tr><th><label for="dmg-in-mStrongDmg">魔法強打ダメージ%</label></th><td><input type="number" id="dmg-in-mStrongDmg" value="0" step="0.1"></td></tr>
-                  <tr><th>魔法ダメ制限 (ベース)</th><td><input type="number" id="dmg-in-mCapBase" value="20000" step="1"></td></tr>
+                  <tr><th>魔法ダメ制限 (ベース)</th><td><input type="number" id="dmg-in-mCapBase" min="0" value="20000" step="1"></td></tr>
                   <tr><th>魔法限界突破%</th><td><input type="number" id="dmg-in-mLimitPct" value="0" step="0.1"></td></tr>
                   <tr><th><label for="dmg-in-mLimitFlat">魔法限界突破固定値</label></th><td><input type="number" id="dmg-in-mLimitFlat" value="0" step="1"></td></tr>
                   <tr><th>攻撃速度%</th><td><input type="number" id="dmg-in-mAttackSpd" value="0" step="1"></td></tr>
@@ -6558,8 +6558,12 @@ async function applyOptionNameModeChange(mode) {
   if (appSettings.optionNameMode === nextMode) return;
   appSettings.optionNameMode = nextMode;
   renderSettingsTab();
+  const selectedRows = Array.from(document.querySelectorAll('.op-search-results'))
+    .filter(list => list.selectedIndex >= 0)
+    .map(list => [list, list.value]);
   buildOpSearchIndex();
   refreshCurrentOpSearchResults();
+  for (const [list, rowId] of selectedRows) list.value = rowId;
   refreshSelectedOpLabels();
   await refreshOptionNameDependentControls();
   hideItemDetailPopup();
@@ -25682,8 +25686,11 @@ const DamageCalc = (() => {
     const dataIssue = skillDamageIssue(skill, lvRow, mode, !!musketSpec, attackCount);
     renderSkillInfo(skill, dataIssue || tableAttackCount == null || skill.id === 1187
       ? lvRow : { ...lvRow, attackCount: tableAttackCount });
-    if (dataIssue) {
-      renderResults({ na: true, msg: dataIssue });
+    const invalidCap = mode !== 'magic' && Number($('dmg-in-physCapBase').value) < 0
+      ? '物理ダメ上限' : mode !== 'phys' && Number($('dmg-in-mCapBase').value) < 0
+      ? '魔法ダメ制限' : '';
+    if (dataIssue || invalidCap) {
+      renderResults({ na: true, msg: dataIssue || invalidCap + '（ベース）に0以上の数値を入力してください。' });
       return;
     }
 
