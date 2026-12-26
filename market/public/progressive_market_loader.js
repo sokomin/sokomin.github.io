@@ -3,6 +3,46 @@
 
   const MANIFEST_FILE = "market_public_manifest.js";
 
+  // Immutable archive digest, matching live server digest, daily row count.
+  const archive2026 = {
+    Bridgehead: ["049226c6e19f504de2125af1ae2f1625cb753e837c780bcc2ba001922819aca5",
+      "8ab7b19f969fe241b255c262d0a16dd6f28483bf20fa8a9cf8ba73cef8cb0412", 17287],
+    Strasserad: ["5a5f7c6f3a5f7fa522b09c4169b7acd839f1211ceea6953cecac4afc77107adc",
+      "d9de1cf57f9a9633244111cdb0f39173c61353c8d83fbd64dfba3ec2ac01a6f1", 23382],
+    Valutish: ["88f4712adf2445fdd78ec953751d6129f7b05cff8682c08bc9f53c20319da42d",
+      "307c03de9b55a76390df7b8d6d7e766077941c48665a1e7f507ac37fbf9b58ec", 13758]
+  };
+
+  async function withArchive(value, server, record, fetchFn) {
+    const [digest, source, count] = archive2026[server];
+    const end = value.meta.latest_signal_date;
+    const same = record.sha256 === source;
+    // Later builds own their entire observation window, including corrections.
+    const cutoff = value.meta.recent_cutoff;
+    if (!same && (!cutoff || cutoff <= "2026-11-01" || end > "2027-06-26")) return value;
+    const url = "https://raw.githubusercontent.com/sokomin/sokomin_repository2026/main/market_history/2026-H2/";
+    const response = await fetchFn(url + digest + ".json", { credentials: "omit", redirect: "error" });
+    if (!response.ok) throw new Error("相場履歴を取得できませんでした。");
+    const bytes = await response.arrayBuffer();
+    const hash = new Uint8Array(await root.crypto.subtle.digest("SHA-256", bytes));
+    if (Array.from(hash, b => b.toString(16).padStart(2, "0")).join("") !== digest)
+      throw new Error("相場履歴の照合に失敗しました。");
+    const rows = decodeMarketColumns(JSON.parse(new TextDecoder().decode(bytes)));
+    if (rows.length !== count || rows.some(row => row.server !== server))
+      throw new Error("相場履歴の件数またはサーバーが一致しません。");
+    if (same) {
+      const live = value.daily_trends.filter(row => row.period < "2026-11-01" || row.period > "2026-12-26");
+      return { ...value, daily_trends: live.concat(rows) };
+    }
+    const date = new Date(end);
+    const month = date.getUTCMonth() - 6, year = date.getUTCFullYear();
+    const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    const start = new Date(Date.UTC(year, month, Math.min(last, date.getUTCDate()))).toISOString().slice(0, 10);
+    const days = new Set(value.daily_trends.map(row => row.period));
+    const extra = rows.filter(row => row.period >= start && row.period < cutoff && !days.has(row.period));
+    return { ...value, daily_trends: extra.concat(value.daily_trends) };
+  }
+
   // Start the same manifest request while the list app script is still loading.
   const doc = root.document;
   if (doc?.currentScript && doc.getElementById("marketSearch") &&
@@ -179,9 +219,14 @@
         if (value.servers.length !== 1 || value.servers[0] !== server) {
           throw new Error(`server data is mixed or mislabeled: ${server}`);
         }
-        this.serverData.set(server, value);
+        const production = root.location?.origin === "https://sokomin.github.io" &&
+          /^\/market\/(?:index\.html)?$/.test(root.location.pathname);
+        const result = production && Object.hasOwn(archive2026, server)
+          ? await withArchive(value, server, record, this.fetchFn) : value;
+        if (this.inFlight.get(server) !== task) return this.loadedFor(server);
+        this.serverData.set(server, result);
         this.metrics[`load:${server}`] = now() - started;
-        return value;
+        return result;
       })();
       this.inFlight.set(server, task);
       try {
