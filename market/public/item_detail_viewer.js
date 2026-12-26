@@ -144,6 +144,75 @@
       byId("detailLimit").value = sokominDetailState.limit ? "100" : "all";
     }
     readFilters(params);
+    const historyRoot = new URL("../market_history/", minDetailDataRoot);
+    const historyCache = new Map();
+    let historyIndex, historyRequest, historyTimer;
+    function cancelHistory() {
+      clearTimeout(historyTimer);
+      historyRequest?.abort();
+      if (byId("historyRetry")) byId("detailStatus").replaceChildren();
+    }
+    async function historyPeriod(period, entry, signal) {
+      const { sha256, count } = entry;
+      if (!/^\d{4}-H[12]$/.test(period) || !/^[a-f0-9]{64}$/.test(sha256) ||
+          !Number.isSafeInteger(count) || count <= 0) throw Error();
+      if (historyCache.has(sha256)) return historyCache.get(sha256);
+      const response = await fetcher(new URL(period + "/" + sha256 + ".json", historyRoot).href,
+        { signal, credentials: "omit", redirect: "error" });
+      if (!response.ok) throw Error();
+      const bytes = await response.arrayBuffer();
+      const hash = new Uint8Array(await root.crypto.subtle.digest("SHA-256", bytes));
+      if (Array.from(hash, b => b.toString(16).padStart(2, "0")).join("") !== sha256) throw Error();
+      const table = JSON.parse(new TextDecoder().decode(bytes));
+      const names = ["observed_date","item_name","display_level","asking_ingots","options",
+        "quantity","item_id","item_type","item_key","id"];
+      if (table.encoding !== "columns_v1" || table.server !== "Strasserad" || table.count !== count ||
+          table.columns.length !== names.length || names.some((name, i) =>
+            table.columns[i].name !== name || !Array.isArray(table.columns[i].values) ||
+            table.columns[i].values.length !== count)) throw Error();
+      const rows = Array.from({length:count}, (_, i) => {
+        const [day,name,lv,amount,op,quantity,item_id,item_type,item_key,id] = table.columns.map(c => c.values[i]);
+        if (quantity !== 1 || !validId(id) || !validKey(item_key) || !Number.isSafeInteger(item_id) ||
+            !Number.isSafeInteger(amount) || amount <= 0 || !Number.isSafeInteger(lv) || lv <= 0 ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(day) || typeof name !== "string" || !name ||
+            typeof op !== "string" || typeof item_type !== "string" ||
+            day.slice(0,4) + (Number(day.slice(5,7)) <= 6 ? "-H1" : "-H2") !== period) throw Error();
+        return {schema:1, server:"s", date:day.replaceAll("-",""), item_id, item_key, id, name,
+          display_name:name, item_type, quantity, price:{amount,currency:"ingot"}, complex:Boolean(op),
+          groups:[{name:"装備情報",lines:[{text:"表示Lv " + lv}, ...(op ? [{text:op}] : [])]}], notes:[]};
+      });
+      historyCache.set(sha256, rows);
+      return rows;
+    }
+    function searchHistory(query) {
+      historyTimer = setTimeout(async () => {
+        historyRequest = new AbortController();
+        const {signal} = historyRequest;
+        try {
+          if (!historyIndex) {
+            const response = await fetcher(new URL("asking-prices-s.json", historyRoot).href,
+              {signal,cache:"no-cache",credentials:"omit",redirect:"error"});
+            if (!response.ok) throw Error();
+            const index = await response.json();
+            if (signal.aborted) return;
+            if (index.schema !== 2 || index.server !== "Strasserad" || !index.periods) throw Error();
+            historyIndex = index.periods;
+          }
+          const normalize = text => text.normalize("NFKC").toLowerCase();
+          const periods = Object.entries(historyIndex).filter(([,entry]) =>
+            entry.names.some(name => normalize(name).includes(normalize(query))));
+          const batches = await mapLimited(periods, ([period,entry]) => historyPeriod(period,entry,signal));
+          if (signal.aborted) return;
+          const rows = batches.flat();
+          for (const row of rows) details.set(`s/${row.date}/${row.id}`, row);
+          renderList(rows);
+        } catch {
+          if (signal.aborted) return;
+          byId("detailStatus").innerHTML = '過去の出品を読み込めませんでした。<button type="button" id="historyRetry">再読み込み</button>';
+          byId("historyRetry").addEventListener("click", () => { historyIndex = null; renderList(); });
+        }
+      }, 250);
+    }
     async function json(path) {
       const response = await fetcher(new URL(path, minDetailDataRoot).href, { cache: "no-cache" });
       if (!response.ok) throw new Error("detail unavailable");
@@ -202,9 +271,14 @@
         return renderOffer(group, Boolean(active), query, target);
       }).join("") || '<li class="detail-empty">該当するアイテムがありません。</li>';
     }
-    function renderList() {
+    function renderList(historyRows = null) {
+      cancelHistory();
       if (loadingCatalog) return;
-      const matched = groupOffers(matchingOffers(items, sokominDetailState), sokominDetailState.date === "all");
+      const matched = groupOffers(matchingOffers(historyRows || items, sokominDetailState), sokominDetailState.date === "all");
+      if (!historyRows && !matched.length && !loadingCatalog && sokominDetailState.server === "s"
+          && sokominDetailState.query.trim() && !sokominDetailState.key && !byId("detailStatus").textContent) {
+        searchHistory(sokominDetailState.query.trim());
+      }
       shown = sokominDetailState.limit ? matched.slice(0, sokominDetailState.limit) : matched;
       byId("offerCount").textContent = shown.length < matched.length ? `${shown.length.toLocaleString("ja-JP")} / ${matched.length.toLocaleString("ja-JP")}件` : `${shown.length.toLocaleString("ja-JP")}件`;
       const offer = matched.find(selected) || shown[0];
@@ -212,6 +286,7 @@
       else { ++minDetailRevision; sokominDetailState.id = ""; sokominDetailState.offerDate = ""; byId("detailPanel").innerHTML = ""; writeLocation(true); drawOffers(); }
     }
     async function loadDay() {
+      cancelHistory();
       const ticket = ++catalogRevision;
       ++minDetailRevision;
       const server = sokominDetailState.server, date = sokominDetailState.date;

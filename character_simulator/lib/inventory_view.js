@@ -415,7 +415,7 @@ function comparisonDialog(sets, active, compare, opener) {
         if (result.status === 'rejected') return [`${side}：${result.reason.message}`];
         const { excluded, total, values } = result.value;
         return excluded?.length ? [
-          `${side}：${values ? `有効 ${total - excluded.length}/${total}件` : '条件を満たす装備なし'}。除外 ${excluded.join('、')}`,
+          `${side}：${values ? `有効 ${total - excluded.length}/${total}件` : `有効 0/${total}件（条件を満たす装備なし）`}。除外 ${excluded.join('、')}`,
         ] : [];
       });
       if (a?.values || b?.values) notes.push(a?.skill || b?.skill || 'ダメージ計算でスキルを選択してください');

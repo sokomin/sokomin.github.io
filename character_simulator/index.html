@@ -6222,13 +6222,13 @@
     "./lib/incoming_damage.js": "./lib/incoming_damage.js?v=92df23f085a7",
     "./lib/map_monster_modifiers.js": "./lib/map_monster_modifiers.js?v=afa61339fbdf",
     "./lib/secret_map.js": "./lib/secret_map.js?v=85a2042d888a",
-    "./lib/equipment_presets.js": "./lib/equipment_presets.js?v=d95d1f78434e",
+    "./lib/equipment_presets.js": "./lib/equipment_presets.js?v=2fbe55456f94",
     "./lib/guild.js": "./lib/guild.js?v=2d54635a29b9",
     "./lib/market_shop.js": "./lib/market_shop.js?v=e586b4af3a9e",
     "./lib/market_shop_search.js": "./lib/market_shop_search.js?v=4e81f6ad4df8",
     "./lib/market_shop_search_ui.js": "./lib/market_shop_search_ui.js?v=df0f48dacc5e",
     "./lib/inventory.js": "./lib/inventory.js?v=acf8d88b7f3f",
-    "./lib/inventory_view.js": "./lib/inventory_view.js?v=719f4910a2f0",
+    "./lib/inventory_view.js": "./lib/inventory_view.js?v=0a69b5db3ebb",
     "./lib/persistence.js": "./lib/persistence.js?v=be7156880f0a",
     "./lib/stat_aggregator.js": "./lib/stat_aggregator.js?v=7239d80c5d57",
     "./lib/op_convert.js": "./lib/op_convert.js?v=e105e92c675d",
@@ -9952,7 +9952,14 @@ async function processInventorySet({ set, apply, validOnly = false }) {
   const compareValidOnly = !apply && validOnly;
   const entries = await planEquipmentSet(inventory, set, ch, id => Item.get(id), isAreaBossRing, { validOnly: compareValidOnly });
   for (const entry of entries) entry.item = shopItemRecord(entry.inv, entry.item);
-  const result = await recalcAllNow({ preview: entries, validateSet: !!set, statsOnly: apply, validOnly: compareValidOnly });
+  const duplicates = compareValidOnly ? entries.filter(e => e.duplicateSlot) : [];
+  const preview = duplicates.length ? entries.filter(e => !e.duplicateSlot) : entries;
+  const result = await recalcAllNow({ preview, validateSet: !!set, statsOnly: apply, validOnly: compareValidOnly });
+  if (duplicates.length) {
+    result.total = entries.length;
+    result.excluded.unshift(...duplicates.map(({item, duplicateSlot}) =>
+      stripGameTags(item.name) + '（' + duplicateSlot + 'の重複）'));
+  }
   if (!apply) return result;
   if (!set || readSelectedJobId() !== ch.job || inventory.groups.sets[inventory.groups.active] !== set
       || entries.length !== set.slots.length || entries.some(({inv}) =>

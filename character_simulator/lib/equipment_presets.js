@@ -7,10 +7,11 @@ export async function planEquipmentSet(inventory, set, character, getItem, areaR
   const slots = set ? set.slots : [...inventory.items()].filter(i => i.equippedSlot).map(i => i.slotIndex);
   if (set && !slots.length) throw Error('セットに装備がありません');
   if (slots.length > SLOTS.size) throw Error('一度に装着できるのは19個までです');
-  const used = new Set();
+  const partial = set && validOnly;
+  const used = new Map();
   const entries = [];
   let ring = 0;
-  for (const index of slots) {
+  for (const index of partial ? [...slots].sort((a, b) => a - b) : slots) {
     const original = inventory.get(index);
     const item = original && await getItem(original.itemId);
     if (!item) throw Error('装備が見つかりません');
@@ -27,9 +28,13 @@ export async function planEquipmentSet(inventory, set, character, getItem, areaR
       continue;
     }
     if (!SLOTS.has(slot)) throw Error('この職業で装着できない装備があります');
-    if (used.has(slot)) throw Error('装備部位が重複しています');
-    used.add(slot);
-    entries.push({ inv, item });
+    const entry = { inv, item };
+    const first = used.get(slot);
+    if (first) {
+      if (!partial) throw Error('装備部位が重複しています');
+      first.duplicateSlot = entry.duplicateSlot = SLOT_DEFINITIONS.find(s => s.id === slot).label;
+    } else used.set(slot, entry);
+    entries.push(entry);
   }
   return entries.sort((a, b) => a.inv.slotIndex - b.inv.slotIndex);
 }
