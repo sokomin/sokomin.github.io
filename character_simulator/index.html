@@ -69,7 +69,7 @@
 <script type="importmap">
 {
   "imports": {
-    "./lib/abilities.js": "./lib/abilities.js?v=d8048b82c8ba",
+    "./lib/abilities.js": "./lib/abilities.js?v=459740d08539",
     "./lib/absorption.js": "./lib/absorption.js?v=9bca7285149d",
     "./lib/arcana.js": "./lib/arcana.js?v=32042394de8c",
     "./lib/area_boss_ring.js": "./lib/area_boss_ring.js?v=e6f9a967024c",
@@ -132,13 +132,13 @@
     "./lib/pvp_calculator.js": "./lib/pvp_calculator.js?v=e81b89f8f669",
     "./lib/pvp_duel.js": "./lib/pvp_duel.js?v=d23e71664590",
     "./lib/pvp_profile.js": "./lib/pvp_profile.js?v=214a3c78fd61",
-    "./lib/req_lv.js": "./lib/req_lv.js?v=c19b1b4ef840",
+    "./lib/req_lv.js": "./lib/req_lv.js?v=e3738fb0f039",
     "./lib/secret_map.js": "./lib/secret_map.js?v=85a2042d888a",
     "./lib/set_bonus.js": "./lib/set_bonus.js?v=c214f9f350ff",
     "./lib/set_op_bonus.js": "./lib/set_op_bonus.js?v=afc4a94bfea9",
     "./lib/share.js": "./lib/share.js?v=61317ecfe5c4",
     "./lib/share_view.js": "./lib/share_view.js?v=92520e4f63bf",
-    "./lib/skill_document.js": "./lib/skill_document.js?v=871b005c1b61",
+    "./lib/skill_document.js": "./lib/skill_document.js?v=d53bf330a9e7",
     "./lib/slot_resolver.js": "./lib/slot_resolver.js?v=19a6b780c226",
     "./lib/solo95.js": "./lib/solo95.js?v=7b0eda19e251",
     "./lib/stat_aggregator.js": "./lib/stat_aggregator.js?v=7239d80c5d57",
@@ -181,10 +181,10 @@
   <link rel="modulepreload" href="./lib/incused_equipment.js?v=0a6aeff0599d" fetchpriority="low">
   <link rel="modulepreload" href="./lib/absorption.js?v=9bca7285149d" fetchpriority="low">
   <link rel="modulepreload" href="./lib/equipment_meta.js?v=a999caf2ebfc" fetchpriority="low">
-  <link rel="modulepreload" href="./lib/req_lv.js?v=c19b1b4ef840" fetchpriority="low">
+  <link rel="modulepreload" href="./lib/req_lv.js?v=e3738fb0f039" fetchpriority="low">
   <link rel="modulepreload" href="./lib/op_calc.js?v=c51440f0d262" fetchpriority="low">
   <link rel="modulepreload" href="./lib/npcop_enhancement.js?v=b38466e63747" fetchpriority="low">
-  <link rel="modulepreload" href="./lib/abilities.js?v=d8048b82c8ba" fetchpriority="low">
+  <link rel="modulepreload" href="./lib/abilities.js?v=459740d08539" fetchpriority="low">
   <link rel="modulepreload" href="./lib/dragon_blessing.js?v=3287b70882d0" fetchpriority="low">
   <link rel="modulepreload" href="./lib/mission_book.js?v=09d02cef4b44" fetchpriority="low">
   <link rel="modulepreload" href="./lib/pvp_profile.js?v=214a3c78fd61" fetchpriority="low">
@@ -1343,7 +1343,7 @@
                       <option value="bishop-aider-20261119" data-job="6">ビショップ／グロリアスエイダー（PT支援・光）</option>
                       <option value="angel-missionary-20261119" data-job="7">追放天使／ホーリーミッショナリー（物理強打）</option>
                       <option value="angel-punisher-20261119" data-job="7">追放天使／セイントパニッシャー（光魔法）</option>
-                      <option value="angel-guide-20261119" data-job="7">追放天使／スピリットガイド（PT支援・移動）</option>
+                      <option value="angel-guide-20261227" data-job="7">追放天使／スピリットガイド（スキル装備・ホリクロ）</option>
                       <option value="beasttamer-jiai-20261119" data-job="8">ビーストテイマー／慈愛の民（魔法ペット・風合奏）</option>
                       <option value="beasttamer-shinbou-20261119" data-job="8">ビーストテイマー／信望の民（物理ペット・強打）</option>
                       <option value="beasttamer-magokoro-20261119" data-job="8">ビーストテイマー／真心の民（ペット3体・耐久）</option>
@@ -2315,6 +2315,19 @@
                   <input id="alignment-value" type="number" min="-100" max="100" step="1" required value="0">
                 </label>
                 <output id="alignment-effect" aria-live="polite">未設定</output>
+              </div>
+              <div class="title-panel alignment-panel" role="group" aria-labelledby="heaven-reward-heading">
+                <h4 id="heaven-reward-heading">天上界報酬</h4>
+                <label><input type="checkbox" id="title-heaven-stat" style="width:auto">能力の実（配分上限 +50）</label>
+                <label><input type="checkbox" id="title-heaven-hp" style="width:auto">生命の祝福（最大HP +100%）</label>
+                <label><input type="checkbox" id="title-heaven-cp" style="width:auto">天上の精神（最大CP +100%）</label>
+              </div>
+              <div class="title-panel alignment-panel">
+                <h4>MQ2報酬</h4>
+                <label>ステータス報酬
+                  <select id="title-mq2-stat"></select>
+                </label>
+                <output id="title-mq2-effect" aria-live="polite"></output>
               </div>
 
               <div class="title-panel">
@@ -4644,10 +4657,12 @@ const POINTS_INITIAL_TOTAL = 90;
 const POINTS_REBIRTH_BONUS = [0, 100, 300, 600, 1000, 1500];
 const POINTS_STAT_LABEL    = ['力', '敏捷', '健康', '知識', '知恵', 'カリスマ', '運'];
 
-function computeAvailablePoints(jobId, realLv, rebirthCount) {
+function mq2StatPoints(count) {
+  return 50 * count + 200 * Math.floor(count / 5);
+}
+function computeAvailablePoints(jobId, realLv, rebirthCount, rewards = Titles.getState(), skills = skillStates) {
   const lvDelta = Math.max(0, (Number(realLv) || 1) - 1);
   const reb = Math.max(0, Math.min(5, Number(rebirthCount) || 0));
-  const floor = computeBaseStatFloor(jobId, realLv, loader);
   const initial = statTotal(computeBaseStatFloor(jobId, 1, loader)) || POINTS_INITIAL_TOTAL;
   const autoStatId = getAutoStatId(jobId, loader);
   const autoStatIdx = autoStatId ? STAT_KEYS.indexOf(autoStatId) : null;
@@ -4656,8 +4671,12 @@ function computeAvailablePoints(jobId, realLv, rebirthCount) {
   const autoTotal  = autoStatId ? lvDelta : 0;
   const lvFreePts  = lvDelta * freePerLv;
   const rebirthBn  = POINTS_REBIRTH_BONUS[reb];
+  const heavenStat = rewards?.heavenStat === true;
+  const mq2Points = mq2StatPoints(skills[skillKeyForJob(jobId)]?.mq2Stat ?? 0);
   return {
-    total:         statTotal(floor) + lvFreePts + rebirthBn,
+    total:         initial + autoTotal + lvFreePts + rebirthBn + (heavenStat ? 50 : 0) + mq2Points,
+    mq2Points,
+    heavenStat,
     initial,
     autoTotal,
     autoStatIdx,
@@ -7269,6 +7288,8 @@ async function recalcAllNow({ trialStat, trialValues = false, strict = false, pr
       autoLine +
       `自由配分: (Lv-1)×${budget.freePerLv} = ${budget.lvFreePts}\n` +
       `転生 bonus (${budget.rebirthCount}回): +${budget.rebirthBn}` +
+      (budget.heavenStat ? '\n能力の実 +50' : '') +
+      (budget.mq2Points ? '\nMQ2ステータス報酬 +' + budget.mq2Points : '') +
       overLine;
   }
 
@@ -7864,6 +7885,7 @@ function bindEvents() {
       invalidateFeasibleCache();
 
       if (id === 'ch-rebirth') Titles.renderRingBonus();
+      if (id === 'ch-job') renderMq2();
       if (id === 'ch-job' && isSkillTabActive()) refreshSkillFrame();
 
       if (id === 'ch-job') {
@@ -8359,6 +8381,11 @@ async function buildBonusReportRows(character) {
   });
 
   const titleState = Titles.getState();
+  for (const [key, name, effect] of Titles.rewards) {
+    if (titleState[key]) pushReportRow(rows, '称号', '天上界報酬', name, '取得', effect);
+  }
+  const mq2 = skillStates[skillKeyForJob(readSelectedJobId())]?.mq2Stat;
+  if (mq2) pushReportRow(rows, '称号', 'MQ2報酬', 'ステータス', mq2 + '回', '配分上限 +' + mq2StatPoints(mq2));
   if (titleState.alignmentFirst) {
     const order = [titleState.alignmentFirst, titleState.alignmentSecond].filter(Boolean).map(k => Titles.factions[k]);
     pushReportRow(rows, '称号', '性向', order.join('＞'), '善悪値 ' + titleState.alignmentValue, Titles.alignmentText());
@@ -8913,6 +8940,8 @@ async function applySnapshot(data, { parsed, restoredInventory }, { damageDb, st
   Costume.refreshAppearance();
   if (c.rebirth != null && $('ch-rebirth')) $('ch-rebirth').value = c.rebirth;
   Titles.renderRingBonus();
+  renderMq2();
+  if (skillFrameLoaded) postMq2Limit(skillFrameLoaded);
   $('ch-grace').value = Number.isInteger(c.grace) && c.grace >= 0 && c.grace <= 5 ? c.grace : -1;
   restoreGrace(c.grace >= 0 ? c.graceState : undefined);
   if (c.base) {
@@ -8982,6 +9011,7 @@ function logWork(message) {
 
 function bindWorkLog() {
   const switches = {
+    'title-heaven-stat': '能力の実', 'title-heaven-hp': '生命の祝福', 'title-heaven-cp': '天上の精神',
     'title-berserk-on': 'ベルセルク', 'title-mq-on': 'メインクエスト',
     'title-skillmaster-on': 'スキルマスター', 'damage-auto-sync': 'ダメージ計算の左パネル自動取得',
     'grace-plus': '恩寵の強化', 'grace-hit': '恩寵の被弾時発動', 'grace-attack': '恩寵の打撃時発動',
@@ -11564,7 +11594,11 @@ function normalizeSkillState(raw, file) {
   if (raw.layout && raw.layout === SKILL_LAYOUTS.get(file)) state.layout = raw.layout;
   state.rebirth = clampSkillIndex(raw.rebirth);
   state.mq1 = clampSkillIndex(raw.mq1);
-  state.mq2 = clampSkillIndex(raw.mq2);
+  state.mq2 = Math.min(20, clampSkillIndex(raw.mq2));
+  if (Number.isInteger(raw.mq2Stat) && raw.mq2Stat > 0) {
+    const count = Math.min(raw.mq2Stat, 20 - state.mq2);
+    if (count) state.mq2Stat = count;
+  }
   const bonus = String(raw.questBonus ?? '').trim();
   state.questBonus = /^-?\d+$/.test(bonus) && Number.isSafeInteger(Number(bonus)) ? bonus : '';
   for (let n = 1; n <= 68; n++) {
@@ -11595,6 +11629,38 @@ function postSkillRestore(frame, file, state) {
   }, '*');
 }
 
+function skillKeyForJob(jobId) {
+  const job = JOB_SKILL_SIMULATOR_MAP[jobId];
+  return job?.stateKey ?? job?.file;
+}
+function renderMq2() {
+  const state = skillStates[skillKeyForJob(readSelectedJobId())];
+  const count = state?.mq2Stat || 0;
+  const skill = state?.mq2 || 0;
+  const select = $('title-mq2-stat');
+  if (!select.options.length) {
+    for (let n = 0; n <= 20; n++) select.add(new Option(n + '回', String(n)));
+  }
+  for (const option of select.options) option.disabled = Number(option.value) + skill > 20;
+  select.value = String(count);
+  $('title-mq2-effect').textContent = '配分上限 +' + mq2StatPoints(count)
+    + '（スキル ' + skill + '回、合計 ' + (count + skill) + ' / 20回）';
+}
+$('title-mq2-stat').addEventListener('change', event => {
+  const key = skillKeyForJob(readSelectedJobId());
+  if (!key) return;
+  const state = normalizeSkillState({...skillStates[key], mq2Stat:Number(event.target.value)}, key);
+  skillStates[key] = state;
+  renderMq2();
+  if (skillFrameLoaded === key) postMq2Limit(key);
+  recalcAll().catch(e => console.warn('[MQ2]', e));
+});
+function postMq2Limit(file) {
+  $('skill-frame').contentWindow?.postMessage({
+    channel: SKILL_BRIDGE_CHANNEL, type:'mq2-limit', file,
+    limit:20 - (skillStates[file]?.mq2Stat || 0),
+  }, '*');
+}
 function handleSkillFrameMessage(event) {
   if (fullBuildApplying || historyBusy) return;
   const frame = $('skill-frame');
@@ -11606,11 +11672,22 @@ function handleSkillFrameMessage(event) {
   if (msg.file !== skillFrameLoaded && msg.file !== skillFrameExpected) return;
   if (SKILL_LAYOUTS.has(msg.file) && msg.state?.layout !== skillStates[msg.file]?.layout) return;
   if (msg.type === 'ready') {
+    postMq2Limit(msg.file);
     if (skillStates[msg.file]) postSkillRestore(frame, msg.file, skillStates[msg.file]);
     return;
   }
   if (msg.type === 'state') {
-    skillStates[msg.file] = normalizeSkillState(msg.state, msg.file);
+    const previous = skillStates[msg.file];
+    const next = normalizeSkillState(msg.state, msg.file);
+    if (previous?.mq2Stat) {
+      if (next.mq2 + previous.mq2Stat > 20) {
+        postSkillRestore(frame, msg.file, previous);
+        return;
+      }
+      next.mq2Stat = previous.mq2Stat;
+    }
+    skillStates[msg.file] = next;
+    if (previous?.mq2 !== next.mq2) renderMq2();
     scheduleAutosave();
   }
 }
@@ -13896,6 +13973,7 @@ const shareApi = {
     const session = serializeSession(character,{items:()=>equipped},readGraceRebirth());
     const stats = shareStats();
     const titles = Titles.getState();
+    const mq2 = skillStates[skillKeyForJob(readSelectedJobId())]?.mq2Stat;
     const books = MissionBook.getState();
     const cleared = ['mb1','mb2','mb3'].filter(key=>books[key]===MissionBook.DATA[key].chapters.length);
     const achievements = [
@@ -13905,6 +13983,8 @@ const shareApi = {
       cleared.length && 'MB'+cleared.map(key=>key.slice(2)).join(',')+'クリア',
       titles.ringQuestComplete && '指輪枠',
       titles.mqOn && 'MQ',
+      mq2 && 'MQ2ステータス' + mq2 + '回',
+      ...Titles.rewards.filter(([key]) => titles[key]).map(([, name]) => name),
       titles.skillMasterOn && 'スキルマスター',
       titles.alchemyLv && '錬金術'+titles.alchemyLv,
       titles.berserkOn && 'ベルセルク'+titles.berserkLv,
@@ -14263,6 +14343,7 @@ function bindSessionEvents() {
       renderStoneCards();
     
       skillStates = {};
+      renderMq2();
       skillFrameExpected = '';
       if (skillFrameLoaded) {
         skillFrameLoaded = '';
@@ -14658,7 +14739,7 @@ async function fitQuickLevel(data, level) {
     if (computeItemRequiredLv(record, entry) > level) throw Error('装備の必要レベルを満たしていません');
   }
   const target = clampBaseStatsToFloor(base, floor);
-  let available = computeAvailablePoints(job, level, rebirth).total - statTotal(floor);
+  let available = computeAvailablePoints(job, level, rebirth, data.titles ?? {}, normalizeSkillStatesMap(data.skills)).total - statTotal(floor);
   if (available < 0) throw Error('装備の必要能力値を満たしていません');
   let weight = statTotal(target) - statTotal(floor);
   if (weight > available) {
@@ -15503,6 +15584,11 @@ const Titles = (() => {
     skillMasterOn: false,
   };
 
+  const rewards = [
+    ['heavenStat', '能力の実', '配分上限 +50', 'title-heaven-stat'],
+    ['heavenHp', '生命の祝福', '最大HP +100%', 'title-heaven-hp'],
+    ['heavenCp', '天上の精神', '最大CP +100%', 'title-heaven-cp'],
+  ];
   const factions = ['指定なし', '天上界', '地下界', '赤い悪魔'];
   const resistKeys = ['Fire','Water','Wind','Earth','Light','Dark'].map(k => 'attr' + k + 'Resist');
   const alignmentLabels = {
@@ -15655,6 +15741,8 @@ const Titles = (() => {
   function applyToSTTemp(STTemp) {
     if (!STTemp || !STTemp.sum) return;
     const b = computeBonus();
+    if (state.heavenHp) STTemp.sum.hpPercent = (STTemp.sum.hpPercent || 0) + 100;
+    if (state.heavenCp) STTemp.sum.cpPercent = (STTemp.sum.cpPercent || 0) + 100;
     if (b.mqBonus.str) STTemp.sum.str = (STTemp.sum.str || 0) + b.mqBonus.str;
     if (b.mqBonus.agi) STTemp.sum.agi = (STTemp.sum.agi || 0) + b.mqBonus.agi;
     if (b.mqBonus.chs) STTemp.sum.chs = (STTemp.sum.chs || 0) + b.mqBonus.chs;
@@ -15729,6 +15817,9 @@ const Titles = (() => {
     if ($('title-alchemy-lv'))     $('title-alchemy-lv').value      = String(state.alchemyLv);
     if ($('title-berserk-on'))     $('title-berserk-on').checked    = !!state.berserkOn;
     if ($('title-berserk-lv'))     $('title-berserk-lv').value      = String(state.berserkLv);
+    for (const [key,,, id] of rewards) {
+      if ($(id)) $(id).checked = !!state[key];
+    }
     if ($('title-mq-on'))          $('title-mq-on').checked         = !!state.mqOn;
     syncAlignment();
     if ($('title-esoteric-lv'))    $('title-esoteric-lv').value     = String(state.esotericLv);
@@ -15764,6 +15855,7 @@ const Titles = (() => {
     bindCheckbox('title-berserk-on','berserkOn');
     bindSelect('title-berserk-lv',  'berserkLv');
     bindCheckbox('title-mq-on',     'mqOn');
+    for (const [key,,, id] of rewards) bindCheckbox(id, key);
     bindAlignment(onChange);
     bindSelect('title-esoteric-lv', 'esotericLv');
     bindCheckbox('title-skillmaster-on','skillMasterOn');
@@ -15771,11 +15863,13 @@ const Titles = (() => {
 
   function getState() {
     const snapshot = { ...state };
+    for (const [key] of rewards) if (!snapshot[key]) delete snapshot[key];
     if (!snapshot.ringQuestComplete) delete snapshot.ringQuestComplete;
     return snapshot;
   }
   function setState(s) {
     if (!s) return;
+    for (const [key] of rewards) state[key] = s[key] === true;
     state.ringQuestComplete = s.ringQuestComplete === true;
     if (typeof s.limitBreakPhysLv  === 'number') state.limitBreakPhysLv  = s.limitBreakPhysLv;
     if (typeof s.limitBreakMagicLv === 'number') state.limitBreakMagicLv = s.limitBreakMagicLv;
@@ -15797,6 +15891,7 @@ const Titles = (() => {
     state.limitBreakPhysLv  = 0;
     state.limitBreakMagicLv = 0;
     state.fifthRebirthOn    = false;
+    for (const [key] of rewards) state[key] = false;
     state.ringQuestComplete = false;
     state.alchemyLv         = 0;
     state.berserkOn         = false;
@@ -15809,7 +15904,7 @@ const Titles = (() => {
     renderEffects();
   }
 
-  return { init, renderRingBonus, alignment, alignmentText, factions, applyAlignment, computeBonus, applyToSTTemp, applyBerserkPostFinalize, getState, setState, reset, LIMIT_BREAK_LEVELS };
+  return { init, rewards, renderRingBonus, alignment, alignmentText, factions, applyAlignment, computeBonus, applyToSTTemp, applyBerserkPostFinalize, getState, setState, reset, LIMIT_BREAK_LEVELS };
 })();
 
 const MissionBook = createMissionBook({ $, esc, readCharacter, getEffectiveLv });
@@ -18296,6 +18391,7 @@ async function main() {
   renderBadgeList();
   Guild.init();
 
+  renderMq2();
   deferredTabInits.title    = () => Titles.init(() => {
     recalcAll().catch((e) => console.warn('[Titles] recalc failed:', e));
   });

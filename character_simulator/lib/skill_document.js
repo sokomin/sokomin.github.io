@@ -105,6 +105,8 @@ export async function buildSkillSrcdoc(m, layout, {
   const fullUrl = baseUrl + (m.isBack ? '?' : '');
   const canonner = m.stateKey === 'canonner';
   const necro = layout === SKILL_LAYOUTS.get('necro');
+  const pairedAwakenings = necro || ['priest', 'lancer', 'wizard', 'tamer', 'musket'].includes(m.file)
+    || (m.file === 'captain' && !m.isBack);
   const layoutRows = necro ? NECRO_AWAKENING_ROWS : layout ? MUSKET_AWAKENING_ROWS : '';
   const [res, canonnerRows] = await Promise.all([
     fetch(fullUrl, { signal: AbortSignal.timeout(20000) }),
@@ -115,6 +117,11 @@ export async function buildSkillSrcdoc(m, layout, {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const mb  = doc.querySelector('.main-background');
   if (!mb) throw new Error('.main-background not found in ' + fullUrl);
+  const fruit = mb.querySelector('#MQ1Skill');
+  if (fruit?.options.length === 11) {
+    fruit.setAttribute('aria-label', '天上界スキル報酬・技術の実');
+    fruit.options[10].textContent = '10（技術の実 +1000）';
+  }
   for (const result of mb.querySelectorAll('#SkillLvText, #SkillLvText_M')) {
     const label = result.previousSibling;
     if (label?.nodeType === Node.TEXT_NODE) label.textContent = label.textContent.replace('レベル:', '必要Lv:');
@@ -146,9 +153,8 @@ export async function buildSkillSrcdoc(m, layout, {
     var TRANS_LEVELS = ${JSON.stringify(SKILL_TRANS_LEVEL_IDS)};
     var awakeningIds = ${JSON.stringify(canonner
       ? CANONNER_AWAKENINGS.map((_, index) => CANONNER_AWAKENING_START + 3 * index)
-      : necro ? [51, 54, 57, 60, 63, 66]
-      : m.file === 'opticalist' && m.isBack ? [60, 63, 66]
-      : m.file === 'captain' && !m.isBack ? [51, 54, 57, 60, 63, 66] : [])};
+      : pairedAwakenings ? [51, 54, 57, 60, 63, 66]
+      : m.file === 'opticalist' && m.isBack ? [60, 63, 66] : [])};
     var sendTimer = null;
     var initialState;
     var lastState;
@@ -224,7 +230,15 @@ export async function buildSkillSrcdoc(m, layout, {
     window.addEventListener('message', function (event) {
       if (event.source !== parent) return;
       var msg = event.data;
-      if (!msg || msg.channel !== CHANNEL || msg.type !== 'restore' || msg.file !== FILE) return;
+      if (!msg || msg.channel !== CHANNEL || msg.file !== FILE) return;
+      if (msg.type === 'mq2-limit') {
+        var select = document.getElementById('MQ2Skill');
+        if (select) Array.from(select.options).forEach(function (option, index) {
+          option.disabled = index > msg.limit;
+        });
+        return;
+      }
+      if (msg.type !== 'restore') return;
       if (msg.state?.layout !== LAYOUT) return;
       clearTimeout(sendTimer);
       restore(msg.state ?? initialState);

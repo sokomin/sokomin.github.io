@@ -11,9 +11,10 @@ export function getJobStatRemap(jobId) {
 }
 
 function getJobConsts(loader, jobId) {
+  const fallback = [18, 19, 20, 21, 22, 24].includes(jobId) ? 15 : 0;
   const j = loader && loader.master && loader.master.jobs && loader.master.jobs[String(jobId)];
-  const baseHp = (Array.isArray(j) && Number.isFinite(j[6])) ? j[6] : 0;
-  const baseCp = (Array.isArray(j) && Number.isFinite(j[7])) ? j[7] : 0;
+  const baseHp = (Array.isArray(j) && Number.isFinite(j[6])) ? j[6] : fallback;
+  const baseCp = (Array.isArray(j) && Number.isFinite(j[7])) ? j[7] : fallback;
   return { baseHp, baseCp };
 }
 

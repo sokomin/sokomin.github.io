@@ -4,9 +4,9 @@ const LV_REDUCTION_FAMILY = 736;
 
 import { OpPrefix } from './item_api.js';
 
-function applyOpAddFormula(a4, a5, a6, isUM) {
-  if (a5 === 0 && a6 === 0) return a4;
-  if (a6 === 0) {
+function applyOpAddFormula(a4, a5, a6, isUM, count) {
+  if (count <= 1) return a4;
+  if (count === 2) {
     return isUM
       ? Math.floor(a4 * 3 / 4) + Math.floor(a5 * 1 / 4)
       : a4 + Math.floor(a5 * 2 / 3);
@@ -44,17 +44,6 @@ function resolveOpRequiredLvUp(op) {
   if (!tier) return { lvUp: 0, tier: null };
   const lvUp = Number(tier.requiredLvUp || 0) || 0;
   return { lvUp, tier };
-}
-
-function isUMItem(inv) {
-  if (!inv || !Array.isArray(inv.ops)) return false;
-  for (let i = 0; i < inv.ops.length; i++) {
-    const op = inv.ops[i];
-    if (!op || op.familyId == null || op.familyId < 0) continue;
-    const { tier } = resolveOpRequiredLvUp(op);
-    if (tier && tier.gradeClass === 'ult') return true;
-  }
-  return false;
 }
 
 function computeNxLvReduction(item, inv) {
@@ -107,19 +96,23 @@ export function computeRequiredLvBreakdown(item, inv) {
   const otherRed = 0;  
   const reducedBase = Math.max(0, baseLv - nxRed - otherRed);
 
+  const grade = Number(item?.grade);
+  let isUM = grade === 6 || grade === 9;
   const opLvs = [];
   if (inv && Array.isArray(inv.ops)) {
     for (let i = 0; i < inv.ops.length; i++) {
-      const { lvUp } = resolveOpRequiredLvUp(inv.ops[i]);
-      if (lvUp > 0) opLvs.push(lvUp);
+      const { lvUp, tier } = resolveOpRequiredLvUp(inv.ops[i]);
+      if (!tier) continue;
+      if (tier.gradeClass === 'ult') isUM = true;
+      opLvs.push(lvUp);
     }
   }
+  const count = opLvs.length;
   opLvs.sort((a, b) => b - a);
   while (opLvs.length < 3) opLvs.push(0);
   const [a4, a5, a6] = opLvs;
 
-  const isUM = inv ? isUMItem(inv) : false;
-  const opAdd = applyOpAddFormula(a4, a5, a6, isUM);
+  const opAdd = applyOpAddFormula(a4, a5, a6, isUM, count);
   const total = Math.floor(reducedBase + opAdd);
 
   return { baseLv, nxRed, otherRed, opLvs: [a4, a5, a6], isUM, opAdd, total };
