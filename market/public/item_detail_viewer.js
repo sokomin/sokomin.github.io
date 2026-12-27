@@ -166,19 +166,23 @@
       const table = JSON.parse(new TextDecoder().decode(bytes));
       const names = ["observed_date","item_name","display_level","asking_ingots","options",
         "quantity","item_id","item_type","item_key","id"];
+      if (table.columns.length === names.length + 1) names.push("asking_gold");
       if (table.encoding !== "columns_v1" || table.server !== "Strasserad" || table.count !== count ||
           table.columns.length !== names.length || names.some((name, i) =>
             table.columns[i].name !== name || !Array.isArray(table.columns[i].values) ||
             table.columns[i].values.length !== count)) throw Error();
       const rows = Array.from({length:count}, (_, i) => {
-        const [day,name,lv,amount,op,quantity,item_id,item_type,item_key,id] = table.columns.map(c => c.values[i]);
-        if (quantity !== 1 || !validId(id) || !validKey(item_key) || !Number.isSafeInteger(item_id) ||
-            !Number.isSafeInteger(amount) || amount <= 0 || !Number.isSafeInteger(lv) || lv <= 0 ||
+        const [day,name,lv,ingots,op,quantity,item_id,item_type,item_key,id,gold=null] = table.columns.map(c => c.values[i]);
+        if ((ingots === null) === (gold === null)) throw Error();
+        const amount = ingots ?? gold;
+        // The archive digest above binds each quantity to the item checked at placement.
+        if (!Number.isSafeInteger(quantity) || quantity < 1 || !validId(id) || !validKey(item_key) || !Number.isSafeInteger(item_id) ||
+            !Number.isSafeInteger(amount) || amount <= 0 || !Number.isSafeInteger(lv) || lv < 0 || (lv === 0 && item_type !== "リング") ||
             !/^\d{4}-\d{2}-\d{2}$/.test(day) || typeof name !== "string" || !name ||
             typeof op !== "string" || typeof item_type !== "string" ||
             day.slice(0,4) + (Number(day.slice(5,7)) <= 6 ? "-H1" : "-H2") !== period) throw Error();
         return {schema:1, server:"s", date:day.replaceAll("-",""), item_id, item_key, id, name,
-          display_name:name, item_type, quantity, price:{amount,currency:"ingot"}, complex:Boolean(op),
+          display_name:name, item_type, quantity, price:{amount,currency:ingots === null ? "gold" : "ingot"}, complex:Boolean(op),
           groups:[{name:"装備情報",lines:[{text:"表示Lv " + lv}, ...(op ? [{text:op}] : [])]}], notes:[]};
       });
       historyCache.set(sha256, rows);

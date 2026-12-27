@@ -15,7 +15,7 @@
   <link rel="preload" as="style" href="https://sokomin.github.io/material.indigo-pink.min.css">
   <link rel="preload" as="style" href="../styles.css">
   <link rel="preload" as="style" href="./site-layout.css">
-  <link rel="preload" as="style" href="./simulator.css?v=9149403e4fdd">
+  <link rel="preload" as="style" href="./simulator.css?v=57a5bd2fbb5f">
   <script>
     (() => {
       if (location.pathname === '/character_simulator/index.html') {
@@ -251,7 +251,7 @@
   <link rel="stylesheet" href="./site-layout.css">
   <script defer src="https://sokomin.github.io/material.min.js"></script>
 
-  <link rel="stylesheet" href="./simulator.css?v=9149403e4fdd">
+  <link rel="stylesheet" href="./simulator.css?v=57a5bd2fbb5f">
 </head>
 <body>
 <div id="initial-spinner" role="status" aria-label="読み込み中"></div>
@@ -6808,13 +6808,21 @@ async function recalcAllNow({ trialStat, trialValues = false, strict = false, pr
   if (!validOnly) applyBfDedupSuppress(equipped);
   
   let supplyWarning;
+  let effectRows;
   const { temp: T, final: f } = await aggregateWithEquipmentRequirements(ch, equipped, async (T, ch, active) => {
   const bonusEquipment = validOnly ? active : equipped;
+  for (const { inv, item } of active) {
+    for (const { op } of iterateAllOps(inv, item)) {
+      if (Number(op?.opId) !== 804) continue;
+      const rate = expectedMagicDrain(op.vals?.[0], op.vals?.[1]);
+      if (rate) T.sum.magicHpDrainPercent = (T.sum.magicHpDrainPercent || 0) + rate;
+    }
+  }
   
   if (creatureDb) {
     const LvTempCreature = getEffectiveLv(ch);
     const mergedPassives = computeMergedPassives(creatureState, creatureDb);
-    applyCreaturePassivesToSTTemp(T, mergedPassives, creatureDb, LvTempCreature, ch);
+    effectRows = applyCreaturePassivesToSTTemp(T, mergedPassives, creatureDb, LvTempCreature, ch);
     applyCreatureStatsToSTTemp(T, creatureState, creatureDb);
     applyCreatureBookToSTTemp(T, creatureState, creatureDb, LvTempCreature);
   }
@@ -7052,6 +7060,7 @@ async function recalcAllNow({ trialStat, trialValues = false, strict = false, pr
   const ATTR_ABSORB_CAP  = 100;
   const ATTR_ENHANCE_CAP = 400;
   const ATTR_WEAKEN_CAP  = 120;
+  const cappedStats = new Map();
 
   for (let i = 0; i < ATTR_KEYS.length; i++) {
     const k = ATTR_KEYS[i];
@@ -7088,6 +7097,10 @@ async function recalcAllNow({ trialStat, trialValues = false, strict = false, pr
 
     const wkRaw = Math.floor(f.equipped['attr' + k + 'Weaken'] || 0);
     const wkBase = Math.min(ATTR_WEAKEN_CAP, wkRaw);
+    if (wkRaw >= ATTR_WEAKEN_CAP) cappedStats.set('attr' + k + 'Weaken', ATTR_WEAKEN_CAP);
+    if (enhRaw >= ATTR_ENHANCE_CAP) cappedStats.set('attr' + k, ATTR_ENHANCE_CAP);
+    if (absRaw >= ATTR_ABSORB_CAP) cappedStats.set('attr' + k + 'Absorb', ATTR_ABSORB_CAP);
+    if (resistRaw >= ATTR_RESIST_CAP) cappedStats.set('attr' + k + 'Resist', ATTR_RESIST_CAP);
     const guildFlagWeaken = Math.floor(f.equipped.guildFlagAttrWeaken || 0);
     const wkV = wkBase + guildFlagWeaken;
     if (weakenTds[i]) {
@@ -7101,6 +7114,13 @@ async function recalcAllNow({ trialStat, trialValues = false, strict = false, pr
     }
   }
 
+  if (effectRows) {
+    const next = finishCreatureEffects(effectRows, f.equipped, cappedStats, T.fixedCap);
+    if (JSON.stringify([...next]) !== JSON.stringify([...creatureEffects])) {
+      creatureEffects = next;
+      renderCreaturePassiveList(false);
+    }
+  }
   const RACE_KEYS = ['Undead', 'Demon', 'Humanoid', 'Animal', 'Deity'];
   for (let i = 0; i < RACE_KEYS.length; i++) {
     const r = RACE_KEYS[i];
@@ -8995,12 +9015,13 @@ async function applySnapshot(data, { parsed, restoredInventory }, { damageDb, st
 }
 
 let sessionStatusTimer = null;
-function setSessionStatus(msg) {
+function setSessionStatus(msg, manualSuccess = false) {
   const el = $('session-status');
   if (!el) return;
+  el.toggleAttribute('data-manual-save-success', manualSuccess);
   el.textContent = msg;
   clearTimeout(sessionStatusTimer);
-  sessionStatusTimer = setTimeout(() => { el.textContent = ''; sessionStatusTimer = null; }, 4000);
+  sessionStatusTimer = setTimeout(() => { el.removeAttribute('data-manual-save-success'); el.textContent = ''; sessionStatusTimer = null; }, 4000);
 }
 
 let autosaveTimer = null;
@@ -9158,7 +9179,7 @@ const EQUIPMENT_FLAGS = [
   { id: 'flag-ignore-eva',    label: '回避補正無視',     statIds: ['ignoreTargetEva'],     opIds: [36, 1043] },
   { id: 'flag-levitate',      label: '浮遊',             statIds: ['levitate'],            opIds: [111] },
   { id: 'flag-absorb-ignore', label: '属性吸収無視',     statIds: [],                      opIds: [316, 787, 921] },
-  { id: 'flag-magic-hpdrain', label: '魔法ダメHP吸収',   statIds: [],                      opIds: [804] },
+  { id: 'flag-magic-hpdrain', label: '魔法ダメHP吸収',   statIds: ['magicHpDrainPercent'], minimum: 1, opIds: [] },
 ];
 
 function renderFlagList() {
@@ -9440,7 +9461,8 @@ function updateEquipmentFlags(equippedList, equipped) {
   for (const f of EQUIPMENT_FLAGS) {
     let on = false;
     for (const sid of f.statIds) {
-      if ((equipped && equipped[sid]) > 0) { on = true; break; }
+      const value = equipped?.[sid];
+      if (f.minimum != null ? value >= f.minimum - Number.EPSILON : value > 0) { on = true; break; }
     }
     if (!on) {
       for (const oid of f.opIds) {
@@ -12559,7 +12581,30 @@ function computeMergedPassives(state, db) {
   return result;
 }
 
+const creatureElements = ['Fire', 'Water', 'Wind', 'Earth', 'Light', 'Dark'];
 const CREATURE_PASSIVE_OP_FLAG0 = {
+  70: { statId: 'physCritRate' },
+  72: { statId: 'hit' },
+  74: { statId: 'atkspd' },
+  78: { statId: 'statusResist' },
+  79: { statId: 'attrFireResist' },
+  80: { statId: 'attrEarthResist' },
+  81: { statId: 'attrWindResist' },
+  82: { statId: 'attrWaterResist' },
+  83: { statId: 'attrLightResist' },
+  84: { statId: 'attrDarkResist' },
+  86: { stats: creatureElements.map(k => 'attr' + k + 'Resist') },
+  109: { statId: 'skillLv' },
+  110: { statId: 'eva' },
+  194: { stats: [...creatureElements.map(k => 'attr' + k + 'Weaken'), 'attrMagicWeaken'] },
+  463: { statId: 'physCritDamage' },
+  465: { statId: 'damageReduceFromCrit' },
+  466: { statId: 'damageReduceFromDoubleCrit' },
+  644: { statId: 'petMagicCritRate' },
+  645: { statId: 'petPhysStrongRate' },
+  687: { statId: 'petPhysCritDamage' },
+  688: { statId: 'petDoubleCritDamage' },
+  745: { statId: 'petEnemyCritResistReduce' },
   
   188: { statId: 'attrFireWeaken',  layer: 'sum' },
   189: { statId: 'attrWaterWeaken', layer: 'sum' },
@@ -12590,7 +12635,22 @@ const CREATURE_PASSIVE_OP_FLAG0 = {
 
 };
 
+
+function expectedMagicDrain(chance, percent) {
+  if (chance == null || percent == null || !String(chance).trim() || !String(percent).trim()) return null;
+  const p = Number(chance), rate = Number(percent);
+  return p >= 0 && p <= 100 && rate >= 0 && rate <= 100 ? p * rate / 100 : null;
+}
+
 const CREATURE_PASSIVE_OP_FLAG1 = {
+  284: { statId: 'magicHpDrainPercent' },
+  16: { statId: 'con', layer: 'lvLinked' },
+  18: { statId: 'int', layer: 'lvLinked' },
+  19: { statId: 'chs', layer: 'lvLinked' },
+  20: { statId: 'luc', layer: 'lvLinked' },
+  288: { statId: 'magicCritRate' },
+  317: { statId: 'vsHumanoidMagic' },
+  321: { statId: 'magicStrongRate' },
   175: { statId: 'finalDamagePercent', layer: 'sum' },  
   315: { statId: 'expBonus',           layer: 'sum' },  
   
@@ -12637,54 +12697,111 @@ function applyJobPassivesPostFinalize(f, character) {
   }
 }
 
+let creatureEffects = new Map();
+
+
+
+const creatureOptionStats = {
+  0: 'str', 1: 'agi', 2: 'con', 3: 'wiz', 5: 'chs', 6: 'luc',
+  21: 'physDamagePercent', 26: 'hpPercent', 28: 'cpPercent', 29: 'cp',
+  32: 'eva', 40: 'mvspd', 41: 'atkspd', 50: 'hpAbsorb', 51: 'cpBonus',
+  91: 'statusResist', 95: 'knockbackResist', 98: 'damageReturn', 99: 'damageToCp',
+  104: 'skillLv', 116: 'uniDrop', 138: 'attrMagicWeaken', 145: 'attrMagic',
+  155: 'vsUndeadPhys', 156: 'vsDemonPhys', 157: 'vsHumanoidPhys',
+  158: 'vsAnimalPhys', 159: 'vsDeityPhys', 184: 'physCritDamage',
+  290: 'enemyPhysCritResistReduce', 302: 'petMagicAtk', 303: 'petAtkSpeed',
+  304: 'petMaxHp', 305: 'petStatusResist', 319: 'fieldStatDownResist',
+  320: 'fieldAttrCapResist', 329: 'petPhysAtk', 348: 'petAllStat',
+};
+
+function matchesCreatureRoute(row, entry, keys) {
+  if (entry) return true;
+  if (!row.flag) {
+    return (row.id === 66 && keys[0] === 'con') ||
+      (row.id === 327 && PRIMARY_STAT_IDS.every(key => keys.includes(key)));
+  }
+  if (row.id === 81) return creatureElements.every(k => keys.includes('attr' + k + 'Absorb'));
+  if (keys.length !== 1 || !keys[0]) return false;
+  if (row.id >= 132 && row.id <= 137) return keys[0] === 'attr' + creatureElements[row.id - 132] + 'Weaken';
+  if (row.id >= 139 && row.id <= 144) return keys[0] === 'attr' + creatureElements[row.id - 139];
+  return creatureOptionStats[row.id] === keys[0];
+}
+
+function finishCreatureEffects(rows, equipped, caps, fixed = {}) {
+  for (const effects of rows.values()) for (const row of effects) {
+    if (!row?.keys) continue;
+    if (!row.keys.every(key => Number.isFinite(equipped[key]))) continue;
+    if (row.keys.some(key => fixed[key + 'FixedCap'] > 0)) continue;
+    if (row.keys.length > 1 && row.keys.some(key => caps.has(key))) continue;
+    if (row.keys.length === 1 && caps.has(row.keys[0])) {
+      row.status = 'cap';
+      row.limit = caps.get(row.keys[0]);
+    } else row.status = 'applied';
+  }
+  return rows;
+}
+
 function applyCreaturePassivesToSTTemp(STTemp, mergedPassives, db, LvTemp, character) {
   if (!db || !STTemp) return;
+  const rows = new Map();
   for (const m of mergedPassives) {
     const info = db.passives[m.passiveId];
-    if (!info) continue;
-    const slv = Math.min(Number(m.slv) || 0, 50);
-    if (slv <= 0) continue;
-    for (let k = 0; k < 3; k++) {
-      const reqLv = Number(info[`op${k}_reqlv`]);
-      if (!reqLv || slv < reqLv) continue;
-      const flag = Number(info[`flag_${k}`]) || 0;
-      const opidRaw = info[`opid_${k}`];
-      const opid = Number(opidRaw);
-      if (!Number.isFinite(opid)) continue;
-      const n0 = Number(info[`opvalue_${k}_0_${slv}`]) || 0;
-      const n1 = Number(info[`opvalue_${k}_1_${slv}`]) || 0;
-      if (n0 === 0 && n1 === 0) continue;
-
-      const map = (flag > 0) ? CREATURE_PASSIVE_OP_FLAG1 : CREATURE_PASSIVE_OP_FLAG0;
-      const entry = map[opid];
-      if (entry) {
-        const layer = entry.layer || 'sum';
-        if (Array.isArray(entry.stats) && entry.stats.length) {
-          for (const sid of entry.stats) _accumulateCreaturePassiveStat(STTemp, 'sum', sid, n0);
-        } else if (entry.statId) {
-          _accumulateCreaturePassiveStat(STTemp, layer, entry.statId, n0);
+    const lv = Math.min(Number(m.slv) || 0, 50);
+    const effects = [0, 1, 2].map(k => creatureEffect(info, k, lv, db.optionText, db.baseOptionText));
+    rows.set(String(m.passiveId) + ':' + lv, effects);
+    for (const row of effects) {
+      if (!row?.values) continue;
+      const { flag, id, values: [n0, n1] } = row;
+      const entry = (flag ? CREATURE_PASSIVE_OP_FLAG1 : CREATURE_PASSIVE_OP_FLAG0)[id];
+      let calc;
+      if (!entry) {
+        try {
+          calc = calcOpValue(flag ? { familyId: id, value: n0 } : { opId: id, vals: [n0, n1] },
+            null, flag ? 'custom.creature.option' : 'custom.creature.base', LvTemp, character);
+        } catch { continue; }
+        if (!calc || calc.isDisplayOnly) continue;
+      }
+      const target = entry || calc;
+      const keys = target.stats || [target.statId];
+      const matches = matchesCreatureRoute(row, entry, keys);
+      let amount = n0;
+      if (flag && id === 284) {
+        amount = expectedMagicDrain(n0, n1);
+        if (amount == null) {
+          row.status = 'missing';
+          continue;
         }
+      }
+      if (entry?.layer === 'lvLinked') {
+        if (n0 <= 0 || n1 == null || !Number.isFinite(LvTemp)) {
+          row.status = 'missing';
+          continue;
+        }
+        amount = Math.floor(LvTemp / n0) * n1;
+        if (!amount && n1) {
+          row.status = 'condition';
+          row.characterLevel = n0;
+          continue;
+        }
+      }
+      if (entry ? !amount : !n0 && !n1) {
+        if (matches && row.text && keys.some(Boolean)) row.status = 'zero';
         continue;
       }
-
-      let synthetic;
-      let source;
-      if (flag > 0) {
-        synthetic = { familyId: opid, value: n0 };
-        source    = 'custom.creature.option';
+      const layer = target.layer === 'sumAll' ? 'sum' : target.layer || 'sum';
+      const before = keys.map(key => STTemp[layer]?.[key] ?? 0);
+      if (entry) {
+        for (const key of keys) _accumulateCreaturePassiveStat(STTemp, layer, key, amount);
       } else {
-        synthetic = { opId: opid, vals: [n0, n1] };
-        source    = 'custom.creature.base';
+        try { applyOpToSTTemp(STTemp, calc, null); } catch { continue; }
       }
-      try {
-        const calc = calcOpValue(synthetic, null, source, LvTemp, character);
-        if (calc) applyOpToSTTemp(STTemp, calc, null);
-      } catch (e) {
-        
-      }
+      if (matches && row.text && keys.length && keys.every((key, i) => key &&
+          Number.isFinite(STTemp[layer]?.[key]) && STTemp[layer][key] !== before[i])) row.keys = keys;
     }
   }
+  return rows;
 }
+
 
 function formatPassiveOpText(rawText, n0min, n0max, n1min, n1max, n2) {
   if (!rawText) return '';
@@ -12706,24 +12823,42 @@ function formatPassiveOpText(rawText, n0min, n0max, n1min, n1max, n2) {
   return out;
 }
 
-function buildPassiveOpLines(passiveInfo, slv, optionText, baseOptionText) {
+function creatureComparisonLines(db, info, level) {
+  if (!info || level <= 0) return [];
+  const ch = readCharacterForRequirementChecks();
+  const temp = newSTTemp();
+  const rows = applyCreaturePassivesToSTTemp(temp, [{ passiveId: 0, slv: level }],
+    { ...db, passives: [info] }, getEffectiveLv(ch), ch);
+  finishCreatureEffects(rows, finalizeStats(temp).equipped, new Map());
+  const effects = rows.values().next().value.map(row =>
+    row?.status === 'applied' || row?.status === 'zero' ? { ...row, status: 'value' } : null);
+  return buildPassiveOpLines(info, level, db.optionText, db.baseOptionText, effects);
+}
+
+function buildPassiveOpLines(passiveInfo, slv, optionText, baseOptionText, effects) {
   if (!passiveInfo || slv <= 0) return [];
   const lv = Math.min(slv, 50);
   const lines = [];
   for (let k = 0; k < 3; k++) {
-    const reqLv = Number(passiveInfo[`op${k}_reqlv`]);
-    if (!reqLv || lv < reqLv) continue;
-    const flag = Number(passiveInfo[`flag_${k}`]) || 0;
-    const opid = passiveInfo[`opid_${k}`];
-    const text = (flag > 0 ? optionText[opid] : baseOptionText[opid]) || '';
-    const n0 = passiveInfo[`opvalue_${k}_0_${lv}`] || 0;
-    const n1 = passiveInfo[`opvalue_${k}_1_${lv}`] || 0;
-    const n2 = passiveInfo[`opvalue_${k}_2_${lv}`] || 0;
-    const html = formatPassiveOpText(text, n0, n0, n1, n1, n2);
-    if (html) lines.push(html);
+    const row = effects ? effects[k] : creatureEffect(passiveInfo, k, lv, optionText, baseOptionText);
+    if (!row || row.status === 'missing') continue;
+    if (row.status === 'condition') {
+      if (effects) lines.push(row.characterLevel
+        ? `第${k + 1}効果　キャラクターLv${row.characterLevel}から`
+        : `第${k + 1}効果　Lv${row.req}から`);
+      continue;
+    }
+    const [a, b, c] = row.values;
+    if (row.status === 'unsupported' && effects && !a) continue;
+    const text = a === 0 ? row.text.replace('-[0]', '[0]') : row.text;
+    const html = formatPassiveOpText(text, a, a, b, b, c);
+    const label = row.status === 'cap' ? `（上限${row.limit}%到達）`
+      : row.status === 'applied' ? '（反映）' : '';
+    if (html) lines.push(html + label);
   }
   return lines;
 }
+
 
 function setActiveCreatureSlot(idx) {
   creatureActiveSlot = idx;
@@ -13357,8 +13492,8 @@ function passiveLevelDetail(merged, info, db) {
   return detail;
 }
 
-function renderCreaturePassiveList() {
-  creatureTargetView?.invalidate();
+function renderCreaturePassiveList(invalidate = true) {
+  if (invalidate) creatureTargetView?.invalidate();
   const root = $('creature-passive-list');
   const panel = $('creature-level-details');
   const list = $('creature-level-list');
@@ -13393,7 +13528,8 @@ function renderCreaturePassiveList() {
     detail.prepend(head.cloneNode(true));
     list.appendChild(detail);
     panel.hidden = false;
-    const lines = buildPassiveOpLines(info, m.slv, creatureDb.optionText, creatureDb.baseOptionText);
+    const lines = buildPassiveOpLines(info, m.slv, creatureDb.optionText, creatureDb.baseOptionText,
+      creatureEffects.get(String(m.passiveId) + ':' + m.slv));
     for (const html of lines) {
       const line = document.createElement('div');
       line.className = 'passive-op-line';
@@ -13769,7 +13905,7 @@ function bindCreatureTargets() {
       inventory: () => creatureState.inventory,
       blankSlot: id => ({ ...newCreatureSlot(), id }),
       passivesFor: slot => computeMergedPassives({ slots: [slot] }, db),
-      effectLines: (info, level) => effectLines(db, info, level),
+      effectLines: (info, level) => creatureComparisonLines(db, info, level),
       slotLabels: CREATURE_SLOT_LABELS,
       rules: {
         ranks: CREATURE_RANK_ORDER,
@@ -14374,7 +14510,7 @@ function bindSessionEvents() {
       }
     }
     logWork(ok ? 'ブラウザに保存完了' : 'ブラウザ保存失敗');
-    setSessionStatus(ok ? 'ブラウザに保存しました' : '保存失敗。ファイルに保存してください');
+    setSessionStatus(ok ? 'ブラウザに保存しました' : '保存失敗。ファイルに保存してください', ok);
   });
   const browserLoad = $('btn-load-local');
   browserLoad.addEventListener('click', async () => {
