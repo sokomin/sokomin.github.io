@@ -3156,7 +3156,7 @@
               <table class="form-table"><tbody>
                 <tr>
                   <td class="tdtext">ワンクリック装備</td>
-                  <td><button type="button" id="settings-spirit" disabled>霊術師 Lv1250</button></td>
+                  <td><button type="button" id="settings-builds" disabled>Lv・職・ビルドを選ぶ</button> <button type="button" id="settings-spirit" disabled>霊術師 Lv1250</button></td>
                 </tr>
                 <tr>
                   <td class="tdtext"><label for="startup-view">起動時の表示</label></td>
@@ -14528,7 +14528,7 @@ async function loadFullBuild(option) {
   return data;
 }
 
-function fillTemplateOptions(entry, rec, level, magic) {
+function fillTemplateOptions(entry, rec, level, magic, offensive=false) {
   const kind = ({55:'爪武器', 80:'チェインアンカー'})[rec.kind] || kindName(rec.kind);
   const main = magic ? 18 : 14;
   const candidates = [
@@ -14541,12 +14541,12 @@ function fillTemplateOptions(entry, rec, level, magic) {
       ? OpPrefix.getFamily(familyId)?.tiers.find(t => t.effect.includes('+1/レベル [2~3]'))
       : OpPrefix.findTier(familyId, value);
     if (!tier?.equipKinds.includes(kind) || tier.gradeClass !== 'normal') continue;
-    options.push(value == null ? {familyId, rowId:tier.id, addValue:1, divisor:3} : {familyId, rowId:tier.id, value});
+    options.push(value == null ? {familyId, rowId:tier.id, addValue:1, divisor:offensive ? 2 : 3} : {familyId, rowId:tier.id, value});
   }
   for (let i = 0; i < 3; i++) {
     if (entry.ops[i]) continue;
     const used = new Set(entry.ops.map(op => op?.familyId));
-    for (const op of [...options.filter(o => !used.has(o.familyId)), ...options.filter(o => used.has(o.familyId))]) {
+    for (const op of offensive ? options : [...options.filter(o => !used.has(o.familyId)), ...options.filter(o => used.has(o.familyId))]) {
       entry.ops[i] = {...op};
       if (computeItemRequiredLv(rec, entry) <= level) break;
       entry.ops[i] = null;
@@ -14572,7 +14572,21 @@ function templateSeiren(slot, stage, magic, element) {
   });
 }
 
-async function enhancedEquipment(source, level, magic) {
+async function enhancedEquipment(source, level, magic, style='') {
+  const primary = style==='auto' ? (magic?'yuumou':'yuuki') : style;
+  if (primary) magic = primary==='yuumou' || primary==='ikari';
+  const secondary = {yuumou:'ikari',ikari:'yuumou',yuuki:'junsui',junsui:'yuuki'}[primary];
+  if (primary) {
+    const rings = [magic?14482:14481,14408,14409,14483];
+    source = source.map(entry=>{
+      const index = /^ring_([0-3])$/.exec(entry.equippedSlot)?.[1];
+      if (index==null) return entry;
+      return {slotIndex:entry.slotIndex,equippedSlot:entry.equippedSlot,itemId:rings[index],
+        ops:entry.ops,revisions:[0,0,0],nxActive:false,nxUnlockedCount:0};
+    });
+  }
+  let scrollCount=0;
+  let graceCount=source.filter(e=>e.equippedSlot && e.ops?.some(o=>o?.rowId===902)).length;
   await Promise.all([loadNormalConverter(), loadScrollDb(), loadSeirenData(), ...source.map(e => Item.get(e.itemId))]);
   if (!SEIREN_DATA?.parts?.weapon) throw Error('製錬データを取得できません');
   const entries = structuredClone(source);
@@ -14618,7 +14632,21 @@ async function enhancedEquipment(source, level, magic) {
         }
       }
     }
-    fillTemplateOptions(entry, rec, level, magic);
+    if (primary && isScrollableForItem(rec) && !isCollegeEquipmentItem(rec)) {
+      const id=scrollCount++<5 ? primary : secondary;
+      const def=scrollById(id);
+      if (!def || !scrollAllowedForItem(def,rec)) throw Error('討伐用の図案書を使用できません');
+      entry.scroll={type:def.type,id,stage:5};
+      const slotIndex=entry.ops.findIndex(o=>!o);
+      const grace=OpPrefix.getFamily(857)?.tiers.find(t=>t.id===902);
+      if (graceCount<4 && slotIndex>=0 && !entry.ops.some(o=>o?.rowId===902)
+          && grace?.equipKinds.includes(kindName(rec.kind))) {
+        entry.ops[slotIndex]={familyId:857,rowId:902,name:grace.name,value:0};
+        if (computeItemRequiredLv(rec,entry)<=level) graceCount++;
+        else entry.ops[slotIndex]=null;
+      }
+    }
+    fillTemplateOptions(entry, rec, level, magic, !!primary);
     if (isSeirenTarget(rec) && !entry.seirenStage) {
       entry.seirenStage = level >= 2000 ? 8 : level >= 1500 ? 7 : 5;
       entry.seirenOps = templateSeiren(slot, entry.seirenStage, magic, element);
@@ -14973,22 +15001,130 @@ function quickQuestions(data) {
   return steps;
 }
 
+const SPIRIT_SAMPLE_INTEGRITY = 'sha256-uTtK215LZ1mJQNbcrI6nPGMi0DkHhR9K9b5w7NpzSN8=';
+const ONE_CLICK_SAMPLES = {
+  1250: {
+    'soulbringer-wind-20261120':'soulbringer-wind-1250',
+    'bishop-aider-20261119':'bishop-aider-1250-20261227',
+    'beasttamer-magokoro-20261119':'beasttamer-magokoro-20261227',
+  },
+  1500: {
+    'archer-arcane-20261118':'archer-arcane-1500-20261228',
+    'angel-guide-20261227':'angel-guide-20261227',
+  },
+  2000: {
+    'wizard-ice-20261118':'wizard-ice-20261227',
+    'musket-heater-20261120':'musket-heater-20261228',
+    'canonner-solitary-20261121':'canonner-solitary-20261227',
+  },
+};
+
+let oneClickEquipment;
+async function loadOneClickBuild(option, level) {
+  const key = option.value;
+  const sample = ONE_CLICK_SAMPLES[level][key];
+  const data = await loadFullBuild(sample ? {value:sample, dataset:{
+    job:option.dataset.job, integrity:sample === 'soulbringer-wind-1250' ? SPIRIT_SAMPLE_INTEGRITY : '',
+  }} : option);
+  if (sample) {
+    if (data.character.realLv !== level) throw Error('ビルドのレベルが一致しません');
+    return data;
+  }
+  if (!oneClickEquipment) {
+    const response = await fetch('./lib/data/one_click_equipment.json');
+    if (!response.ok) throw Error('装備を取得できません');
+    oneClickEquipment = await response.json();
+  }
+  const {plans, items} = oneClickEquipment;
+  const magic = isMagicBuild(data);
+  const plan = plans[key];
+  if (plan && level === 2000) {
+    data.character.base = {...plan.base};
+    data.inventory = plan.gear.map(i => structuredClone(items[i]));
+    return data;
+  }
+
+  const pet = [8,9].includes(data.character.job);
+  const utility = /耐久|PT支援|反射|スキル装備/.test(option.textContent);
+  const elements = {風:134, 水:133, 光:136, 大地:135, 闇:137, 火:132};
+  const attribute = option.textContent.split('（')[1]?.match(/大地|[風水光闇火]/)?.[0];
+  const template = plans[pet ? 'summoner-sun-wind-20261119' :
+    magic ? 'witch-entertainer-20261120' : 'knight-phantom-20261118'];
+  const gear = new Map(template.gear.map(i => [items[i].equippedSlot, items[i]]));
+  const style = magic ? 'yuumou' : 'yuuki';
+  
+  for (const entry of data.inventory) {
+    if (!entry.equippedSlot || entry.equippedSlot === 'sub_weapon') continue;
+    const rec = await Item.get(entry.itemId);
+    if (computeItemRequiredLv(rec, entry) > level) entry.ops = [null,null,null];
+  }
+  data.inventory = await enhancedEquipment(data.inventory, level, magic, style);
+  for (const entry of data.inventory) {
+    const slot = entry.equippedSlot;
+    const donor = gear.get(slot);
+    if (!donor?.seirenStage) continue;
+    if (!pet && !utility && ['head','waist','hand'].includes(slot)) {
+      Object.assign(entry, structuredClone(donor), {slotIndex:entry.slotIndex});
+      delete entry.nxUnlockedOps;
+    }
+    entry.bfop = {...donor.bfop};
+    if (!pet && !utility && ['neck','body','back_ear'].includes(slot)) entry.ops = structuredClone(donor.ops);
+    const stage = Math.min(donor.seirenStage, level === 1250 ? 10 : level === 1500 ? 12 : 15);
+    entry.seirenStage = stage;
+    const element = slot === 'neck' && (elements[attribute] ?? entry.seirenOps?.[1]?.familyId);
+    entry.seirenOps = donor.seirenOps.slice(0, stage < 15 ? 3 : 4).map((op, index) => {
+      const pool = SEIREN_DATA.parts[slot][[1,5,10,15][index]];
+      const id = index === 1 && element ? element : op.familyId;
+      const ei = pool.findIndex(row => row.names.some(n => n.familyId === id));
+      const row = pool[ei];
+      const ni = row.names.findIndex(n => n.familyId === id);
+      const name = row.names[ni];
+      return {...op, familyId:id, name:name.name, seirenName:name.name,
+        value:(name.tiers || row.tiers).upper[stage-1], seirenSel:`ent:${ei}:nm:${ni}:tier:upper`};
+    });
+  }
+  await fitQuickLevel(data, level);
+  for (const entry of data.inventory) {
+    if (!entry.equippedSlot || entry.equippedSlot === 'sub_weapon' || !entry.ops.includes(null)) continue;
+    const rec = await Item.get(entry.itemId);
+    if (entry.equippedSlot === 'weapon') {
+      const familyId = magic ? 145 : 21;
+      const tier = OpPrefix.getFamily(familyId).tiers.find(t => t.id === (magic ? 704 : 868));
+      if (tier?.equipKinds.includes(kindName(rec.kind))) {
+        for (let i = 0; i < 3; i++) {
+          if (entry.ops[i]) continue;
+          entry.ops[i] = {familyId, rowId:tier.id, value:magic ? 50 : 120};
+          if (computeItemRequiredLv(rec, entry) > level) entry.ops[i] = null;
+        }
+      }
+    }
+    fillTemplateOptions(entry, rec, level, magic, true);
+  }
+  const {job, rebirth, base} = data.character;
+  const total = computeAvailablePoints(job, level, rebirth, data.titles, normalizeSkillStatesMap(data.skills)).total;
+  base[magic ? 'int' : 'str'] += total - statTotal(base);
+  return data;
+}
+
 function bindBuildViews(showBuild, restored) {
   const model = new Option('霊術師 Lv1250', 'soulbringer-wind-1250');
   model.dataset.job = '16';
-  model.dataset.integrity = 'sha256-cH1nUPA5+F7mM9GscT5wzmOCy9fk9GmbgPSFrBwmMrY=';
-  const signature = () => JSON.stringify({...buildSnapshot(), saved:undefined});
+  model.dataset.integrity = SPIRIT_SAMPLE_INTEGRITY;
+  const signature = (state = buildSnapshot()) => JSON.stringify({...state, saved:undefined,
+    settings:{...state.settings, separateManualSave:undefined}});
   const initial = restored ? null : signature();
-  function equipSpirit(fromStart) {
+  function equipFixed(selected, fromStart, data) {
     let fresh = false;
     try {
+      
+      const auto = localStorage.getItem(SESSION_KEY);
       fresh = fromStart && initial === signature() && !suppressAutosave &&
-        !localStorage.getItem(SESSION_KEY) && !localStorage.getItem(MANUAL_SESSION_KEY);
+        !localStorage.getItem(MANUAL_SESSION_KEY) && (!auto || signature(JSON.parse(auto)) === initial);
     } catch {  }
-    showBuild(model, {fixed:true, immediate:fresh, finish:() => openTab('item')});
+    showBuild(selected, {data, fixed:true, immediate:fresh, finish:() => openTab('item')});
   }
   $('settings-spirit').disabled = false;
-  $('settings-spirit').addEventListener('click', () => equipSpirit(false));
+  $('settings-spirit').addEventListener('click', () => equipFixed(model, false));
 
   const root = document.documentElement;
   const picker = $('quick-job');
@@ -15005,6 +15141,12 @@ function bindBuildViews(showBuild, restored) {
   let request = 0;
   let draft = null;
   let level;
+  let instant = false;
+  $('settings-builds').disabled = false;
+  $('settings-builds').addEventListener('click', () => {
+    switchView('simple', true);
+    showLevels(true);
+  });
 
   function button(label, hint, action) {
     const node = document.createElement('button');
@@ -15035,24 +15177,27 @@ function bindBuildViews(showBuild, restored) {
   function start(focus = true) {
     request++;
     draft = null;
-    const create = button('はじめから', 'おすすめで組む', showLevels);
+    const create = button('はじめから', 'おすすめで組む', () => showLevels(false));
     create.id = 'quick-start';
     const resume = button('つづきから', '装備を編集', () => {
       openTab('item');
       document.querySelector('.equip-grid-frame').scrollIntoView({block:'nearest'});
     });
     resume.id = 'quick-edit';
-    const spirit = button('ワンクリック装備', model.textContent, () => equipSpirit(true));
+    const presets = button('ワンクリック装備', '全職・Lv1250／1500／2000', () => showLevels(true));
+    presets.id = 'quick-presets';
+    const spirit = button('ワンクリック装備例', model.textContent, () => equipFixed(model, true));
     spirit.id = 'quick-spirit';
-    screen('キャラビルド', [create, resume, spirit], 'start', focus);
+    screen('キャラビルド', [create, resume, presets, spirit], 'start', focus);
     renderQuickItems();
   }
 
-  function showLevels() {
+  function showLevels(oneClick = instant) {
+    instant = oneClick;
     request++;
     level = null;
     draft = null;
-    screen('レベルを選ぶ', [1250, 1500, 2000].map(lv => button('Lv' + lv, '', () => {
+    screen(instant ? 'ワンクリック装備・レベルを選ぶ' : 'レベルを選ぶ', [1250, 1500, 2000].map(lv => button('Lv' + lv, '', () => {
       level = lv;
       showChoices();
     })), 'level');
@@ -15068,7 +15213,7 @@ function bindBuildViews(showBuild, restored) {
       buttons.push(button(label.replace(/（.*$/, ''), label.match(/（(.*)）$/)?.[1] || '',
         () => begin(option)));
     }
-    screen('ビルドを選ぶ', buttons, 'build', focus);
+    screen(instant ? 'ワンクリック装備・ビルドを選ぶ' : 'ビルドを選ぶ', buttons, 'build', focus);
     $('quick-status').textContent = 'Lv' + level;
   }
 
@@ -15078,6 +15223,15 @@ function bindBuildViews(showBuild, restored) {
     for (const node of choices.children) node.disabled = true;
     $('quick-status').textContent = '読み込み中…';
     try {
+      if (instant) {
+        const data = await loadOneClickBuild(option, level);
+        if (token !== request) return;
+        showChoices(false);
+        const selected = option.cloneNode(true);
+        selected.textContent = 'Lv' + level + ' ' + option.textContent;
+        equipFixed(selected, true, data);
+        return;
+      }
       const data = await loadFullBuild(option);
       if (token !== request) return;
       const [removed] = await Promise.all([
