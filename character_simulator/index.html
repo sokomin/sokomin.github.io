@@ -2124,6 +2124,11 @@
                     <h5>選択中スロットの詳細</h5>
                     <div class="csd-empty">スロットを選んでください。</div>
                   </div>
+                  <details id="creature-level-details" class="passive-list" hidden>
+                    <summary style="cursor:pointer">内訳</summary>
+                    <div>パッシブはLv50まで。能力値の上限は装備込みで判定します。</div>
+                    <div id="creature-level-list"></div>
+                  </details>
                 </div>
                 <div class="item-panel" style="margin-top:6px">
                   <h4>クリーチャー検索</h4>
@@ -9172,22 +9177,31 @@ function renderFlagList() {
   }
 }
 
-function formatSetOpEffectText(eff) {
-  if (!eff) return '';
-  const meta = loader.master?.statTypes?.stats || {};
-  let label;
-  if (Array.isArray(eff.stats) && eff.stats.length) {
-    label = eff.stats.map((sid) => meta[sid]?.name || sid).join(' / ');
-  } else if (eff.statId) {
-    label = meta[eff.statId]?.name || eff.statId;
-  } else {
-    label = '?';
-  }
-  const v = Number(eff.value) || 0;
-  const sign = v > 0 ? '+' : '';
-  const suffix = eff.displayOnly ? '※' : '';
-  return `${label} ${sign}${v}${suffix}`;
-}
+const SET_EFFECT_TEXT = {
+  "[圧倒的な]": {"3": "ダブルクリティカルダメージ3%増加", "6": "ダブルクリティカルダメージ10%増加", "9": "ダブルクリティカルダメージ25%増加"},
+  "[強打の]": {"3": "強打ダメージ10%増加", "6": "強打ダメージ25%増加", "9": "強打ダメージ100%増加、強打確率10%増加"},
+  "[熱狂的な]": {"3": "最後に与えられた恩寵ダメージだけ物理限界ダメージ増加（最大300）", "6": "最後に与えられた恩寵ダメージだけ物理限界ダメージ増加（最大1000）", "9": "最後に与えられた恩寵ダメージだけ物理限界ダメージ増加（最大3000）"},
+  "[崩しの]": {"3": "ターゲットの全ての属性抵抗力10％減少", "6": "ターゲットの全ての属性抵抗力30％減少", "9": "ターゲットの全ての属性抵抗力100％減少"},
+  "[超越の]": {"3": "魔法ダメージ増加限界値7％増加", "6": "魔法ダメージ増加限界値25％増加", "9": "魔法ダメージ増加限界値75％増加"},
+  "[巧みな]": {"2": "魔法精度3％増加", "4": "魔法精度10％増加", "6": "魔法精度30％増加"},
+  "[庇護の]": {"3": "（召喚獣、ペット）全ての被ダメージ10％減少", "6": "（召喚獣、ペット）全ての被ダメージ20％減少", "9": "（召喚獣、ペット）全ての被ダメージ70％減少"},
+  "[交感の]": {"3": "（召喚獣、ペット）全ステータス100増加", "6": "（召喚獣、ペット）全ステータス500増加", "9": "（召喚獣、ペット）全ステータス2000増加"},
+  "[指揮の]": {"2": "（召喚獣、ペット）魔法精度3％増加", "4": "（召喚獣、ペット）魔法精度10％増加", "6": "（召喚獣、ペット）魔法精度30％増加"},
+  "[抵抗の]": {"2": "魔法抵抗10％増加", "4": "魔法抵抗50％増加", "6": "魔法抵抗150%増加、魔法ダメージ吸収10%"},
+  "[鈍感の]": {"3": "物理属性ダメージの3%吸収", "6": "物理属性ダメージの10%吸収", "9": "物理属性ダメージの20%吸収"},
+  "[再生の]": {"2": "体力を毎秒100ずつ即回復", "4": "体力を毎秒300ずつ即回復", "6": "体力を毎秒1000ずつ即回復", "note": "※PVP時は1/10にされて適用"},
+  "[克服の]": {"3": "全ての状態異常に対する最終抵抗値を5％増加", "6": "全ての状態異常に対する最終抵抗値を50％増加"},
+  "[狂暴の]": {"2": "物理致命打確率10%増加", "4": "物理致命打確率20%増加", "6": "物理致命打確率50%増加"},
+  "[節制の]": {"3": "物理致命打は適用されませんが、物理ダメが200％増加", "6": "物理致命打は適用されませんが、物理ダメが1000％増加"},
+  "[極意の]": {"3": "自分のすべての属性ダメージ30％増加、自分のすべての属性抵抗力100％減少", "6": "自分のすべての属性ダメージ100％増加、自分のすべての属性抵抗力100％減少"},
+  "[渇きの]": {"3": "自分の残りCP比率が低いほど魔法ダメージ増加（Max30%）", "6": "自分の残りCP比率が低いほど魔法ダメージ増加(Max100%)"},
+  "[信義の]": {"2": "テイム成功確率10％増加", "4": "テイム成功確率30％増加", "6": "テイム成功確率100％増加"},
+  "[耐性の]": {"3": "被出血、毒ダメージ10％減少", "6": "被出血、毒ダメージ30％減少"},
+  "[恩寵の]": {"2": "恩寵効果持続時間30％増加", "4": "恩寵効果持続時間100%増加、恩寵ダメージ100%増加"},
+  "[武装の]": {"2": "自分の最大HPを3000に固定", "4": "自分の最大HPを12000に固定", "6": "自分の最大HPを40000に固定"},
+  "[迅速の]": {"3": "移動速度50％増加", "6": "移動速度100%増加、移動速度低下に対する抵抗100%増加"},
+  "[次元の]": {"3": "PTボスモンスターに与えるダメージ20%増加", "6": "PTボスモンスターに与えるダメージ100%増加"},
+};
 
 function renderSetOpList(equippedList) {
   const root = $('set-op-list');
@@ -9214,7 +9228,7 @@ function renderSetOpList(equippedList) {
     const effectRows = [];
     for (const tier of s.def.tiers) {
       const tierActive = s.count >= tier.count;
-      const text = (tier.effects || []).map(formatSetOpEffectText).filter(Boolean).join('、 ');
+      const text = SET_EFFECT_TEXT[s.def.name]?.[tier.count];
       if (!text) continue;
       const color = tierActive ? '#e7c89b' : '#7d8773';
       const opacity = tierActive ? '' : ' opacity:0.55;';
@@ -9225,6 +9239,8 @@ function renderSetOpList(equippedList) {
       );
     }
 
+    const note = SET_EFFECT_TEXT[s.def.name]?.note;
+    if (note) effectRows.push(`<div class="tdtext" style="padding-left:6px; white-space:normal;">${esc(note)}</div>`);
     blocks.push(
       `<div class="flag-row" style="display:block; padding:3px 4px;">` +
         `<div style="${isActive ? 'color:#cbe79b; font-weight:bold;' : 'color:#9aa68b;'}">` +
@@ -13282,9 +13298,72 @@ async function pickCreatureForSlot(creatureId) {
   await recalcAll();
 }
 
+function creatureEffect(info, k, lv, optionText, baseOptionText) {
+  const number = raw => String(raw ?? '').trim() && Number.isFinite(Number(raw)) ? Number(raw) : null;
+  const req = number(info?.[`op${k}_reqlv`]);
+  if (req === 0) return null;
+  const flag = number(info?.[`flag_${k}`]);
+  const id = number(info?.[`opid_${k}`]);
+  const text = (flag ? optionText : baseOptionText)?.[id];
+  const row = { status: 'missing', req, flag, id, text };
+  if (!Number.isInteger(req) || req < 1 || ![0, 1].includes(flag) || id == null) return row;
+  if (lv < req) {
+    if (text) row.status = 'condition';
+    return row;
+  }
+  const values = [0, 1, 2].map(i => number(info[`opvalue_${k}_${i}_${lv}`]));
+  if (values.some((v, i) => v == null && (i === 0 || (!flag && i === 1) || text?.includes('[' + i + ']')))) return row;
+  row.values = values;
+  if (text) row.status = 'unsupported';
+  return row;
+}
+
+function passiveLevelDetail(merged, info, db) {
+  const detail = document.createElement('div');
+  detail.className = 'passive-entry passive-level';
+  const summary = document.createElement('div');
+  detail.appendChild(summary);
+  const add = text => {
+    const line = document.createElement('div');
+    line.textContent = text;
+    detail.appendChild(line);
+  };
+  let total = 0;
+  for (const part of merged.contributions) {
+    const { slot, creatureId, role, baseLv, awakenLv, transcendLv } = part;
+    const amount = baseLv + awakenLv + transcendLv;
+    total += amount;
+    const skill = role === 'main' ? '主' : '副' + role.slice(3);
+    add(`${CREATURE_SLOT_LABELS[slot]} ${db.creatures[creatureId].name}（${skill}）+${amount}（基礎${baseLv}＋覚醒${awakenLv}＋超越${transcendLv}）`);
+  }
+  const lv = merged.slv;
+  summary.textContent = `合計Lv ${total} ・ 有効Lv ${lv} ・ 余剰 ${total - lv}`;
+  for (let k = 0; k < 3; k++) {
+    const read = level => creatureEffect(info, k, level, db.optionText, db.baseOptionText);
+    const current = read(lv);
+    if (!current || current.status === 'missing') continue;
+    const label = `第${k + 1}効果`;
+    const render = ([a, b, c]) => formatPassiveOpText(current.text, a, a, b, b, c);
+    const value = current.values && render(current.values);
+    let next = Math.max(lv + 1, current.req);
+    while (next <= 50) {
+      const row = read(next);
+      if (!row?.values || render(row.values) !== value) break;
+      next++;
+    }
+    if (next > 50) add(label + '：次の変化なし');
+    else if (read(next)?.values) add(`${label}：次はLv${next}（あと${next - lv}）`);
+  }
+  return detail;
+}
+
 function renderCreaturePassiveList() {
   creatureTargetView?.invalidate();
   const root = $('creature-passive-list');
+  const panel = $('creature-level-details');
+  const list = $('creature-level-list');
+  panel.hidden = true;
+  list.replaceChildren();
   if (!root) return;
   if (!creatureDb) {
     root.innerHTML = `<div class="passive-empty">${
@@ -13310,6 +13389,10 @@ function renderCreaturePassiveList() {
     head.innerHTML = `＜<span class="passive-name ${rankCls}">${esc(info.name || '???')}</span>` +
                      ` Lv<span class="passive-slv">${m.slv}</span>＞`;
     entry.appendChild(head);
+    const detail = passiveLevelDetail(m, info, creatureDb);
+    detail.prepend(head.cloneNode(true));
+    list.appendChild(detail);
+    panel.hidden = false;
     const lines = buildPassiveOpLines(info, m.slv, creatureDb.optionText, creatureDb.baseOptionText);
     for (const html of lines) {
       const line = document.createElement('div');
@@ -15186,9 +15269,7 @@ function bindBuildViews(showBuild, restored) {
     resume.id = 'quick-edit';
     const presets = button('ワンクリック装備', '全職・Lv1250／1500／2000', () => showLevels(true));
     presets.id = 'quick-presets';
-    const spirit = button('ワンクリック装備例', model.textContent, () => equipFixed(model, true));
-    spirit.id = 'quick-spirit';
-    screen('キャラビルド', [create, resume, presets, spirit], 'start', focus);
+    screen('キャラビルド', [create, resume, presets], 'start', focus);
     renderQuickItems();
   }
 
