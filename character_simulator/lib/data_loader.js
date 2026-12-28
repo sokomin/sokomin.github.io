@@ -72,22 +72,7 @@ export class DataLoader {
     }
     this._initialized = true;
     const elapsed = Math.round(performance.now() - t0);
-    const opPrefixInfo = optionPrefix
-      ? `, optionPrefix=${Object.keys(optionPrefix.families).length} families`
-      : '';
-    const optionNameModeInfo = optionNameModes?.modes?.['2026']
-      ? `, optionNameModes=${Object.keys(optionNameModes.modes['2026'].base_option_text || {}).length + Object.keys(optionNameModes.modes['2026'].option_text || {}).length} mappings`
-      : '';
-    const opConvertDisplayNameInfo = opConvertDisplayNameModes?.summary
-      ? `, opConvertDisplayNames=${opConvertDisplayNameModes.summary.matched}/${opConvertDisplayNameModes.summary.total}`
-      : '';
-    const nonstandardInfo = nonstandard
-      ? `, nonstandard=${Object.keys(nonstandard.items || {}).length} items`
-      : '';
-    console.info(`[DataLoader] init done in ${elapsed}ms (` +
-      `master=${formatBytes(JSON.stringify(master).length)}, ` +
-      `options=${Object.keys(options.templates).length} templates, ` +
-      `items_search=${this.itemsSearch?.rows.length ?? this._kindIndex.count} rows${opPrefixInfo}${optionNameModeInfo}${opConvertDisplayNameInfo}${nonstandardInfo})`);
+    console.info(`[DataLoader] init done in ${elapsed}ms`);
   }
 
   hasItemRecord(id) {
@@ -250,12 +235,6 @@ export class DataLoader {
     if (!res.ok) throw new Error(`[DataLoader] ${url} -> HTTP ${res.status}`);
     return res.json();
   }
-}
-
-function formatBytes(n) {
-  if (n < 1024) return `${n}B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)}KB`;
-  return `${(n / 1024 / 1024).toFixed(1)}MB`;
 }
 
 let _singleton = null;
