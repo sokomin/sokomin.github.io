@@ -929,13 +929,17 @@ export function createDamageCalculator({
     return Math.min(base * percentMultiplier, Math.max(0, base - fixedReductionSec));
   }
 
-  function physicalTiming(skill, lvRow, inputs) {
+  function physicalTiming(skill, lvRow, inputs, attackCount) {
     const attackIntervalSec = Math.max(0.001, 1 / Math.max(0, 1 + inputs.attackSpd / 100));
     const cooldownSec = Math.max(0, Number(lvRow.cooldownSec) || 0);
     const effectiveCooldownSec = effectiveSkillCooldown(cooldownSec, inputs.skillCdReduce, inputs.fixedCooldownReductionSec);
-    const durationSec = skill.zone?.durationSec ?? skill.durationSec;
-    const { hitIntervalSec, activationLockSec = 0, allowsOverlap } = skill;
-    const activationIntervalSec = Math.max(attackIntervalSec, effectiveCooldownSec, activationLockSec,
+    const sequence = skill.id === 783 ? 2 : skill.id === 1856 ? attackCount : 0;
+    const durationSec = sequence || (skill.zone?.durationSec ?? skill.durationSec);
+    const hitIntervalSec = skill.id === 1856 ? 1 : skill.hitIntervalSec;
+    const { activationLockSec = 0, allowsOverlap } = skill;
+    const bitCycle = skill.id === 464 ? 2 : skill.id === 1191 ? 1 : 0;
+    const activationIntervalSec = Math.max(attackIntervalSec, effectiveCooldownSec, activationLockSec, bitCycle,
+      sequence, skill.id === 1292 || skill.id === 1293 ? 0.3 : 0,
       allowsOverlap === false ? (durationSec ?? 0) : 0);
     
     const overlapUnresolved = allowsOverlap == null && durationSec - activationIntervalSec > 1e-9;
@@ -1485,15 +1489,14 @@ export function createDamageCalculator({
       renderResults({ na: true, msg: 'スキルレベルデータがありません。' });
       return;
     }
-    const championDirectHit = [1853, 1855, 1858].includes(skill.id);
-    const opticalistDirectHit = [454, 1187, 1192].includes(skill.id);
-    const maidDirectHit = currentJobId === 19 && [767, 780, 783].includes(skill.id);
+    const opticalistDirectHit = [454, 1187].includes(skill.id);
+    const maidDirectHit = currentJobId === 19 && skill.id === 767;
     const demonSorceressDirectOnly = currentJobId === 20 && [791, 793, 796].includes(skill.id);
     const demonSorceressSingleHit = demonSorceressDirectOnly && skill.id !== 793;
     const musketLongGun = currentJobId === 21 && [893, 895].includes(skill.id);
     const alchemistDirectHit = currentJobId === 22 && [879, 884].includes(skill.id);
-    const directHit = championDirectHit || opticalistDirectHit || maidDirectHit || demonSorceressSingleHit || musketLongGun || alchemistDirectHit;
-    const baseAttackCount = effectiveSkillAttackCount(skill, lvRow, Number($('dmg-in-attackSpd')?.value));
+    const directHit = opticalistDirectHit || maidDirectHit || demonSorceressSingleHit || musketLongGun || alchemistDirectHit;
+    const baseAttackCount = effectiveSkillAttackCount(skill, lvRow, Number($('dmg-in-attackSpd')?.value), effectiveLv);
     const tableAttackCount = jobEffect?.hitCount
       ?? (baseAttackCount == null ? null : baseAttackCount + (jobEffect?.extraHits ?? 0));
     const attackCount = (maidDirectHit || demonSorceressSingleHit || (directHit && tableAttackCount != null)) ? 1 : tableAttackCount;
@@ -1559,9 +1562,9 @@ export function createDamageCalculator({
       const expectedFor = (normal, crit, double, strong) =>
         pNormal * normal + pCritOnly * crit + pDouble * double + pStrong * strong;
       const expected = expectedFor(dN, dC, dD, dS);
-      const timing = physicalTiming(skill, lvRow, inputs);
+      const timing = physicalTiming(skill, lvRow, inputs, attackCount);
       const hitCountUnknown = timing.durationSec != null && attackCount == null;
-      const singleHit = directHit || (skill.id === 1869 && attackCount == null);
+      const singleHit = directHit;
       const cycleDps = timing.overlapUnresolved ? null : expected / timing.activationIntervalSec;
       const physical = {
         mode: 'phys',

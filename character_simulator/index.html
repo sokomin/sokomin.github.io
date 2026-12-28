@@ -15,7 +15,7 @@
   <link rel="preload" as="style" href="https://sokomin.github.io/material.indigo-pink.min.css">
   <link rel="preload" as="style" href="../styles.css">
   <link rel="preload" as="style" href="./site-layout.css">
-  <link rel="preload" as="style" href="./simulator.css?v=57a5bd2fbb5f">
+  <link rel="preload" as="style" href="./simulator.css?v=2a37d2474d56">
   <script>
     (() => {
       if (location.pathname === '/character_simulator/index.html') {
@@ -79,7 +79,7 @@
     "./lib/costume_slots.js": "./lib/costume_slots.js?v=d6a9251039fc",
     "./lib/costume_viewer.js": "./lib/costume_viewer.js?v=5d4cca9d0d2d",
     "./lib/creature_targets.js": "./lib/creature_targets.js?v=ef17e652bd45",
-    "./lib/damage_calculator.js": "./lib/damage_calculator.js?v=ec28e68bba53",
+    "./lib/damage_calculator.js": "./lib/damage_calculator.js?v=cb090384d6a5",
     "./lib/data_loader.js": "./lib/data_loader.js?v=10c29ede0414",
     "./lib/dragon_blessing.js": "./lib/dragon_blessing.js?v=3287b70882d0",
     "./lib/equipment_image_import.js": "./lib/equipment_image_import.js?v=2c1cd8dbda59",
@@ -148,7 +148,7 @@
     "./lib/support_skills.js": "./lib/support_skills.js?v=a9af246ea8f0",
     "./lib/title_rings.js": "./lib/title_rings.js?v=bb092b25e6f0",
     "./lib/tooltip_reader.js": "./lib/tooltip_reader.js?v=fd2889ef6aa7",
-    "./lib/ui_state_safety.js": "./lib/ui_state_safety.js?v=8567825d316d",
+    "./lib/ui_state_safety.js": "./lib/ui_state_safety.js?v=82453cd124f6",
     "./lib/ult_deep_green.js": "./lib/ult_deep_green.js?v=0de762e45fed"
   }
 }
@@ -162,7 +162,7 @@
   <link rel="modulepreload" href="./lib/market_shop_search_ui.js?v=7166d86b182d" fetchpriority="low">
   <link rel="modulepreload" href="./lib/market_shop_search.js?v=0680594ed8de" fetchpriority="low">
   <link rel="modulepreload" href="./lib/market_shop_date_range.js?v=86803ce1cbb6" fetchpriority="low">
-  <link rel="modulepreload" href="./lib/damage_calculator.js?v=ec28e68bba53" fetchpriority="low">
+  <link rel="modulepreload" href="./lib/damage_calculator.js?v=cb090384d6a5" fetchpriority="low">
   <link rel="modulepreload" href="./lib/data_loader.js?v=10c29ede0414" fetchpriority="low">
   <link rel="modulepreload" href="./lib/item_ui.js?v=6cc37f2b588f" fetchpriority="low">
   <link rel="modulepreload" href="./lib/item_api.js?v=b093a76d845b" fetchpriority="low">
@@ -190,7 +190,7 @@
   <link rel="modulepreload" href="./lib/pvp_profile.js?v=214a3c78fd61" fetchpriority="low">
   <link rel="modulepreload" href="./lib/incoming_damage.js?v=86b11937a54e" fetchpriority="low">
   <link rel="modulepreload" href="./lib/first_aid.js?v=a88adccb02b6" fetchpriority="low">
-  <link rel="modulepreload" href="./lib/ui_state_safety.js?v=8567825d316d" fetchpriority="low">
+  <link rel="modulepreload" href="./lib/ui_state_safety.js?v=82453cd124f6" fetchpriority="low">
   <link rel="modulepreload" href="./lib/job_stats.js?v=735f4c7a7884" fetchpriority="low">
   <link rel="modulepreload" href="./lib/persistence.js?v=cc54b31f8b05" fetchpriority="low">
   <link rel="modulepreload" href="./lib/stone_effects.js?v=d44b565fab6b" fetchpriority="low">
@@ -222,11 +222,19 @@
     (() => {
       const preload = () => document.head.append(document.getElementById('startup-modules').content);
       const simple = document.documentElement.dataset.view === 'simple';
-      const type = simple && performance.getEntriesByType('navigation')[0]?.type;
-      if (!simple) {
+      const navigation = performance.getEntriesByType('navigation')[0];
+      const type = navigation?.type;
+      if (type === 'reload') {
+        document.addEventListener('sim-shell-ready', () => {
+          const start = Math.max(navigation.responseStart, navigation.unloadEventEnd);
+          if (simple && typeof requestIdleCallback === 'function' && performance.now() - start >= 16) {
+            requestIdleCallback(preload, { timeout: 50 });
+          } else {
+            setTimeout(preload, 0);
+          }
+        }, { once: true });
+      } else if (!simple) {
         document.addEventListener('sim-shell-ready', () => requestAnimationFrame(() => setTimeout(preload, 0)), { once: true });
-      } else if (type === 'reload') {
-        requestAnimationFrame(() => setTimeout(preload, 0));
       } else if (type === 'navigate') {
         const image = document.querySelector('link[rel="preload"][as="image"]');
         if (!image || performance.getEntriesByName(image.href, 'resource').length) return preload();
@@ -251,7 +259,7 @@
   <link rel="stylesheet" href="./site-layout.css">
   <script defer src="https://sokomin.github.io/material.min.js"></script>
 
-  <link rel="stylesheet" href="./simulator.css?v=57a5bd2fbb5f">
+  <link rel="stylesheet" href="./simulator.css?v=2a37d2474d56">
 </head>
 <body>
 <div id="initial-spinner" role="status" aria-label="読み込み中"></div>
@@ -378,7 +386,11 @@
           document.getElementById('history-error').textContent = 'シミュレーターを読み込めませんでした。';
         }, { once: true });
         try {
-          if (!/^#share(?:=|$)/.test(location.hash) && localStorage.getItem('rs-character-simulator.session.v1')) document.documentElement.classList.add('restoring');
+          const fullReload = document.documentElement.dataset.view === 'full' &&
+            performance.getEntriesByType('navigation')[0]?.type === 'reload';
+          if (!/^#share(?:=|$)/.test(location.hash) && (fullReload || localStorage.getItem('rs-character-simulator.session.v1'))) {
+            document.documentElement.classList.add('restoring');
+          }
         } catch {}
       </script>
       <div class="sim-frame-shell" data-nosnippet>
@@ -15239,7 +15251,144 @@ const ONE_CLICK_SAMPLES = {
 };
 
 let oneClickEquipment;
+async function refineLevel2000(data) {
+  await loadSeirenData();
+  const slot = name => data.inventory.find(i => i.equippedSlot === name);
+  const pet = [8,9].includes(data.character.job);
+  if (!pet && (slot('hand').itemId === 10756 || data.damageCalc.skill === 'a_1842')) {
+    const {plans, items} = oneClickEquipment;
+    const donor = plans['knight-phantom-20261118'].gear.map(index => items[index]);
+    for (const entry of data.inventory) {
+      const name = entry.equippedSlot;
+      if (!name || name === 'weapon' || name === 'sub_weapon') continue;
+      if (data.damageCalc.skill !== 'a_1842' && !['head','hand'].includes(name)) continue;
+      const ref = donor.find(other => other.equippedSlot === name);
+      if (ref) data.inventory[data.inventory.indexOf(entry)] = {...structuredClone(ref),slotIndex:entry.slotIndex};
+    }
+  }
+  for (const part of ['weapon','neck','hand','foot']) {
+    const entry = slot(part);
+    const ops = entry?.seirenOps;
+    if (!ops?.length) continue;
+    const families = ops.map(o => o?.familyId);
+    if (part === 'weapon' || part === 'neck') {
+      families[3] = 462;
+    }
+    if (part === 'foot' && families.length === 3) families.push(104);
+    const next = families.map((fid,i) => {
+      const pool = SEIREN_DATA.parts[part][[1,5,10,15][i]];
+      const match = n => n.familyId === fid && (fid !== -1 || n.name === ops[i]?.seirenName);
+      const ei = pool.findIndex(row => row.names.some(match));
+      if (ei < 0) return null;
+      const row = pool[ei], ni = row.names.findIndex(match);
+      const n = row.names[ni], value = (n.tiers || row.tiers).upper[14];
+      return {familyId:fid, value, name:n.name, seirenName:n.name, seirenTier:'upper',
+        seirenSel:`ent:${ei}:nm:${ni}:tier:upper`};
+    });
+    if (next.every(o => Number.isFinite(o?.value))) {
+      entry.seirenStage = 15;
+      entry.seirenOps = next;
+    }
+  }
+  if (!pet && !['a_1853','a_783','a_1864','a_895','a_2082'].includes(data.damageCalc.skill)) {
+    for (const name of ['weapon','hand']) {
+      const item = slot(name);
+      if (!['dmg_pct','mdmg_pct'].includes(item.bfop?.id)) continue;
+      const strong = name === 'weapon' && (data.damageCalc.skill === 'a_1842' ||
+        slot('foot').itemId === 10768 && slot('hand').itemId === 12821);
+      item.bfop = {id:strong?'strong_rate':'atk_spd',grade:'white',tier:'top'};
+    }
+  }
+  return data;
+}
+const PHYSICAL_STONES = [
+  [[5,0,5,0,5,0,0,0,0,5,0,0,0,5,0,3,2],[5,0,0,0,2,0,5,0,5,0,5,5,0,3,0],[5,0,3,0,2,5,0,5,5,0,0,0,5,0,0]],
+  [[5,0,5,0,5,0,0,0,0,5,0,0,0,5,0,3,2],[5,0,0,2,2,0,5,0,4,0,4,5,0,5,0],[5,0,3,0,2,5,0,5,5,0,0,0,5,0,0]],
+  [[5,0,5,0,5,0,0,0,0,5,0,0,0,5,0,3,2],[5,5,0,0,2,0,5,0,4,0,4,5,0,2,0],[5,5,2,0,0,5,0,5,3,0,0,0,5,0,0]],
+  [[5,0,5,5,0,0,0,0,0,5,0,0,0,5,0,3,2],[5,0,0,0,2,0,5,0,5,0,5,5,0,3,0],[5,0,3,0,2,5,0,5,5,0,0,0,5,0,0]],
+  [[5,0,5,0,3,0,0,0,0,0,5,5,5,0,0,2,0],[5,5,0,0,2,0,5,0,4,0,4,5,0,2,0],[5,5,2,0,0,5,0,5,3,0,0,0,5,0,0]],
+  [[5,3,5,0,5,0,0,0,0,5,0,0,0,5,0,2,0],[5,0,0,0,2,0,5,0,5,0,5,5,0,3,0],[5,0,3,0,2,5,0,5,5,0,0,0,5,0,0]],
+  [[5,0,3,0,2,0,0,0,0,0,5,5,5,5,0,0,0],[5,5,0,0,2,0,5,0,4,0,4,5,0,2,0],[5,5,2,0,0,5,0,5,3,0,0,0,5,0,0]],
+  [[5,0,5,5,0,0,0,0,0,5,0,0,0,5,0,3,2],[5,5,0,0,2,0,5,0,4,0,4,5,0,2,0],[5,5,2,0,0,5,0,5,3,0,0,0,5,0,0]],
+];
+const PHYSICAL_DRAGON = [
+  ["lbPhys_力","lbPhys_敏捷","pureBonus_力","attackSpeed"],
+  ["lbPhys_力","lbPhys_健康","pureBonus_力","attackSpeed"],
+  ["lbPhys_力","lbPhys_知識","lbPhys_運","attackSpeed"],
+  ["lbPhys_力","lbPhys_カリスマ","lbPhys_健康","attackSpeed"],
+  ["lbPhys_力","lbPhys_健康","lbPhys_運","attackSpeed"],
+  ["lbPhys_力","lbPhys_知識","lbPhys_健康","attackSpeed"],
+  ["lbPhys_力","lbPhys_健康","lbPhys_敏捷","attackSpeed"],
+  ["lbPhys_力","lbPhys_健康","lbPhys_敏捷","pureBonus_力"],
+  ["lbPhys_力","lbPhys_健康","lbPhys_運","pureBonus_力"],
+  ["lbPhys_力","lbPhys_運","lbPhys_健康","attackSpeed"],
+  ["lbPhys_力","lbPhys_カリスマ","lbPhys_知識","attackSpeed"],
+  ["lbPhys_力","lbPhys_健康","lbPhys_知識","attackSpeed"],
+];
+const PHYSICAL_LIMIT_PLANS = {
+  "archer-physical": [[0,0],[0,0]],
+  "knight-phantom-20261118": [[0,1],[0,1]],
+  "knight-steel-20261118": [[1,1],[0,1]],
+  "warrior-gale-20261119": [[0,1],[0,1]],
+  "warrior-mighty-20261119": [[0,1],[0,1]],
+  "archer-sharp-20261118": [[1,1],[0,1]],
+  "archer-ambusher-20261118": [[0,1],[0,1]],
+  "lancer-vanguard-20261119": [[0,1],[0,1]],
+  "lancer-valkyrie-20261119": [[1,1],[0,1]],
+  "wizard-strike-20261118": [[0,1],[0,1]],
+  "wolf-bloody-20261119": [[2,2],[2,2]],
+  "wolf-lunatic-20261119": [[3,3],[7,10]],
+  "bishop-exorcist-20261119": [[0,1],[0,1]],
+  "angel-missionary-20261119": [[0,4],[0,4]],
+  "beasttamer-shinbou-20261119": [[0,1],[0,1]],
+  "thief-venom-20261119": [[0,1],[0,1]],
+  "thief-shadow-20261119": [[1,1],[0,1]],
+  "budou-diamond-20261119": [[0,1],[0,1]],
+  "budou-lightning-20261119": [[2,5],[0,1]],
+  "budou-aura-20261119": [[0,1],[0,1]],
+  "princess-force-20261120": [[0,6],[0,6]],
+  "princess-trans-20261120": [[1,4],[0,4]],
+  "witch-action-20261120": [[0,6],[0,6]],
+  "necro-conjurer-20261201": [[0,1],[0,1]],
+  "soulbringer-wind-20261120": [[4,7],[4,7]],
+  "soulbringer-controller-20261120": [[0,1],[0,1]],
+  "champion-force-20261120": [[5,8],[5,7]],
+  "champion-rage-20261120": [[0,1],[0,1]],
+  "champion-absorber-20261120": [[6,5],[6,11]],
+  "opticalist-crystal-20261120": [[0,1],[0,1]],
+  "maid-lunatic-20261120": [[1,1],[0,1]],
+  "maid-argent-20261120": [[5,7],[5,7]],
+  "musket-rapid-20261120": [[0,1],[0,1]],
+  "musket-enforcer-20261120": [[5,7],[5,7]],
+  "captain-whirlwind-20261121": [[5,8],[5,8]],
+  "captain-chase-striker-20261121": [[0,6],[0,6]],
+  "beastman-illusionary-20261121": [[0,9],[0,4]],
+  "beastman-lustrous-20261121": [[1,4],[0,1]],
+  "canonner-demise-20261121": [[0,6],[0,6]],
+  "canonner-siege-20261121": [[5,7],[5,7]],
+};
+
+function applyPhysicalLimitPlan(data, plan) {
+  const [stoneIndex, dragonIndex] = plan;
+  const allocation = PHYSICAL_STONES[stoneIndex];
+  data.character.stones = Object.fromEntries(['neural','plane','phase'].map((key,i) =>
+    [key,{stage:30,skills:[...allocation[i]]}]));
+  const abilities = PHYSICAL_DRAGON[dragonIndex].map(optId => ({
+    optId, value:optId === 'attackSpeed' ? 160 : optId === 'pureBonus_力' ? 30 : 500,
+  }));
+  data.dragon = {version:2,slots:Array.from({length:7},(_,i) => ({
+    rank:'GR', pureStat:0, refining:100, abilities:i === 0 ? abilities : [],
+  }))};
+}
+
 async function loadOneClickBuild(option, level) {
+  const data = await oneClickBase(option, level);
+  const plan = PHYSICAL_LIMIT_PLANS[option.value]?.[[1500,2000].indexOf(level)];
+  if (plan) applyPhysicalLimitPlan(data, plan);
+  return plan && level === 2000 ? refineLevel2000(data) : data;
+}
+
+async function oneClickBase(option, level) {
   const key = option.value;
   const sample = ONE_CLICK_SAMPLES[level][key];
   const data = await loadFullBuild(sample ? {value:sample, dataset:{

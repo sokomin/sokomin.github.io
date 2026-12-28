@@ -34,14 +34,46 @@ export function readSkillAttackCount(value) {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
 }
 
-export function effectiveSkillAttackCount(skill, row, attackSpeedPercent) {
+
+const physicalHits = {
+  22:[300,10,6], 23:[200,10,12], 44:[100,10,4], 179:[200,10,5],
+  218:[200,10,12], 240:[100,10,6], 245:[200,10,10],
+  379:[300,10,12], 403:[300,10,11], 434:[300,6,7], 438:[700,10,12],
+  478:[200,5,5], 479:[200,10,6], 493:[100,20,12],
+  780:[404,4,8], 783:[608,8,12], 855:[445,5,8], 860:[1100,20,12], 862:[300,2,6],
+  1168:[700,10,12], 1317:[200,3,4], 1814:[200,4,8], 1826:[325,25,5],
+  1853:[1000,10,12], 1855:[1000,10,12], 1858:[1000,10,12], 1859:[600,6,7],
+  1856:[1000,10,15], 1869:[800,10,11], 1889:[700,10,10],
+};
+
+export function effectiveSkillAttackCount(skill, row, attackSpeedPercent, effectiveLv) {
+  const rule = physicalHits[skill.id];
+  if (rule && Number.isFinite(effectiveLv)) {
+    const [base, growth, cap] = rule;
+    const level = Math.max(0, Math.round(effectiveLv));
+    
+    if (skill.id === 780 && level >= 60 || skill.id === 783 && level >= 67 ||
+        skill.id === 1814 && level >= 110) return cap;
+    return Math.min(cap, Math.round((base + growth * level) / 100));
+  }
+  if (skill.id === 464 || skill.id === 1191) return 2;
+  if (skill.id === 1192) return 6;
+  
+  if (Number.isFinite(effectiveLv)) {
+    if (skill.id === 391) return effectiveLv >= 40 ? 4 : effectiveLv >= 20 ? 3 : 2;
+    if (skill.id === 1809) return effectiveLv >= 50 ? 3 : effectiveLv >= 30 ? 2 : 1;
+    if (skill.id === 1811 && effectiveLv >= 124) return 12;
+  }
+  if (skill.id === 1292 || skill.id === 1293) return 3;
   const speed = skill.attackCountBySpeed;
   if (speed) {
     const bonus = Math.max(0, Number(attackSpeedPercent) || 0);
     return Math.min(speed.max, speed.base + Math.floor(bonus / speed.stepPercent));
   }
-  return readSkillAttackCount(skill.calculationHitCount) ?? readSkillAttackCount(row?.attackCount);
+  const count = readSkillAttackCount(skill.calculationHitCount) ?? readSkillAttackCount(row?.attackCount);
+  return count != null && skill.hasPhysDmgPct && Number.isFinite(effectiveLv) ? Math.round(count) : count;
 }
+
 
 export function serialTaskQueue(task) {
   let tail = Promise.resolve();
