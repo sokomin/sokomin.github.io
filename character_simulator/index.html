@@ -79,7 +79,7 @@
     "./lib/costume_slots.js": "./lib/costume_slots.js?v=d6a9251039fc",
     "./lib/costume_viewer.js": "./lib/costume_viewer.js?v=5d4cca9d0d2d",
     "./lib/creature_targets.js": "./lib/creature_targets.js?v=ef17e652bd45",
-    "./lib/damage_calculator.js": "./lib/damage_calculator.js?v=100547373fa1",
+    "./lib/damage_calculator.js": "./lib/damage_calculator.js?v=0e0dc38433bb",
     "./lib/data_loader.js": "./lib/data_loader.js?v=f92132dd4429",
     "./lib/dragon_blessing.js": "./lib/dragon_blessing.js?v=ff037ae28758",
     "./lib/equipment_image_import.js": "./lib/equipment_image_import.js?v=2c1cd8dbda59",
@@ -162,7 +162,7 @@
   <link rel="modulepreload" href="./lib/market_shop_search_ui.js?v=54ca9dd0f829" fetchpriority="low">
   <link rel="modulepreload" href="./lib/market_shop_search.js?v=0680594ed8de" fetchpriority="low">
   <link rel="modulepreload" href="./lib/market_shop_date_range.js?v=86803ce1cbb6" fetchpriority="low">
-  <link rel="modulepreload" href="./lib/damage_calculator.js?v=100547373fa1" fetchpriority="low">
+  <link rel="modulepreload" href="./lib/damage_calculator.js?v=0e0dc38433bb" fetchpriority="low">
   <link rel="modulepreload" href="./lib/data_loader.js?v=f92132dd4429" fetchpriority="low">
   <link rel="modulepreload" href="./lib/item_ui.js?v=390e11b8fcec" fetchpriority="low">
   <link rel="modulepreload" href="./lib/item_api.js?v=5067b0be3ff5" fetchpriority="low">
@@ -6919,6 +6919,13 @@ async function recalcAllNow({ trialStat, trialValues = false, strict = false, pr
   const wisdomBonus = Math.floor(wisdomVal / 20);
 
   const ATTR_KEYS = ['Fire','Water','Wind','Earth','Light','Dark'];
+  const rawEnhance = {};
+  for (const k of ATTR_KEYS) {
+    const key = 'attr' + k;
+    const cap = 400 + (f.equipped[key + 'CapBonus'] || 0);
+    rawEnhance[k] = f.equipped[key] || 0;
+    if (rawEnhance[k] > cap) f.equipped[key] = cap;
+  }
   const LvTemp = getEffectiveLv(ch);
   const validEquipment = validOnly ? equipped.filter(({inv}) => inv.equippedSlot && inv.canEquip) : equipped;
   const sideSum = sumOpsByCode(validEquipment, LvTemp, ch);
@@ -6947,6 +6954,18 @@ async function recalcAllNow({ trialStat, trialValues = false, strict = false, pr
   f.equipped.__withTitleLimitBreakMagicFlat  = lbMagicFlat;
   f.equipped.__withTitleLimitBreakMagicPct   = lbMagicPct;
   f.equipped.__magicLimitBreak = magicLimitBreak;
+  if ([16,17].includes(Number(ch.job))) {
+    const melee = { atkMinFlat:0, atkMaxFlat:0 };
+    for (const { inv, item } of validEquipment) {
+      if (!inv.equippedSlot || inv.canEquip === false) continue;
+      for (const { op, source } of iterateAllOps(inv, item)) {
+        if (source !== 'item.base' || Number(op.opId) !== 62) continue;
+        const axes = calcOpValue(op, inv, source, LvTemp, ch).axisResults;
+        for (const { statId, value } of axes || []) melee[statId] += value;
+      }
+    }
+    f.equipped.__meleeAttack = melee;
+  }
   if (Number(ch.job) === 12) {
     const ammo = validEquipment.find(({ inv }) => inv.equippedSlot === 'sub_weapon')?.item;
     const bottle = ammo?.kind === 31 && ammo.opSlots?.find(slot => slot.slotKind === 'base');
@@ -7094,7 +7113,6 @@ async function recalcAllNow({ trialStat, trialValues = false, strict = false, pr
 
   const ATTR_RESIST_CAP  = Math.min(90, (Number(f.equipped.__attrResistCap) || 90) + (Number(f.equipped.fieldAttrCapResist) || 0));
   const ATTR_ABSORB_CAP  = 100;
-  const ATTR_ENHANCE_CAP = 400;
   const ATTR_WEAKEN_CAP  = 120;
   const cappedStats = new Map();
 
@@ -7111,15 +7129,17 @@ async function recalcAllNow({ trialStat, trialValues = false, strict = false, pr
         : `${resistV}%`;
     }
 
-    const enhRaw = Math.floor(f.equipped['attr' + k] || 0);
-    const enhV   = (enhRaw >= 0) ? Math.min(ATTR_ENHANCE_CAP, enhRaw) : Math.max(-ATTR_ENHANCE_CAP, enhRaw);
+    const ATTR_ENHANCE_CAP = 400 + (f.equipped['attr' + k + 'CapBonus'] || 0);
+    const enhRaw = Math.floor(rawEnhance[k]);
+    const enhV = Math.max(-400, Math.floor(f.equipped['attr' + k] || 0));
     if (enhanceTds[i]) {
       enhanceTds[i].textContent = (enhV >= 0 ? '+' : '') + enhV + '%';
-      enhanceTds[i].classList.toggle('is-capped', Math.abs(enhRaw) >= ATTR_ENHANCE_CAP);
-      enhanceTds[i].title = (Math.abs(enhRaw) > ATTR_ENHANCE_CAP)
-        ? `生値 ${enhRaw}% → 装備上限 ${ATTR_ENHANCE_CAP}% でクランプ`
-        : `${enhV}%`;
+      enhanceTds[i].classList.toggle('is-capped', enhRaw >= ATTR_ENHANCE_CAP || enhRaw <= -400);
+      enhanceTds[i].title = enhRaw !== enhV
+        ? `生値 ${enhRaw}% → 適用値 ${enhV}%`
+        : `${enhV}%（上限 ${ATTR_ENHANCE_CAP}%）`;
     }
+
 
     const absRaw = Math.floor(f.equipped['attr' + k + 'Absorb'] || 0);
     const absV   = Math.min(ATTR_ABSORB_CAP, absRaw);
@@ -10825,6 +10845,30 @@ let minipetState = {
 let minipetActiveSlot = 0;
 let minipetUIInitialized = false;
 
+const minipetSkillAliases = new Map(Object.entries({
+  "リザードフレアースペシャル": "リザードフレアーEx",
+  "ヴェッセルブロウアップスペシャ": "ヴェッセルブロウアップEx",
+  "アコースティックマインスペシャ": "アコースティックマインEx",
+  "インタークェイクスペシャル": "インタークェイクEx",
+  "フォトンビーコンスペシャル": "フォトンビーコンEx",
+  "トゥインクルオブフラッシュ": "トゥインクルオブピクシー",
+  "影法師の泉スペシャル": "影法師の泉Ex",
+  "奈落の開放": "奈落の解放",
+  "クラウンズウェイラースペシャル": "クラウンズウェーブEx",
+  "超熱の炎": "焦熱の炎",
+  "ブレイズインフュージョン": "ブレイズインヒュージョン",
+  "リジェネレイション[Pet]": "リゼネレイション[Pet]",
+  "ファオースオブソーンズ": "フォースオブソーンズ",
+  "ヴォルテックススリング": "ヴォルテックスフリング",
+  "ミニベイスト": "ミニヘイスト",
+  "ジャミルの虐像": "ジャミルの虚像",
+  "エンプレスアクアマリン": "エンブレスアクアマリン",
+  "エンプレスアンバー": "エンブレスアンバー",
+  "エンプレスペリドット": "エンブレスペリドット",
+  "エンプレスパール": "エンブレスパール",
+  "エンプレスブラックパール": "エンブレスブラックパール"
+}));
+
 function normalizeMinipetSlot(raw) {
   const fresh = newMinipetSlot();
   if (!raw || typeof raw !== 'object') return fresh;
@@ -10849,18 +10893,22 @@ function normalizeMinipetSlot(raw) {
   if (raw.skillLevels && typeof raw.skillLevels === 'object') {
     for (const k of Object.keys(raw.skillLevels)) {
       const v = Number(raw.skillLevels[k]);
-      if (Number.isFinite(v) && v >= 0 && v <= MINIPET_MAX_SKILL_LV) fresh.skillLevels[k] = Math.floor(v);
+      if (Number.isFinite(v) && v >= 0 && v <= MINIPET_MAX_SKILL_LV) {
+        const key = minipetSkillAliases.get(k) || k;
+        if (key === k || !Object.hasOwn(raw.skillLevels, key)) fresh.skillLevels[key] = Math.floor(v);
+      }
     }
   }
   fresh.randomResolved = Array.isArray(raw.randomResolved)
     ? raw.randomResolved.map((r) => (r && typeof r === 'object' && r.skill_name) ? {
-        skill_name: String(r.skill_name),
+        skill_name: minipetSkillAliases.get(r.skill_name) || String(r.skill_name),
         grade:      String(r.grade || ''),
         probability: Number(r.probability) || 0,
       } : null)
     : [];
   return fresh;
 }
+
 
 function resolveMinipetSlotPet(slot) {
   if (!slot) return { changed: false, newPetId: null };
@@ -11437,69 +11485,85 @@ const MINIPET_SKILL_EFFECTS = {
   '光の知識':     { kind: 'powerUp', stat: 'int' },
   '闇のカリスマ': { kind: 'powerUp', stat: 'chs' },
 
+
   'アニマの激励':   {
     kind: 'multiStat', stats: ['int', 'wiz', 'con'],
-    table: [108, 130, 152, 174, 196], oldMutantFormula: 'powerUp',
+    table: [108, 130, 152, 174, 196, 218, 240], oldMutantFormula: 'powerUp',
   },
   'アニムスの祝福': {
     kind: 'multiStat', stats: ['str', 'agi', 'chs'],
-    table: [108, 130, 152, 174, 196], oldMutantFormula: 'powerUp',
+    table: [108, 130, 152, 174, 196, 218, 240], oldMutantFormula: 'powerUp',
   },
 
-  'エンブレスガーネット':     { kind: 'fixed', stat: 'attrFireResist',  table: [15, 20, 25, 30, 35] },
-  'エンブレスアクアマリン':   { kind: 'fixed', stat: 'attrWaterResist', table: [15, 20, 25, 30, 35] },
-  'エンブレスペリドット':     { kind: 'fixed', stat: 'attrWindResist',  table: [15, 20, 25, 30, 35] },
-  'エンブレスアンバー':       { kind: 'fixed', stat: 'attrEarthResist', table: [15, 20, 25, 30, 35] },
-  'エンブレスパール':         { kind: 'fixed', stat: 'attrLightResist', table: [15, 20, 25, 30, 35] },
-  'エンブレスブラックパール': { kind: 'fixed', stat: 'attrDarkResist',  table: [15, 20, 25, 30, 35] },
-  'エンブレイスアメジスト':   { kind: 'fixed', stat: 'statusResist',    table: [15, 20, 25, 30, 35] },
   
-  'エンブレイスジュエル':     { kind: 'magicResist', table: [15, 20, 25, 30, 35] },
+  'エンブレスガーネット':     { kind: 'fixed', stat: 'attrFireResist',  table: [15, 20, 25, 30, 35, 40] },
+  'エンブレスアクアマリン':   { kind: 'fixed', stat: 'attrWaterResist', table: [15, 20, 25, 30, 35, 40] },
+  'エンブレスペリドット':     { kind: 'fixed', stat: 'attrWindResist',  table: [15, 20, 25, 30, 35, 40] },
+  'エンブレスアンバー':       { kind: 'fixed', stat: 'attrEarthResist', table: [15, 20, 25, 30, 35, 40] },
+  'エンブレスパール':         { kind: 'fixed', stat: 'attrLightResist', table: [15, 20, 25, 30, 35, 40] },
+  'エンブレスブラックパール': { kind: 'fixed', stat: 'attrDarkResist',  table: [15, 20, 25, 30, 35, 40] },
+  'エンブレイスアメジスト':   { kind: 'fixed', stat: 'statusResist',    table: [15, 20, 25, 30, 35, 40] },
+  
+  'エンブレイスジュエル':     { kind: 'magicResist', table: [15, 20, 25, 30, 35, 40, 45], fixedByPet: { 'mutant-fire': 20 } },
 
-  'ルビーコア':       { kind: 'magicResist', table: [7, 9, 11, 13, 15] },
-  'サファイアコア':   { kind: 'magicResist', table: [7, 9, 11, 13, 15] },
-  'エメラルドコア':   { kind: 'magicResist', table: [7, 9, 11, 13, 15] },
-  'トパーズコア':     { kind: 'magicResist', table: [7, 9, 11, 13, 15] },
-  'ダイヤモンドコア': { kind: 'magicResist', table: [7, 9, 11, 13, 15] },
-  'オニキスコア':     { kind: 'magicResist', table: [7, 9, 11, 13, 15] },
-  'クリスタルコア':   { kind: 'magicResist', table: [7, 9, 11, 13, 15] },
 
+  'ルビーコア':       { kind: 'magicResist', table: [7, 9, 11, 13, 15, 17], fixedByPet: { 'mutant-fire': 9 } },
+  'サファイアコア':   { kind: 'magicResist', table: [7, 9, 11, 13, 15, 17], fixedByPet: { 'mutant-water': 19 } },
+  'エメラルドコア':   { kind: 'magicResist', table: [7, 9, 11, 13, 15, 17] },
+  'トパーズコア':     { kind: 'magicResist', table: [7, 9, 11, 13, 15, 17] },
+  'ダイヤモンドコア': { kind: 'magicResist', table: [7, 9, 11, 13, 15, 17] },
+  'オニキスコア':     { kind: 'magicResist', table: [7, 9, 11, 13, 15, 17] },
+  'クリスタルコア':   { kind: 'magicResist', table: [7, 9, 11, 13, 15, 17] },
+
+  
   'ハーティハンズ':   { kind: 'fixed', stat: 'hit', table: [2.25, 2.50, 2.75, 3.00, 3.25] },
   'ソリッドシューズ': { kind: 'fixed', stat: 'eva', table: [2.25, 2.50, 2.75, 3.00, 3.25] },
 
+  
   'クールヘアー':         { kind: 'fixed', stat: 'atkspd',                    table: [3, 3, 4, 4, 5] },
   '対人間型攻撃':         { kind: 'fixed', stat: 'vsHumanoidPhys',            table: [5, 10, 15, 20, 25] },
   
   'ミニディバインアーチ': { kind: 'fixed', stat: 'skillLv',                   table: [1, 2, 3, 4, 5] },
 
+
   '無害な微笑み': {
     kind: 'multiFixed',
     parts: [
-      { stat: 'enemyPhysCritResistReduce', table: [2, 4, 6, 8, 10] },
-      { stat: 'physStrongRate',            table: [2, 4, 6, 8, 10] },
+      { stat: 'enemyPhysCritResistReduce', table: [2, 4, 6, 8, 10, 12, 14, 16, 18] },
+      { stat: 'physStrongRate',            table: [2, 4, 6, 8, 10, 12, 14, 16, 18] },
     ],
   },
   'ヘビーウェザー': {
     kind: 'multiFixed',
     parts: [
-      { stat: 'physCritDamage',    table: [10, 20, 30, 40, 50] },
-      { stat: 'doubleCritDamage',  table: [ 2,  4,  6,  8, 10] },
-      { stat: 'physStrongDamage',  table: [ 5, 10, 15, 20, 25] },
+      { stat: 'physCritDamage',    table: [10, 20, 30, 40, 50, 60, 70, 80, 90] },
+      { stat: 'doubleCritDamage',  table: [2, 4, 6, 8, 10, 12, 14, 16, 18] },
+      { stat: 'physStrongDamage',  table: [5, 10, 15, 20, 25, 30, 35, 40, 45] },
     ],
   },
-  'ミニマッスルインフレーション': { kind: 'fixed', stat: 'physCritRate', table: [1, 2, 3, 4, 5] },
+  'ミニマッスルインフレーション': { kind: 'fixed', stat: 'physCritRate', table: [1, 2, 3, 4, 5, 6, 7, 8, 9] },
 
+  
   'ブレードロー': { kind: 'fixed', stat: 'finalPhysDamage',     table: [10, 20, 30, 40, 50] },
-  '位相除法':     { kind: 'fixed', stat: 'limitBreakPhysPercent', table: [0.1, 0.2, 0.3, 0.4, 0.5] },
+  '位相除法':     { kind: 'fixed', stat: 'limitBreakPhysPercent', table: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7] },
 
-  'ブレイズインフュージョン': { kind: 'fixed', stat: 'attrFire',  table: [6, 12, 18, 24, 30] },
-  'ルールタイド':             { kind: 'fixed', stat: 'attrWater', table: [6, 12, 18, 24, 30] },
-  'ティアリングボルテックス': { kind: 'fixed', stat: 'attrWind',  table: [6, 12, 18, 24, 30] },
-  'ファオースオブソーンズ':   { kind: 'fixed', stat: 'attrEarth', table: [6, 12, 18, 24, 30] },
-  'ダズリングフラッシュ':     { kind: 'fixed', stat: 'attrLight', table: [6, 12, 18, 24, 30] },
-  'アンブラバースト':         { kind: 'fixed', stat: 'attrDark',  table: [6, 12, 18, 24, 30] },
+  
+  'ブレイズインヒュージョン': { kind: 'fixed', stat: 'attrFire',  table: [6, 12, 18, 24, 30, 36, 42] },
+  'ルールタイド':             { kind: 'fixed', stat: 'attrWater', table: [6, 12, 18, 24, 30, 36, 42] },
+  'ティアリングボルテックス': { kind: 'fixed', stat: 'attrWind',  table: [6, 12, 18, 24, 30, 36, 42] },
+  'フォースオブソーンズ':   { kind: 'fixed', stat: 'attrEarth', table: [6, 12, 18, 24, 30, 36, 42] },
+  'ダズリングフラッシュ':     { kind: 'fixed', stat: 'attrLight', table: [6, 12, 18, 24, 30, 36, 42] },
+  'アンブラバースト':         { kind: 'fixed', stat: 'attrDark',  table: [6, 12, 18, 24, 30, 36, 42] },
 
+  
+  '焦熱の炎':     { kind: 'fixed', stat: 'attrFireCapBonus',  table: [8, 16, 24, 32, 40, 48, 56] },
+  '北海の波':     { kind: 'fixed', stat: 'attrWaterCapBonus', table: [8, 16, 24, 32, 40, 48, 56] },
+  '超速の激風':   { kind: 'fixed', stat: 'attrWindCapBonus',  table: [8, 16, 24, 32, 40, 48, 56] },
+  '永劫の大樹':   { kind: 'fixed', stat: 'attrEarthCapBonus', table: [8, 16, 24, 32, 40, 48, 56] },
+  '空の向こうの光': { kind: 'fixed', stat: 'attrLightCapBonus', table: [8, 16, 24, 32, 40, 48, 56] },
+  '真の漆黒':     { kind: 'fixed', stat: 'attrDarkCapBonus',  table: [8, 16, 24, 32, 40, 48, 56] },
   'ストレッチング': { kind: 'fixed', stat: 'cp', table: [20, 20, 20, 20, 20] },
+
 
 };
 
@@ -11509,9 +11573,12 @@ function _accumulateMinipetStat(STTemp, statId, v) {
   STTemp.sum[statId] = (STTemp.sum[statId] || 0) + v;
 }
 
+
 const MINIPET_STAT_BOOST_SKILLS = new Set([
   '火の力', '水の知恵', '風の敏捷', '大地の健康', '光の知識', '闇のカリスマ',
+  'アニマの激励', 'アニムスの祝福',
 ]);
+
 
 function resolveMinipetComposition() {
   const out = { skillLvBoostAll: 0, skillLvBoostStat: 0, skillLvBoostBase: 0, sttempBonuses: [] };
@@ -11531,11 +11598,13 @@ function resolveMinipetComposition() {
   return out;
 }
 
+
 function applyMinipetToSTTemp(STTemp, ch) {
   if (!STTemp || !minipetDb || !ch) return;
   const charLv = Number(ch.realLv) || Number(ch?.stats?.realLv) || 1;
   const comp = resolveMinipetComposition();
 
+  
   for (const b of comp.sttempBonuses) {
     _accumulateMinipetStat(STTemp, b.stat, b.value);
   }
@@ -11584,11 +11653,15 @@ function applyMinipetToSTTemp(STTemp, ch) {
         }
 
       } else if (eff.kind === 'magicResist') {
-        _accumulateMinipetStat(STTemp, 'attrMagicResist', tableLookup(eff.table));
+        const value = eff.fixedByPet?.[pet.id] ?? tableLookup(eff.table);
+        for (const element of ['Fire', 'Water', 'Wind', 'Earth', 'Light', 'Dark']) {
+          _accumulateMinipetStat(STTemp, 'attr' + element + 'Resist', value);
+        }
       }
     }
   }
 }
+
 
 const deferredTabInits = {};
 
@@ -11902,6 +11975,8 @@ function handleSkillFrameMessage(event) {
     skillStates[msg.file] = next;
     if (msg.file === 'maid' && previous?.ids?.[41] !== next.ids?.[41]) DamageCalc.refresh();
     if (msg.file === 'opticalist' && [22,49].some(key => previous?.ids?.[key] !== next.ids?.[key])) DamageCalc.refresh();
+    if (msg.file === 'wizard' && Number(readSelectedJobId()) === 5 &&
+        hasFlameHeart(previous) !== hasFlameHeart(next)) recalcAll();
     if (previous?.mq2 !== next.mq2) renderMq2();
     scheduleAutosave();
   }
@@ -12848,9 +12923,17 @@ function _accumulateCreaturePassiveStat(STTemp, layer, statId, v) {
   STTemp[layer][statId] = (STTemp[layer][statId] || 0) + v;
 }
 
+function hasFlameHeart(state) {
+  return Number(state?.ids?.[63]) > 0;
+}
+
 function applyJobPassivesToSTTemp(STTemp, character) {
   if (!STTemp || !character) return;
   const jobId = Number(character.job);
+  if (jobId === 5 && hasFlameHeart(skillStates.wizard)) {
+    STTemp.sum.attrFire = (STTemp.sum.attrFire || 0) + 50;
+    STTemp.sum.attrFireCapBonus = (STTemp.sum.attrFireCapBonus || 0) + 50;
+  }
   
   if (jobId === 7) {
     const baseChs = Number(STTemp.base?.chs) || 0;
@@ -15100,7 +15183,7 @@ async function applyFullBuild(option, keepInventory, draft, magic) {
     const pet = getMinipetById(slot.petId);
     const skills = getMinipetAllSkillsForPet(pet);
     if (!pet || Object.entries(slot.skillLevels || {}).some(([name, level]) =>
-      !skills.some((skill) => skill.name === name && Number.isInteger(level) && level >= 0 && level <= skill.maxLv))) {
+      !skills.some((skill) => skill.name === (minipetSkillAliases.get(name) || name) && Number.isInteger(level) && level >= 0 && level <= skill.maxLv))) {
       throw Error('ミニペットまたはスキルが見つかりません');
     }
   }

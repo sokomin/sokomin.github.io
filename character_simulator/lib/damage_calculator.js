@@ -3,6 +3,12 @@ import { magicHitChancePercent, thirstMagicBonusPercent } from './set_op_bonus.j
 import { renderDamageUnits } from './hunt95.js';
 
 const displayPhysical = {
+  403:[-150,350], 404:[-100,500],
+  425:[0,150], 426:[120,200], 427:[0,300], 428:[0,150], 429:[120,200],
+  430:[0,0], 431:[20,200], 432:[50,300], 433:[200,350], 434:[110,350],
+  436:[-71,310], 437:[-60,400], 438:[-83,330],
+  1852:[1000,200], 1853:[1448,310], 1855:[1534,330],
+  1858:[1900,400], 1859:[1825,350], 1860:[1520,300],
   150:[0,250], 152:[0,200], 153:[500,250], 154:[0,600], 158:[200,20],
   167:[500,400], 172:[150,200], 173:[350,500], 174:[50,1000],
   1826:[2930,600], 1827:[980,200], 1828:[1725,250], 1833:[2460,400], 1834:[4950,1000],
@@ -27,9 +33,12 @@ const displayPhysical = {
   82:[100,200], 83:[150,200], 85:[200,400], 86:[0,200], 88:[500,400], 89:[0,500],
   1233:[17150,350], 1235:[7350,150], 1241:[24600,400],
   101:[50,400], 1245:[2955,600], 1246:[1965,400],
-  200:[0,250], 204:[0,300], 205:[0,400], 208:[0,250], 212:[10,200], 213:[0,800],
+  200:[0,250], 204:[0,300], 205:[0,400], 206:[0,0], 208:[0,250], 210:[0,0], 212:[10,200], 213:[0,800],
   215:[100,200], 216:[0,200], 217:[0,400], 218:[0,300], 220:[0,100],
   1876:[490,100], 1878:[980,200], 1882:[1960,400], 1883:[1470,300], 1884:[1080,200],
+  225:[0,200], 226:[0,0], 227:[50,400], 228:[500,800], 229:[1000,800], 230:[0,400],
+  233:[0,400], 236:[0,100], 237:[100,200], 239:[750,200], 240:[75,700], 245:[0,800], 246:[0,1200],
+  1888:[2010,400], 1889:[3920,800], 1890:[1225,250], 1894:[4180,700], 1895:[1730,200], 1896:[1960,400],
   250:[0,400], 255:[0,250], 257:[0,500], 1930:[2450,500],
   350:[0,200], 1903:[2750,500], 375:[0,250], 376:[0,100], 378:[0,800],
   379:[0,600], 391:[0,200], 401:[1000,600], 402:[1000,300], 422:[40,200],
@@ -92,7 +101,7 @@ function knightWind(center, growth, spread, spreadGrowth) {
 }
 
 
-const princessFlat = {316:[0,100], 322:[0,300], 323:[0,400], 1205:[19600,400]};
+const skillFlat = {206:[0,40], 210:[0,40], 226:[0,20], 316:[0,100], 322:[0,300], 323:[0,400], 1205:[19600,400]};
 
 
 const fistAttack = [
@@ -113,7 +122,14 @@ const fistAttack = [
   [971,45.8,55],
 ];
 
+function pairedSpell(first, second) {
+  return { ...first, second:second.attr, secondRange:second.range };
+}
+
 const displayMagic = {
+  402:{ ...spell('wind',200,25,300), pure:false },
+  420:spell('fire',10,50,400), 421:spell('fire',200,60,1000), 424:spell('fire',570,100,1000),
+  1870:spell('fire',5570,100,1000), 1871:spell('fire',2410,100,400), 1872:spell('fire',5000,100,5000),
   160:spell('fire',50,30), 162:spell('fire',100,10,500), 163:spell('fire',300,50,1500),
   1829:spell('fire',560,40,500), 1830:spell('fire',3250,50,1500),
   1842:{ ...spell('fire',1800,50,2500), pure:false, singlePrecision:true },
@@ -164,9 +180,17 @@ const displayMagic = {
   87:spell('fire',300,50,2000), 94:spell('fire',1000,60,3000),
   1237:spell('fire',4060,50,2000), 1239:spell('fire',3940,60,3000),
   201:spell('fire',40,10,200), 202:spell('water',40,10,200),
+  203:pairedSpell(spell('fire',30,20,300), spell('water',40,10,100)),
   211:spell('light',0,30), 214:spell('water',50,40,300), 219:spell('fire',65,10,50),
   221:spell('fire',300,50,1000), 222:spell('water',400,50,2000),
   1879:spell('fire',555,10,50),
+  1881:pairedSpell(spell('fire',1010,20,300), spell('water',530,10,100)),
+  241:{ attr:'earth', pure:true, range:n => [10+1.6*n,10+2.4*n] },
+  242:pairedSpell(knightWind(100,50,0,200), lightSpell(null,10,20)),
+  243:pairedSpell(spell('fire',360,50,2400), spell('water',80,30,400)),
+  244:pairedSpell(knightWind(200,24,0,200), lightSpell(null,10,42)),
+  1891:pairedSpell(knightWind(2550,50,9800,200), lightSpell(null,990,20,980)),
+  1892:pairedSpell(spell('fire',2810,50,2400), spell('water',1550,30,400)),
   256:spell('wind',25,10,150), 259:spell('wind',110,65,200), 1927:spell('wind',4410,80,900),
   285:spell('water',168,32,700), 289:spell('wind',675,15,4000), 291:spell('earth',530,30,300),
   1942:spell('wind',1410,15,4000), 1944:spell('water',1736,32,700),
@@ -202,7 +226,7 @@ const displayMagic = {
   885:spell('water',1750,15,1000), 886:spell('water',2500,30,2000),
 };
 
-export function skillDisplayDamage(id, { level, min, max, strength, physical, knowledge, enhance, secondEnhance, weaponBonus = 0, characterLevel, lightPassiveLevel = 0, purificationLevel = 0 }, intBonus) {
+export function skillDisplayDamage(id, { level, min, max, strength, physical, knowledge, enhance, secondEnhance, weaponBonus = 0, meleeMin = 0, meleeMax = 0, characterLevel, lightPassiveLevel = 0, purificationLevel = 0 }, intBonus) {
   const coeff = displayPhysical[id];
   const magic = displayMagic[id];
   if ((!coeff && !magic) || !Number.isInteger(level) || level < 1) return null;
@@ -212,15 +236,16 @@ export function skillDisplayDamage(id, { level, min, max, strength, physical, kn
   if (coeff) {
     result.percent = Math.floor((10*coeff[0] + level*coeff[1])/100);
     if (weapon && strength >= 0 && (![21,1309].includes(id) || characterLevel >= 1)) {
-      const basePercent = ({183:50, 186:80, 1843:197})[id] ?? 100;
+      const basePercent = ({183:50, 186:80, 226:50, 1843:197})[id] ?? 100;
       result.physical = weapon.map((w,index) => {
         const minBonus = id === 1826 && index === 0 ? 30 : 0;
-        const additive = princessFlat[id];
+        const melee = index === 0 ? meleeMin : meleeMax;
+        const additive = skillFlat[id];
         const flat = additive ? additive[0] + additive[1]*level :
           id === 21 ? characterLevel * 200 :
           id === 1309 ? characterLevel * 150 :
           id === 489 ? 1500 + (index === 0 ? 140 : 340)*level : 0;
-        return Math.floor(((w+weaponBonus) * (basePercent+physical+result.percent+minBonus) + flat) * (200+strength) / 200) / 100;
+        return Math.floor(((w+weaponBonus) * (basePercent+physical+result.percent+minBonus) + flat + 100*melee) * (200+strength) / 200) / 100;
       });
     }
   }
@@ -235,32 +260,42 @@ export function skillDisplayDamage(id, { level, min, max, strength, physical, kn
     const alchemist = (id >= 1325 && id <= 1349) || (id >= 878 && id <= 886);
     const musket = (id >= 1300 && id <= 1324) || (id >= 887 && id <= 895);
     const witch = (id >= 325 && id <= 349) || (id >= 1209 && id <= 1217);
-    const tooltipBonus = (wizard || alchemist || witch || magic.bottle) && knowledge > 7126
+    const bowOrSpear = (id >= 200 && id <= 249) || (id >= 1876 && id <= 1896);
+    const tooltipBonus = (bowOrSpear || wizard || alchemist || witch || magic.bottle) && knowledge > 7126
       ? Math.min(160, 150 + 2*Math.ceil((knowledge-7126)/400))
       : Math.round(intBonus * 100);
     const bonus = magic.pure ? tooltipBonus : 100;
-    const scaled = base.map(value => {
-      if (witch || magic.permille || musket || alchemist || magic.passive || magic.singlePrecision) {
+    if (id === 424) result.burnPerSecond = Math.floor((52+5*level) * (20000+knowledge*bonus) / 20000);
+    const scale = value => {
+      if (bowOrSpear || witch || magic.permille || musket || alchemist || magic.passive || magic.singlePrecision) {
         const gain = Math.fround(Math.fround(value * knowledge) * Math.fround(bonus / 20000));
         return Math.floor(Math.fround(value + gain));
       }
       return Math.floor(value * (20000+knowledge*bonus) / 20000);
-    });
+    };
+    const scaled = base.map(scale);
     if (witch || magic.passive) {
       
       if (magic.passive && lightPassiveLevel > 0) {
         const perMille = magic.passive === 471 ? 200 + 4*lightPassiveLevel : 150 + 5*lightPassiveLevel;
         scaled[0] = Math.max(scaled[0], Math.floor(scaled[1] * Math.min(800, perMille) / 1000));
       }
-      result.magic = scaled.map(value => (value + Math.floor(Math.fround(Math.fround(value * enhance) / 100))) / 100);
+      result.magic = applyLight(scaled, enhance);
       return result;
     }
-    const apply = pct => scaled.map(value => Math.floor(value * (100+pct) / 100) / 100);
+    function applyLight(values, pct) {
+      return values.map(value => (value + Math.floor(Math.fround(Math.fround(value * pct) / 100))) / 100);
+    }
+    const apply = (pct, values = scaled) => values.map(value => Math.floor(value * (100+pct) / 100) / 100);
     if (magic.purification && purificationLevel > 0) {
       const bonusTenths = Math.min(500, 100 + 8*purificationLevel);
       result.magic = scaled.map(value => Math.floor(value * (1000 + 10*enhance + bonusTenths) / 1000) / 100);
     } else result.magic = apply(enhance);
-    if (magic.second && Number.isFinite(secondEnhance)) result.secondMagic = apply(secondEnhance);
+    if (magic.second && Number.isFinite(secondEnhance)) {
+      const second = magic.secondRange
+        ? magic.secondRange(level).map(value => scale(Math.round(value * 100))) : scaled;
+      result.secondMagic = magic.second === 'light' ? applyLight(second, secondEnhance) : apply(secondEnhance, second);
+    }
   }
   return result;
 }
@@ -706,7 +741,7 @@ export function createDamageCalculator({
     const [group, id] = state.skill.split('_');
     const skills = (group === 'a' ? db?.awake : db?.normal)?.skills;
     const skill = skills?.find((entry) => String(entry.id) === id);
-    if (!skill || !(skill.hasPhysDmgPct || skill.hasMagicDmgRange || standaloneRate(skill) || specialOnly(skill.id) || musketSpecForKey(state.skill))) {
+    if (!skill || !(skill.hasPhysDmgPct || skill.hasMagicDmgRange || skill.id === 430 || standaloneRate(skill) || specialOnly(skill.id) || musketSpecForKey(state.skill))) {
       throw Error('ダメージ計算のスキルを取得できません');
     }
     return db;
@@ -979,7 +1014,7 @@ export function createDamageCalculator({
     const label = attr === 'physical' ? '物理' : attrLabel(attr || 'magic');
     const repeat = Number.isInteger(hits) && hits > 1
       ? '<span class="dsi-repeat">×<b>' + hits + '</b></span>' : '';
-    const gem = attr === 'light' && [13,18,24].includes(currentJobId) ? 'dsi-gem dsi-light' :
+    const gem = attr === 'light' && [3,13,18,24].includes(currentJobId) ? 'dsi-gem dsi-light' :
       attr === 'dark' && [1,20].includes(currentJobId) ? 'dsi-gem dsi-sorceress' : 'dsi-gem';
     return '<div class="dsi-hit"><span class="dsi-type"><span aria-hidden="true" class="' + gem + '" data-element="' +
       esc(attr || 'magic') + '">◆</span>' + esc(label) + 'ダメージ</span>' +
@@ -996,6 +1031,22 @@ export function createDamageCalculator({
     if (id === 19) return { extra:1 };
     if (id === 21) return { repeat:3 };
     if (id === 1180) return { repeat:4 };
+    if (id === 216) return { repeat:Math.min(12, Math.round(2 + level/5)) };
+    if (id === 220) return { repeat:Math.min(5, Math.max(1, Math.floor(level/10))) };
+    if (id === 1881) return { repeat:12 };
+    if (id === 221 || id === 1894) return { extra:5 };
+    if (id === 230 || id === 1896) return { extra:2 };
+    if (id === 240) return { extra:Math.min(5, Math.floor((level+5)/10)) };
+    if (id === 242) return { extra:Math.min(11, 1 + Math.floor(level/5)) };
+    if (id === 1891) return { extra:11 };
+    if (id === 243) return { extra:1 };
+    if (id === 245 || id === 1889) return { repeat:Math.min(10, Math.round((id === 245 ? 2 : 6.9) + level/10)) };
+    if (id === 246) return { repeat:Math.min(8, Math.round(3 + level/10)), extra:Math.min(4, 1 + Math.floor(0.06*level)) };
+    if (id === 1869) return { extra:Math.min(10, Math.round(6.9 + level/10)) };
+    if (id === 429) return { repeat:2 };
+    if (id === 434) return { repeat:Math.min(7, Math.round(3 + 0.06*level)) };
+    if (id === 436 || id === 437) return { repeat:Math.min(id === 436 ? 10 : 12, Math.round(5 + level/10)) };
+    if (id === 438) return { repeat:Math.min(12, Math.round(7 + level/10)) };
     if (id === 179) return { repeat:Math.min(5, Math.floor(2 + level/10)) };
     if (id === 183 || id === 186) return { extra:1 };
     if (id === 1826) return { repeat:Math.min(5, Math.floor(3 + level/4)) };
@@ -1049,6 +1100,10 @@ export function createDamageCalculator({
         ['physical', '物理増加%', phys ? p.physDmgPct + barrelAttackPct(currentJobId) : m.weaponDmgPct]);
     }
     if (phys) fields.push(['strength', '力', p.str]);
+    if (phys && [3,16,17].includes(currentJobId)) {
+      fields.push(['meleeMin', '近接攻撃力 最小', synced?.meleeMin ?? 0],
+        ['meleeMax', '近接攻撃力 最大', synced?.meleeMax ?? 0]);
+    }
     if ([21,1309].includes(id)) fields.push(['characterLevel', 'キャラクターLv', Number($('ch-lv')?.value)]);
     if (phys && currentJobId === 1) fields.push(['weaponBonus', '物理武器加算', 0]);
     if (magic) {
@@ -1056,10 +1111,10 @@ export function createDamageCalculator({
         ? mixedWindEnhance()
         : Number(lastEquipped?.['attr' + capitalize(magic.attr)]) || 0;
       fields.push(['knowledge', '知識', m.int]);
-      const capped = magic.bottle || id === 302 || currentJobId === 13;
+      const capped = magic.bottle || id === 302 || [2,3,13].includes(currentJobId);
       const common = capped ? Math.min(m.magicDmgPct, 400 + (Number(lastEquipped?.magicEnhanceCapBonus) || 0)) : m.magicDmgPct;
       if (!magic.granted) fields.push(['enhance', attrLabel(magic.attr) + '＋魔法強化%',
-        common + element + (id === 492 || id === 302 ? 0 : m.alchemyLv * 2)]);
+        common + element + (id === 492 || id === 302 || (currentJobId === 16 && phys) ? 0 : m.alchemyLv * 2)]);
       if (magic.purification) {
         const learned = Number(getPurificationLevel?.()) || 0;
         const active = learned && $('damage-auto-sync')?.checked;
@@ -1072,13 +1127,13 @@ export function createDamageCalculator({
         fields.push(['lightPassiveLevel', opticalist ? '光化学SLv' : 'グリーミングアウラSLv', learned + added]);
       }
       if (magic.second) fields.push(['secondEnhance', attrLabel(magic.second) + '＋魔法強化%',
-        m.magicDmgPct + (Number(lastEquipped?.['attr' + capitalize(magic.second)]) || 0) + m.alchemyLv * 2]);
+        common + (Number(lastEquipped?.['attr' + capitalize(magic.second)]) || 0) + m.alchemyLv * 2]);
     }
 
     const overrides = displayOverrides.values;
     function output() {
       const values = Object.fromEntries(fields.map(([key,,fallback]) => [key, overrides[key] ?? fallback]));
-      if (!Number.isInteger(values.level) || values.level < 1 || values.min > values.max ||
+      if (!Number.isInteger(values.level) || values.level < 1 || values.min > values.max || values.meleeMin > values.meleeMax ||
           ([21,1309].includes(id) && (!Number.isInteger(values.characterLevel) || values.characterLevel < 1)) ||
           Object.values(values).some(v => !Number.isFinite(v) || v < 0)) return '表記用の数値を確認してください。';
       const result = skillDisplayDamage(id, values, calcIntBonus(values.knowledge));
@@ -1093,9 +1148,12 @@ export function createDamageCalculator({
       return '<div class="dsi-caption">〈' + caption + '〉<span>表記ダメ</span><span>推定値・SLv' + values.level + '</span></div>' +
         (phys ? damageLine('physical', result.physical ? range(result.physical) : '武器攻撃力を入力', result.physical && repeat) : '') +
         (onHit || (magic ? damageLine(magic.attr, result.magic ? range(result.magic) : '武器攻撃力を入力', result.magic && repeat) : '')) +
-        (result.secondMagic ? damageLine(magic.second, range(result.secondMagic)) : '') +
+        (result.burnPerSecond != null ? row('炎ダメージ/秒', result.burnPerSecond.toLocaleString('ja-JP')) : '') +
+        (result.secondMagic && extra > 0 ? row('追加打撃', extra + '回') : '') +
+        (result.secondMagic ? damageLine(magic.second, range(result.secondMagic), repeat) : '') +
+        (id === 244 ? row('攻撃回数', Math.min(45, Math.round(2 + 0.8*values.level))) : '') +
         (extra > 0 ? row(id === 462 ? 'ビット付着時の追加打撃' : '追加打撃', extra + '回') : '') +
-        (phys && !princessFlat[id] && id !== 189 && id !== 489 && id !== 496 ? row('物理倍率', '(' + (result.percent >= 0 ? '+' : '') + result.percent + '%)') : '');
+        (phys && !skillFlat[id] && id !== 189 && id !== 430 && id !== 489 && id !== 496 ? row('物理倍率', '(' + (result.percent >= 0 ? '+' : '') + result.percent + '%)') : '');
     }
 
     
@@ -2644,6 +2702,12 @@ export function createDamageCalculator({
     
     lastEquipped = eq;
     displayWeapon = { weaponMin: abilities.atkBaseMin || 0, weaponMax: abilities.atkBaseMax || 0 };
+    if (eq.__meleeAttack && [16,17].includes(Number(ch.job))) {
+      displayWeapon.meleeMin = eq.__meleeAttack.atkMinFlat;
+      displayWeapon.meleeMax = eq.__meleeAttack.atkMaxFlat;
+      displayWeapon.weaponMin -= displayWeapon.meleeMin;
+      displayWeapon.weaponMax -= displayWeapon.meleeMax;
+    }
     if (Number(ch.job) === 11 && !abilities.weaponName) {
       const level = Number(ch.realLv) || Number($('ch-lv')?.value) || 1;
       const [,min,max] = fistAttack.findLast(([from]) => from <= level) || fistAttack[0];
