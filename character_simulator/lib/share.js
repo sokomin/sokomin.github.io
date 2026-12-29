@@ -89,25 +89,33 @@ export function duplicate(d,gender) {
 function buildLink(bytes,href,marker) {
   const u = new URL(href);
   u.search = u.hash = '';
-  if (bytes.length > 1500 || !/^https?:$/.test(u.protocol)) return null;
-  u.hash = 'share=' + marker + btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
-  return u.href.length <= 2000 ? u.href : null;
+  if (!/^https?:$/.test(u.protocol)) return {link:null};
+  u.hash = 'share=' + marker;
+  
+  const length = u.href.length + Math.ceil(bytes.length * 4 / 3);
+  if (length > 2000) return {link:null,length};
+  const link = u.href + btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+  return {link,length};
 }
 
 export function encodeLink(d,href) {
-  return buildLink(new TextEncoder().encode(JSON.stringify(d)),href,'');
+  return buildLink(new TextEncoder().encode(JSON.stringify(d)),href,'').link;
 }
 
 export async function shareLink(d,href) {
+  return (await shareLinkInfo(d,href)).link;
+}
+
+export async function shareLinkInfo(d,href) {
   const bytes = new TextEncoder().encode(JSON.stringify(d));
-  if (bytes.length > limit) return null;
+  if (bytes.length > limit) return {link:null};
   const plain = buildLink(bytes,href,'');
-  if (plain || typeof CompressionStream !== 'function') return plain;
+  if (plain.link || typeof CompressionStream !== 'function') return plain;
   try {
     const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'));
     return buildLink(new Uint8Array(await new Response(stream).arrayBuffer()),href,'z1.');
   } catch {
-    return null;
+    return plain;
   }
 }
 

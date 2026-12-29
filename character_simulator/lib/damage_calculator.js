@@ -873,7 +873,8 @@ export function createDamageCalculator({
     const add = (label, { onProc, expected }) => rows.push([label, onProc, expected]);
     if (lastEquipped.fixedFireDamage) add('火属性の固定ダメージ', {onProc:lastEquipped.fixedFireDamage});
     if (lastEquipped.skillCpReduction && r.lvRow?.consumeCp > 0) {
-      add('消費CP減少量（1使用）',{onProc:r.lvRow.consumeCp - conditions.consumeCp});
+      const delta = r.lvRow.consumeCp - conditions.consumeCp;
+      add(delta < 0 ? '消費CP増加量（1使用）' : '消費CP減少量（1使用）',{onProc:Math.abs(delta)});
     }
     for (const [id, name] of effects) {
       if (id === 'ikkakujuu_no_shippo' && magic?.unicornExpected != null) {

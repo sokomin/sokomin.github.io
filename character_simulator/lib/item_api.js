@@ -191,6 +191,9 @@ export function* iterateAllOps(inv, item) {
     : 4;
 
   
+  for (const slot of item.nativeBaseSlots || []) {
+    yield { op:slot, source:'item.base', index:slot.pos };
+  }
   let nxopPosCounter = 0;  
   for (let i = 0; i < item.opSlots.length; i++) {
     const slot = item.opSlots[i];

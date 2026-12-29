@@ -476,7 +476,7 @@ function comparisonDialog(sets, active, compare, opener) {
 }
 
 export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, save, target, status,
-  getJob, equip, compare, enhance, upgrades }) {
+  getJob, equip, compare, enhance, upgrades, notify }) {
   let busy = false;
   let page = 0, all = false, query = '', part = '', starred = false, revision = 0;
   const cache = new WeakMap();
@@ -555,7 +555,10 @@ export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, sa
         const set = inventory.groups.sets[inventory.groups.active];
         await equip(set);
         message.textContent = set.name + ' を装着しました';
-      } catch (error) { message.textContent = error.message; }
+      } catch (error) {
+        message.textContent = '';
+        notify(error.message, 'error', message);
+      }
       finally { busy = false; }
     };
     const choose = index => { inventory.groups.active = index; save(); mode(false); };

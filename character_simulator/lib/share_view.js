@@ -1,4 +1,4 @@
-import { makeShare, parseShare, shareLink, openLink, duplicate, limit } from './share.js';
+import { makeShare, parseShare, shareLinkInfo, openLink, duplicate, limit } from './share.js';
 import { downloadJsonFile } from './persistence.js';
 import { requestBlobDownload } from './file_download.js';
 
@@ -233,8 +233,12 @@ export async function showShare(api, input, onClose) {
     const copy = button('URLコピー', async () => {
       try {
         await navigator.clipboard.writeText(link);
-        status.textContent = 'URLをコピーしました。';
+        if (!dialog.open) return;
+        status.replaceChildren();
+        api.notify('URLをコピーしました（' + link.length.toLocaleString('ja-JP') + '文字）','success',dialog);
       } catch {
+        if (!dialog.open) return;
+        api.notify('URLをコピーできませんでした。選択したURLをコピーしてください。','error',dialog);
         const field = node('textarea');
         field.readOnly = true;
         field.value = link;
@@ -346,9 +350,17 @@ export async function showShare(api, input, onClose) {
       if (parts.length) details.append(node('div',slots.get(item.equippedSlot) + '　' + parts.join(' / ')));
     }
     dialog.append(details);
-    link = await shareLink(data,location.href).catch(()=>null);
+    const info = await shareLinkInfo(data,location.href).catch(()=>({link:null}));
+    if (!dialog.open) return;
+    link = info.link;
     copy.disabled = !link;
-    if (!link && !status.textContent) status.textContent = 'URLに収まらないため、JSONで共有してください。';
+    if (!link) {
+      const reason = info.length > 2000
+        ? 'URLが' + info.length.toLocaleString('ja-JP') + '文字で上限の2,000文字を超えます。'
+        : 'URLを作成できません。';
+      copy.title = reason + 'JSONで共有してください。';
+      api.notify(copy.title,'warning',dialog);
+    }
   } catch (error) {
     console.warn('[Share]',error);
     invalidLink = typeof input === 'string';

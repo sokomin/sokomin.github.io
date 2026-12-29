@@ -2,13 +2,40 @@
 
 import { Op, OpPrefix, iterateAllOps, getLoader } from './item_api.js';
 import { resolveItemPart } from './slot_resolver.js';
-import { nativeItemBaseStat, NATIVE_OPTION_STATS, NATIVE_STAT_DEPENDENT, NX_OPTION_STATS } from './native_option_defs.js';
+import { nativeItemBaseStat, NATIVE_OPTION_STATS, NATIVE_STAT_DEPENDENT, NX_OPTION_STATS,
+  NATIVE_BASE_STATS, ELEMENTS, ITEM_OPTION_STATS, ITEM_CONVERSIONS } from './native_option_defs.js';
 import { recordSharedAbsorption } from './absorption.js';
 import { npcEffect } from './npcop_enhancement.js';
 
 import { resolveSeirenEffect } from './seiren_effects.js';
 const BRAVE_HUNTER_ITEM_IDS = new Set([12818, 12819, 14048]);
 
+function roll(value) {
+  return numOrZero(Array.isArray(value) ? value[1] : value);
+}
+function axes(source, ...pairs) {
+  return { value:0, constant:0, statId:null, layer:'sum', multiplier:1, isDisplayOnly:false, source,
+    axisResults:pairs.map(([statId,value]) => ({statId,value:roll(value),layer:'sum'})),
+    displayValue:pairs.map(([,value]) => roll(value)).join('/') };
+}
+function nativeJobMatches(code, job) {
+  const { jobs, specialTokens } = getLoader().master;
+  const current = jobs?.[job];
+  if (!current) return false;
+  if (code === 40 || code === 41) return current[2] === code - 39;
+  return specialTokens?.jobtype?.[code]?.replace(/―/g,'ー') === current[1];
+}
+function attackEffect(id, vals, source) {
+  const [a,b,c] = vals;
+  if (id === 843 && ELEMENTS[b]) return axes(source,['physicalHit'+ELEMENTS[b]+'Percent',a]);
+  if (id === 844 && ELEMENTS[a]) {
+    const key = 'magicHit'+ELEMENTS[a];
+    return axes(source,[key+'Min',b],[key+'Max',c]);
+  }
+  const element = ({746:'Fire',747:'Water',749:'Light',751:'Earth'})[id];
+  if (element) return axes(source,['magicHit'+element+'Min',a],['magicHit'+element+'Max',b]);
+  return null;
+}
 const LAYER_AGG = {
   fixedCap:        'max',
   attrFixedCap:    'max',
@@ -93,6 +120,10 @@ export function calcOpValue(opOrSlot, inv, source, LvTemp, character) {
       isDisplayOnly: false, source, axisResults: opOrSlot.statAxes.map(a => ({...a,layer:'sum'})) };
   }
   
+  if ((source === 'item.base' || source === 'item.option') && opOrSlot.opId >= 746 && opOrSlot.opId <= 844) {
+    const extra = attackEffect(Number(opOrSlot.opId),opOrSlot.vals || [],source);
+    if (extra) return extra;
+  }
   if ((source === 'item.option' || source === 'item.nxoption') && opOrSlot.familyId == null) {
     const id = Number(opOrSlot.opId);
     const vals = opOrSlot.vals || [];
@@ -103,16 +134,30 @@ export function calcOpValue(opOrSlot, inv, source, LvTemp, character) {
         opOrSlot.pos === 3 && opOrSlot.opId == null && opOrSlot.statId === 'finalDamagePercent') {
       return result(NATIVE_OPTION_STATS[175], numOrZero(opOrSlot.value));
     }
-    if (source === 'item.nxoption') {
-      if (id === 103) return calcOpValue({familyId:103, jobIdx:vals[1], value:vals[0]},inv,source,LvTemp,character);
-      if (id === 128) return result({id:'skillLvDifficulty' + Number(vals[0])}, numOrZero(vals[1]));
-      if (id === 284) return result({id:'magicHpDrainPercent'}, numOrZero(vals[0]) * numOrZero(vals[1]) / 100);
-      if (id >= 165 && id <= 170) {
-        const key = 'attr' + ['Fire','Water','Wind','Earth','Light','Dark'][id-165] + 'Damage';
-        return {...result({},0), axisResults:['Min','Max'].map((suffix,i) =>
-          ({statId:key+suffix, value:numOrZero(vals[i]), layer:'sum'}))};
-      }
-      if (NX_OPTION_STATS[id]) return result(NX_OPTION_STATS[id],numOrZero(vals[0]));
+    if (id === 103) {
+      if (source === 'item.nxoption') return calcOpValue({familyId:103, jobIdx:vals[1], value:vals[0]},inv,source,LvTemp,character);
+      const match = nativeJobMatches(Number(vals[1]),character?.job);
+      return {...result({id:'skillLv'},match ? roll(vals[0]) : 0),isJobMatched:match,displayValue:roll(vals[0])};
+    }
+    if (id === 128) return result({id:'skillLvDifficulty' + Number(vals[0])}, numOrZero(vals[1]));
+    if (id === 284) return result({id:'magicHpDrainPercent'}, numOrZero(vals[0]) * numOrZero(vals[1]) / 100);
+    if (id >= 165 && id <= 170) {
+      const key = 'attr' + ELEMENTS[id-165] + 'Damage';
+      return axes(source,[key+'Min',vals[0]],[key+'Max',vals[1]]);
+    }
+    if (NX_OPTION_STATS[id]) return result(NX_OPTION_STATS[id],numOrZero(vals[0]));
+    if (source === 'item.option') {
+      const target = ITEM_OPTION_STATS[id];
+      if (target) return result({id:target.replace(/^-/,'')}, roll(vals[0]) * (target.startsWith('-') ? -1 : 1));
+      if ([36,37,38,109,110,111,112,113,114,118].includes(id)) return result(OpPrefix.getFamily(id).stat,1);
+      if (id === 286 || id === 306 || id === 950) return result({id:({286:'preventTransformCancel',306:'instantResummon',950:'useHighestResist'})[id]},1);
+      if (id === 343) return result({id:'cpRefundOnHitPercent'},roll(vals[0])*roll(vals[1])/100);
+      if (id === 355) return result(NATIVE_OPTION_STATS[172],-roll(vals[0]));
+      if (id >= 357 && id <= 362) return result({id:'attr'+ELEMENTS[id-357]+'CritRate'},roll(vals[0]));
+      if (id === 805) return result(NATIVE_BASE_STATS[85],roll(vals[0]));
+      if (id === 945) return result({id:'areaRadiusMeters'},roll(vals[0]) * (vals[1] === 1 ? -1 : 1));
+      if (id === 949) return result({stats:['damageReduceFromDoubleCrit','damageReduceFromCrit','damageReduceFromPhysStrong']},roll(vals[0]));
+      if (id === 951) return axes(source,['delayedDamagePercent',vals[0]],['delayedDamageSeconds',vals[1]]);
     }
     
     if ([342, 922, 703, 704, 705, 706, 983, 1045, 1060, 1061].includes(id)) {
@@ -201,6 +246,12 @@ export function calcOpValue(opOrSlot, inv, source, LvTemp, character) {
 
   if (opOrSlot.familyId != null) {
     const family = OpPrefix.getFamily(opOrSlot.familyId);
+    if (source === 'ui.op' && opOrSlot.familyId === 128) {
+      const tier = family?.tiers.find(t => t.id === Number(opOrSlot.rowId) || (!opOrSlot.rowId && t.name === opOrSlot.name));
+      const limit = tier?.effect.match(/難易度\s*(\d+)/)?.[1];
+      if (limit) return {value:numOrZero(opOrSlot.value),constant:0,statId:'skillLvDifficulty'+limit,
+        layer:'sum',multiplier:1,isDisplayOnly:false,source,displayValue:opOrSlot.value};
+    }
     if (source === 'ui.op' && opOrSlot.familyId === 869) {
       const value = numOrZero(opOrSlot.value);
       return { value, constant: 0, statId: NATIVE_OPTION_STATS[869].id, layer: 'sum',
@@ -240,12 +291,32 @@ export function calcOpValue(opOrSlot, inv, source, LvTemp, character) {
 
   const rawBase = source === 'item.base' ? Op.get(opOrSlot.opId) : Op.resolveBase(opOrSlot.opId);
   const base = rawBase && source === 'item.base' ? { ...rawBase,
-    baseStat: rawBase.baseStat || nativeItemBaseStat(inv?.itemId, opOrSlot.opId),
+    baseStat: rawBase.baseStat || nativeItemBaseStat(inv?.itemId, opOrSlot.opId, opOrSlot),
     statDependent: rawBase.statDependent || NATIVE_STAT_DEPENDENT[opOrSlot.opId],
   } : rawBase;
   if (!base) {
     return { value: 0, constant: 0, statId: null, layer: 'displayOnly',
              multiplier: 1, isDisplayOnly: true, source };
+  }
+  if (source === 'item.base') {
+    const id = Number(opOrSlot.opId);
+    const [first, second] = opOrSlot.vals || [];
+    const job = getLoader().master?.jobs?.[character?.job];
+    const single = (statId,value) => ({value,constant:0,statId,layer:'sum',multiplier:1,
+      isDisplayOnly:false,source,displayValue:roll(first)});
+    if (id === 41) return axes(source,['poisonSeconds',first],['poisonPerSecond',second]);
+    if (id === 61) return single('infiniteBullet',1);
+    if (id === 62) return axes(source,['atkMinFlat',job?.[4] ? first : 0],['atkMaxFlat',job?.[4] ? second : 0]);
+    if (id >= 91 && id <= 108) {
+      const matches = id >= 107 ? job?.[2] === (id === 107 ? 2 : 1)
+        : job && rawBase.displayTemplateBase?.startsWith(job[1]+'のスキル');
+      return single('skillLv',matches ? roll(first) : 0);
+    }
+    if (id === 112) return axes(source,['coldAtk',100],['coldSeconds',first]);
+    if (id === 125) return single('damageReturn',40);
+    if (id === 308) return single('hpAbsorb',roll(first)*roll(second)/100);
+    if (!base.baseStat && !base.statDependent) return {value:0,constant:0,statId:null,
+      layer:'displayOnly',multiplier:1,isDisplayOnly:true,source};
   }
 
   
@@ -295,7 +366,7 @@ export function calcOpValue(opOrSlot, inv, source, LvTemp, character) {
         constant:      0,
         statId:        Number(opOrSlot.opId) === 0 && base.baseStat.id === 'def' ? 'defFlat' : base.baseStat.id,
         layer:         base.baseStat.layer || 'sum',
-        multiplier:    1,
+        multiplier:    base.baseStat.mul ?? 1,
         isDisplayOnly: false,
         source,
         displayValue:  v,
@@ -489,6 +560,9 @@ export function applyOpToSTTemp(STTemp, calc, item) {
   }
 
   if (calc.statId == null) return;
+  if (calc.statId === 'allStatusResist' && calc.source === 'ui.op') {
+    for (const key of NATIVE_BASE_STATS[78].stats) accumulate(STTemp,layer,key,v);
+  }
   if (calc.statId === 'attrMagicWeaken') {
     for (const attr of ['Fire','Water','Wind','Earth','Light','Dark']) {
       accumulate(STTemp, layer, 'attr' + attr + 'Weaken', v);
@@ -520,6 +594,13 @@ export function aggregateAllOpsForItem(STTemp, inv, item, LvTemp, character) {
   const localStatTotals = Object.create(null);
 
   for (const { op, source } of iterateAllOps(inv, item)) {
+    if (source === 'item.option' && ITEM_CONVERSIONS[op.opId]) {
+      const [step,amount,cap] = op.vals || [];
+      if ([step,amount,cap].every(n => Number.isFinite(n) && n > 0)) {
+        (STTemp.itemConversions ??= []).push({id:op.opId,step,amount,cap});
+      }
+      continue;
+    }
     if (source === 'item.option' && op.opId === 939 && BRAVE_HUNTER_ITEM_IDS.has(item.id)) {
       const [requiredCritDamage, bonusPerStep, bonusCap] = op.vals || [];
       if ([requiredCritDamage, bonusPerStep, bonusCap].every(value => Number.isFinite(value) && value > 0)) {
@@ -530,22 +611,34 @@ export function aggregateAllOpsForItem(STTemp, inv, item, LvTemp, character) {
     }
     
     let enhance = null;
-    if (source !== 'item.base' && op.familyId != null) {
-      const family = OpPrefix.getFamily(op.familyId);
+    const enhanceId = op.familyId ?? (source === 'item.option' ? op.opId : null);
+    if (source !== 'item.base' && enhanceId != null) {
+      const family = OpPrefix.getFamily(enhanceId);
       if (family && family.enhance && family.enhance.targetStat) {
         enhance = family.enhance;
       }
     }
     if (enhance) {
       const percent = op.value ?? op.vals?.[0];
-      if (!Number.isInteger(percent) || percent < 40 || percent > 50) throw Error('増強オプションの値が範囲外です');
-      enhanceOps.push({ enhance, percent, familyId: op.familyId });
+      if (!Number.isInteger(percent) || percent < (source === 'item.option' ? 1 : 40) || percent > 50) throw Error('増強オプションの値が範囲外です');
+      enhanceOps.push({ enhance, percent, familyId: enhanceId });
       continue;  
     }
 
     const calc = calcOpValue(op, inv, source, LvTemp, character);
     applyOpToSTTemp(STTemp, calc, item);
 
+    if (source === 'item.option' || source === 'ui.op') {
+      const id = op.familyId ?? op.opId;
+      if (id >= 44 && id <= 49 && !calc.isDisplayOnly) {
+        const key = 'weaponAttr' + ELEMENTS[id-44];
+        const high = source === 'item.option' ? op.vals?.[1] : op.revisions?.[1];
+        if (Number.isFinite(high) && high >= calc.value) {
+          accumulate(STTemp,'sum',key+'Min',calc.value);
+          accumulate(STTemp,'sum',key+'Max',high);
+        }
+      }
+    }
     if (source === 'ui.op' && calc && !calc.isDisplayOnly) {
       const v = (numOrZero(calc.value) + numOrZero(calc.constant)) * (calc.multiplier || 1);
       if (Array.isArray(calc.axisResults) && calc.axisResults.length) {
