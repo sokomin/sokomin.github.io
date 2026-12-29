@@ -30,6 +30,10 @@ const displayPhysical = {
   475:[0,200], 476:[0,250], 477:[110,400], 478:[150,400], 479:[0,600],
   485:[80,150], 489:[0,0], 491:[0,200], 492:[0,180], 493:[1000,100], 496:[0,0],
   854:[2940,600], 855:[2150,400], 860:[4900,100], 862:[2070,400],
+  1800:[0,200], 1801:[500,600], 1803:[100,400], 1805:[0,200], 1806:[500,800],
+  1809:[750,700], 1810:[500,300], 1811:[-200,700], 1812:[50,250], 1814:[0,750],
+  780:[3675,750], 781:[4420,800], 782:[1275,250], 783:[3230,700], 784:[980,200],
+  785:[3000,1000],
   1353:[0,250], 1354:[130,200], 1355:[33,200], 1356:[360,600], 1357:[0,200],
   1358:[0,400], 1359:[40,400], 1360:[60,400], 1361:[0,200], 1363:[40,300],
   1371:[100,200], 1372:[100,300], 1373:[100,400],
@@ -48,12 +52,33 @@ function spell(attr, center, growth, spread = 0) {
 }
 
 
+function maidSpell(center, growth, spread, onHit = false) {
+  return { ...spell('fire',center,growth,spread), singlePrecision:true, onHit };
+}
+
+function sorceressSpell(center, growth, spread = 0) {
+  return { ...spell('dark',center,growth,spread), singlePrecision:true, purification:true };
+}
+
+
 function lightSpell(passive, center, growth, spread = 0, pure = true) {
   return { attr:'light', passive, pure,
     range:n => [(center-spread)/10, (center+spread+2*growth*n)/10] };
 }
 
 const displayMagic = {
+  1802:maidSpell(20,20,100), 1804:maidSpell(150,70,500), 767:maidSpell(3580,70,500),
+  1816:maidSpell(310,15,200,true), 769:maidSpell(3400,80,5000,true),
+  1701:sorceressSpell(40,10,80), 1702:sorceressSpell(50,13,100),
+  1703:sorceressSpell(59,15,120), 1704:sorceressSpell(30,10),
+  1705:sorceressSpell(100,40,200), 1706:sorceressSpell(108,27,220),
+  1707:sorceressSpell(300,70,400), 1708:sorceressSpell(207,52,410),
+  1709:sorceressSpell(226,57,450), 1710:sorceressSpell(250,130,500),
+  1714:sorceressSpell(136,34,270), 1715:sorceressSpell(160,50,320),
+  1719:sorceressSpell(150,30), 1722:{attr:'dark', granted:true, range:n => [4+2*n, 4+2*n]},
+  791:sorceressSpell(2060,40,200), 792:sorceressSpell(520,10),
+  793:sorceressSpell(6620,130,500), 794:sorceressSpell(3730,70,400),
+  795:sorceressSpell(1600,30), 796:sorceressSpell(2610,50,320), 797:sorceressSpell(1802,34,270),
   450:lightSpell(471,60,10), 451:lightSpell(471,50,22), 452:lightSpell(471,80,75,70),
   453:lightSpell(471,550,45), 454:lightSpell(471,650,65), 456:lightSpell(471,100,25),
   468:lightSpell(471,50,20), 1185:lightSpell(471,1128,22,1078),
@@ -107,7 +132,7 @@ const displayMagic = {
   885:spell('water',1750,15,1000), 886:spell('water',2500,30,2000),
 };
 
-export function skillDisplayDamage(id, { level, min, max, strength, physical, knowledge, enhance, secondEnhance, weaponBonus = 0, characterLevel, lightPassiveLevel = 0 }, intBonus) {
+export function skillDisplayDamage(id, { level, min, max, strength, physical, knowledge, enhance, secondEnhance, weaponBonus = 0, characterLevel, lightPassiveLevel = 0, purificationLevel = 0 }, intBonus) {
   const coeff = displayPhysical[id];
   const magic = displayMagic[id];
   if ((!coeff && !magic) || !Number.isInteger(level) || level < 1) return null;
@@ -139,7 +164,7 @@ export function skillDisplayDamage(id, { level, min, max, strength, physical, kn
       : Math.round(intBonus * 100);
     const bonus = magic.pure ? tooltipBonus : 100;
     const scaled = base.map(value => {
-      if (musket || alchemist || magic.passive) {
+      if (musket || alchemist || magic.passive || magic.singlePrecision) {
         const gain = Math.fround(Math.fround(value * knowledge) * Math.fround(bonus / 20000));
         return Math.floor(Math.fround(value + gain));
       }
@@ -157,13 +182,17 @@ export function skillDisplayDamage(id, { level, min, max, strength, physical, kn
       return result;
     }
     const apply = pct => scaled.map(value => Math.floor(value * (100+pct) / 100) / 100);
-    result.magic = apply(enhance);
+    if (magic.purification && purificationLevel > 0) {
+      const bonusTenths = Math.min(500, 100 + 8*purificationLevel);
+      result.magic = scaled.map(value => Math.floor(value * (1000 + 10*enhance + bonusTenths) / 1000) / 100);
+    } else result.magic = apply(enhance);
     if (magic.second && Number.isFinite(secondEnhance)) result.secondMagic = apply(secondEnhance);
   }
   return result;
 }
 
 export function createDamageCalculator({
+  getPurificationLevel,
   getLightPassiveLevel,
   $, document, fetch, esc, Titles, TransSkill, IncomingDamageCalc,
   getCurrentMapDamageCutPct, getCurrentMapSubInfo, getHuntEnemy, clearHuntEnemy,
@@ -876,7 +905,8 @@ export function createDamageCalculator({
     const label = attr === 'physical' ? '物理' : attrLabel(attr || 'magic');
     const repeat = Number.isInteger(hits) && hits > 1
       ? '<span class="dsi-repeat">×<b>' + hits + '</b></span>' : '';
-    const gem = attr === 'light' && [18,24].includes(currentJobId) ? 'dsi-gem dsi-light' : 'dsi-gem';
+    const gem = attr === 'light' && [18,24].includes(currentJobId) ? 'dsi-gem dsi-light' :
+      attr === 'dark' && currentJobId === 20 ? 'dsi-gem dsi-sorceress' : 'dsi-gem';
     return '<div class="dsi-hit"><span class="dsi-type"><span aria-hidden="true" class="' + gem + '" data-element="' +
       esc(attr || 'magic') + '">◆</span>' + esc(label) + 'ダメージ</span>' +
       '<span class="dsi-val">' + esc(value) + repeat + '</span></div>';
@@ -894,6 +924,10 @@ export function createDamageCalculator({
     if (id === 464) return { extra:1 };
     if (id === 465) return { extra:Math.min(6, 1+Math.floor(level/10)) };
     if (id === 482) return { repeat:Math.min(10, 5+Math.floor(level/10)) };
+    if (id === 1705) return { repeat:4 };
+    if (id === 792) return { extra:4 };
+    if (id === 1809) return { repeat:effectiveSkillAttackCount(skill, null, 0, level) };
+    if (id === 1811) return { extra:Math.min(11, Math.round(1 + 0.08*level)) };
     if (id === 1317 || id === 1319) return { extra:Math.min(4, Math.round(2 + 0.03*level)) - 1 };
     if (id === 2057) return { repeat:12 };
     if (id === 2055 || id === 1909) return { extra:5 };
@@ -935,6 +969,11 @@ export function createDamageCalculator({
       fields.push(['knowledge', '知識', m.int]);
       if (!magic.granted) fields.push(['enhance', attrLabel(magic.attr) + '＋魔法強化%',
         m.magicDmgPct + element + (id === 492 ? 0 : m.alchemyLv * 2)]);
+      if (magic.purification) {
+        const learned = Number(getPurificationLevel?.()) || 0;
+        const active = learned && $('damage-auto-sync')?.checked;
+        fields.push(['purificationLevel', '浄化の炎SLv（0でOFF）', active ? learned + equipmentSkillBonus({difficulty:4}) : 0]);
+      }
       if (magic.passive) {
         const opticalist = magic.passive === 471;
         const learned = Number(getLightPassiveLevel?.(magic.passive)) || 0;
@@ -957,13 +996,15 @@ export function createDamageCalculator({
       const range = pair => (pair[0] === pair[1] ? [pair[0]] : pair)
         .map(n => n.toLocaleString('ja-JP', {minimumFractionDigits:2, maximumFractionDigits:2})).join('～');
       const {repeat, extra} = tooltipHits(skill, values.level);
-      const caption = magic?.granted ? '付加効果' : '攻撃関連';
+      const caption = magic?.granted || magic?.onHit ? '付加効果' : '攻撃関連';
+      const onHit = magic?.onHit ? row('打撃時 ' + Math.floor((id === 769 ? 44.5 : 20) + values.level/2) + '%',
+        range(result.magic) + '<span class="dsi-proc">の<span>火炎ダメージ</span>追加</span>') : '';
       return '<div class="dsi-caption">〈' + caption + '〉<span>表記ダメ</span><span>推定値・SLv' + values.level + '</span></div>' +
         (phys ? damageLine('physical', result.physical ? range(result.physical) : '武器攻撃力を入力', result.physical && repeat) : '') +
-        (magic ? damageLine(magic.attr, result.magic ? range(result.magic) : '武器攻撃力を入力', result.magic && repeat) : '') +
+        (onHit || (magic ? damageLine(magic.attr, result.magic ? range(result.magic) : '武器攻撃力を入力', result.magic && repeat) : '')) +
         (result.secondMagic ? damageLine(magic.second, range(result.secondMagic)) : '') +
         (extra > 0 ? row(id === 462 ? 'ビット付着時の追加打撃' : '追加打撃', extra + '回') : '') +
-        (phys && id !== 489 && id !== 496 ? row('物理倍率', '(+' + result.percent + '%)') : '');
+        (phys && id !== 489 && id !== 496 ? row('物理倍率', '(' + (result.percent >= 0 ? '+' : '') + result.percent + '%)') : '');
     }
 
     
