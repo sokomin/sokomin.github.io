@@ -180,7 +180,7 @@ export function pvpLevelCoefficient(attackerLevel, defenderLevel) {
 }
 
 export function pvpSetDefense(defense, physical, beforeAbsorb, status) {
-  const absorbed = physical ? beforeAbsorb * clamp01(num(defense?.physicalAbsorb) / 100) : 0;
+  const absorbed = beforeAbsorb * clamp01(num(physical ? defense?.physicalAbsorb : defense?.magicAbsorb) / 100);
   const dot = Math.max(0, num(status?.dot));
   const poisonBleed = Math.min(dot, Math.max(0, num(status?.poison)) + Math.max(0, num(status?.bleed)));
   const reduction = clamp01((num(defense?.damageReducePercent) + num(defense?.poisonBleedReduction)) / 100);
@@ -272,7 +272,8 @@ function singleHit(attacker, defender, skillBase, map, options) {
       + num(attack.magicDamageCapFlat) + num(attack.limitBreakMagicFlat));
   }
   const perHit = direct.perHit + graceExtra;
-  const healing = absorbed * skillBase.hitCount;
+  const seconds = options.ailments?.phase ? Math.max(0, Math.floor(num(options.ailments.sec))) : 0;
+  const healing = absorbed * skillBase.hitCount + seconds * num(defense.setRecoveryPerSecond);
   const hitChance = skillBase.mode === 'magic'
     ? magicHitChancePercent(effect('evade') ? Math.max(0, num(defense.magicEvasion) - effect('evade')) : num(defense.magicEvasion), num(attack.magicAccuracy), num(attack.chs) * (skillBase.mapState?.statCoef ?? 1))
     : 100;

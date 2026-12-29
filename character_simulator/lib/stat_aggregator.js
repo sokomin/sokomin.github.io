@@ -4,6 +4,13 @@
 import { Item } from './item_api.js';
 import { newSTTemp } from './sttemp.js';
 import { aggregateAllOpsForItem } from './op_calc.js';
+import { IncusedRing, TrialIncusedRing, ChaosIncusedRing } from './incused_equipment.js';
+
+function applyRingEffects(temp, entries, level, character) {
+  IncusedRing.applyToSTTemp(temp, entries);
+  TrialIncusedRing.applyToSTTemp(temp, entries, level, character);
+  ChaosIncusedRing.applyToSTTemp(temp, entries, level, character);
+}
 import { PRIMARY_STAT_IDS, getEffectiveLv } from './character.js';
 import { countSetEquipped, applySetBonusesToSTTemp } from './set_bonus.js';
 import { countSetOpsEquipped, applySetOpsToSTTemp } from './set_op_bonus.js';
@@ -39,6 +46,7 @@ export async function aggregateForCharacter(character, equippedItems, opts = {})
     }
     const counts = countSetEquipped(resolved.filter(({ inv }) => inv.equippedSlot != null));
     applySetBonusesToSTTemp(STTemp, counts, LvTemp0);
+    applyRingEffects(STTemp, resolved, LvTemp0, character);
 
     try {
       const opCounts0 = countSetOpsEquipped(resolved.filter(({ inv }) => inv.equippedSlot != null));
@@ -68,11 +76,12 @@ export async function aggregateForCharacter(character, equippedItems, opts = {})
       resolved.map(({ inv, item }) => ({ inv: { ...inv, equippedSlot: '__pending__' }, item }))
     );
     applySetBonusesToSTTemp(maxT, counts0, LvTemp);
+    const eligible = resolved.filter(({item}) => isJobAllowed(item, c))
+      .map(({inv, item}) => ({inv: {...inv, equippedSlot: '__pending__', canEquip: true}, item}));
+    applyRingEffects(maxT, eligible, LvTemp, c);
     
     try {
-      const opCounts0 = countSetOpsEquipped(
-        resolved.map(({ inv, item }) => ({ inv: { ...inv, equippedSlot: '__pending__' }, item }))
-      );
+      const opCounts0 = countSetOpsEquipped(eligible);
       applySetOpsToSTTemp(maxT, opCounts0);
     } catch (err) {
       console.warn('[aggregator] set OP application failed (maxEquipped pre-pass):', err);
@@ -102,6 +111,7 @@ export async function aggregateForCharacter(character, equippedItems, opts = {})
     }
     const counts = countSetEquipped(resolved.filter(({ inv }) => inv.equippedSlot != null && inv.canEquip));
     applySetBonusesToSTTemp(STTemp, counts, LvTemp);
+    applyRingEffects(STTemp, resolved, LvTemp, c);
     
     try {
       const opCounts = countSetOpsEquipped(resolved.filter(({ inv }) => inv.equippedSlot != null && inv.canEquip));

@@ -29,6 +29,7 @@ export function makeItem(state, itemRecord, opts = {}) {
     return null;
   }
   const inv = newInventoryItem(state.itemId);
+  if (state.incusedRingLv != null) inv.incusedRingLv = Math.max(1, Math.min(30, Number(state.incusedRingLv) | 0));
 
   
   const stRev = state.revisions || [null, null, null];

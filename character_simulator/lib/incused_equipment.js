@@ -2,15 +2,110 @@ import { newSTTemp } from './sttemp.js';
 import { calcOpValue, applyOpToSTTemp } from './op_calc.js';
 import { recordSharedAbsorption } from './absorption.js';
 
+const RESISTS = ['attrFireResist', 'attrWaterResist', 'attrWindResist', 'attrEarthResist', 'attrLightResist', 'attrDarkResist'];
 const IncusedRing = (() => {
 
+  const levels = [
+    [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 50],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 6, 6, 6, 6, 6, 8, 8, 8, 8, 8, 10],
+    [15, 17, 19, 21, 23, 25, 27, 29, 31, 33, 35, 37, 39, 41, 43, 45, 47, 49, 51, 53, 55, 57, 59, 61, 63, 65, 67, 69, 71, 75],
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30],
+    [-15, -14, -13, -12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 5],
+    [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24, 26, 28, 30],
+    [3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 34, 38, 42, 46, 50, 55, 60, 65, 70, 75, 82, 89, 96, 103, 110, 118, 126, 134, 142, 150],
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 19, 21, 23, 25, 27, 29, 31, 33, 35, 38, 41, 44, 47, 50],
+    [0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10],
+    [1, 1, 2, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40],
+    [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+  ];
+  function eventRing(label, effects) {
+    const line = lv => effects.map(([, name, values, unit = '']) => {
+      const v = values[lv - 1];
+      return name + (v >= 0 ? ' +' : ' ') + v + unit;
+    }).join(' / ');
+    return { label, variableLine: line, desc: line, stats: lv =>
+      effects.flatMap(([target, , values]) => [target].flat().map(stat => ({stat, v: values[lv - 1]}))) };
+  }
+  function wish(name, stat, title) {
+    const line = lv => title + ' +' + lv * 3;
+    return { label: '願いの指輪[' + name + ']', variableLine: line, desc: line, stats: lv => [{stat, v: lv * 3}] };
+  }
+  function chanceRing(name, prefix, chance, amount, describe) {
+    const expected = lv => chance(lv) * amount(lv) / 100;
+    const line = lv => chance(lv) + '%の確率で' + describe(amount(lv))
+      + (prefix === 'ringFire' ? '（追加期待値 ' + expected(lv) : '（平均軽減率 ' + expected(lv) + '%') + '）';
+    return { label: '希望の指輪[' + name + ']', variableLine: line, desc: line, stats: lv => [
+      {stat: prefix + 'Chance', v: chance(lv)},
+      {stat: prefix + 'Amount', v: amount(lv)},
+      {stat: prefix + 'Expected', v: expected(lv)},
+    ] };
+  }
+
   const DEFS = {
+    4497: chanceRing('ファイア', 'ringFire', lv => lv, lv => 200 * lv + 100, v => '火ダメージ +' + v),
+    4532: chanceRing('シールド', 'ringShield', lv => lv / 2 + 1, lv => lv + 20, v => '被ダメージ ' + v + '%減少'),
+    4842: wish('ヘラクレス', 'str', '力'),
+    4843: wish('フォーチュン', 'luc', '運'),
+    4844: wish('ウィズダム', 'int', '知識'),
+    4845: wish('タフ', 'con', '健康'),
+    11492: eventRing('16th Anniversaryリング', [
+      ['str', '力', levels[0]],
+      ['int', '知識', levels[0]],
+      ['con', '健康', levels[0]],
+      ['luc', '運', levels[0]],
+      ['skillLv', 'スキル', levels[1]],
+      ['hpPercent', '最大HP', levels[2], '%'],
+    ]),
+    11804: eventRing('17th Anniversaryリング', [
+      ['wiz', '知恵', levels[3]],
+      ['agi', '敏捷', levels[3]],
+      ['chs', 'カリスマ', levels[0]],
+      ['atkspd', '攻撃速度', levels[4], '%'],
+      ['skillLv', 'スキル', levels[1]],
+      ['hpPercent', '最大HP', levels[2], '%'],
+    ]),
+    11835: eventRing('真冬のリング', [
+      ['atkspd', '攻撃速度', levels[5], '%'],
+      [RESISTS, '全属性抵抗', levels[6], '%'],
+      ['mvspd', '移動速度', levels[5], '%'],
+    ]),
+    12248: eventRing('19周年指輪[攻撃]', [
+      ['attrMagic', '魔法攻撃力', levels[7], '%'],
+      ['mvspd', '移動速度', levels[4], '%'],
+      ['physDamagePercent', '物理攻撃力', levels[8], '%'],
+      ['petPhysDamage', '同伴者物理攻撃力', levels[9], '%'],
+    ]),
+    12249: eventRing('19周年指輪[守護]', [
+      [RESISTS, '全属性抵抗', levels[10], '%'],
+      ['mvspd', '移動速度', levels[4], '%'],
+      ['defPercent', '防御力', levels[11], '%'],
+      ['hpPercent', '最大HP', levels[12], '%'],
+    ]),
+    12250: eventRing('19周年指輪[特化]', [
+      ['mvspd', '移動速度', levels[4], '%'],
+      ['magicCritRate', '魔法致命打', levels[1], '%'],
+      ['enemyPhysCritResistReduce', '敵の致命打抵抗低下', levels[1], '%'],
+      ['petMagicCritRate', '同伴者魔法致命打', levels[1], '%'],
+      ['petEnemyCritResistReduce', '同伴者の敵致命打抵抗低下', levels[1], '%'],
+    ]),
+    12922: eventRing('18th Anniversaryリング', [
+      ['str', '力', levels[3]],
+      ['int', '知識', levels[3]],
+      ['con', '健康', levels[0]],
+      ['atkspd', '攻撃速度', levels[4], '%'],
+      ['skillLv', 'スキル', levels[1]],
+      ['hpPercent', '最大HP', levels[2], '%'],
+    ]),
     4533: {
+      stats: lv => [{stat: 'ringChargeCp', v: lv * 3}],
       label: '記憶の指輪[チャージ]',
       variableLine: (lv) => `[7~5]秒ごとにCPを ${lv * 3} 回復`,
       desc: (lv) => `[7~5]秒ごとにCPを ${lv * 3} 回復 (active)\n魔法抵抗 +15% / 異常抵抗 +25% (固定)`,
     },
     4534: {
+      stats: lv => [{stat: 'ringTrapLv', v: lv}],
       label: '記憶の指輪[トラップ]',
       variableLine: (lv) => `レベル ${lv} のヘルプリズン使用 (60s CT)`,
       desc: (lv) => `レベル ${lv} のヘルプリズン使用 (60s CT, active)\n魔法抵抗 +15% / 異常抵抗 +25% (固定)`,
@@ -28,6 +123,7 @@ const IncusedRing = (() => {
       desc: (lv) => `全ステ +${lv * 2 + 10}\n魔法抵抗 +15% / 異常抵抗 +25% (固定)`,
     },
     4536: {
+      stats: lv => [{stat: 'ringTransformLv', v: lv * 10}, {stat: 'ringTransformMinutes', v: lv + 1}],
       label: '記憶の指輪[トランスフォーム]',
       variableLine: (lv) => `レベル ${lv * 10} のファミリアに ${lv + 1} 分間変身`,
       desc: (lv) => `ファミリア Lv ${lv * 10} / 変身時間 ${lv + 1}分 (active)\n魔法抵抗 +15% / 異常抵抗 +25% (固定)`,
@@ -39,11 +135,13 @@ const IncusedRing = (() => {
       desc: (lv) => `経験値 +${lv + 5}%\nスキルレベル +3 (固定)`,
     },
     4538: {
+      stats: lv => [{stat: 'ringSoulGuardSeconds', v: lv / 3 + 2}],
       label: '思い出の指輪[ソウルガード]',
       variableLine: (lv) => `${(lv / 3 + 2).toFixed(2)}秒間 パーティ無敵 (300s CT)`,
       desc: (lv) => `無敵 ${(lv / 3 + 2).toFixed(2)}秒 (300s CT, active)\nスキルレベル +3 (固定)`,
     },
     4539: {
+      stats: lv => [{stat: 'ringBerserkerPercent', v: lv * 2 + 10}],
       label: '思い出の指輪[バーサーカー]',
       variableLine: (lv) => `使用時、攻撃力 +${lv * 2 + 10}% 増加 (1200s CT)`,
       desc: (lv) => `攻撃力 +${lv * 2 + 10}% (1200s CT, active)\nスキルレベル +3 (固定)`,
@@ -106,7 +204,7 @@ const TrialIncusedRing = (() => {
     const out = [
       { label: '力', stats: ['str'], value: statValue },
       { label: '知識', stats: ['int'], value: statValue },
-      { label: '魔法抵抗', stats: ['attrMagicResist'], value: def.magicResist, unit: '%' },
+      { label: '魔法抵抗', stats: ['attrMagicResist', ...RESISTS], value: def.magicResist, unit: '%' },
     ];
     if (def.expBonus) out.push({ label: 'モンスター討伐経験値', stats: ['expBonus'], value: def.expBonus, unit: '%' });
     return out;
@@ -794,7 +892,7 @@ const ChaosIncusedRing = (() => {
       step('抵抗値の低下を防ぐ', 'fieldAttrCapResist', 1, 0.15, 6, '%'),
       fixed('すべての能力値増加', ALL_STATS, 15),
       fixed('HP吸収', 'hpAbsorb', 2, '%'),
-      fixed('すべての異常攻撃に対する抵抗', 'statusResist', 2, '%'),
+      fixed('すべての異常攻撃に対する抵抗', ['statusResist', 'statDownResist', 'curseResist'], 3, '%'),
       at('最終ダメージ', 'finalDamagePercent', 30, 4, '%'),
     ] },
     10364: { name: '破滅', effects: [
@@ -806,13 +904,13 @@ const ChaosIncusedRing = (() => {
       at('最終ダメージ', 'finalDamagePercent', 30, 4, '%'),
     ] },
     10365: { name: '滅亡', effects: [
-      step('PVP 攻撃力/魔法攻撃力増加', 'pvpDamage', 1, 0.15, 6, '%'),
+      step('PVP 攻撃力/魔法攻撃力増加', ['pvpDamage', 'attrMagic'], 1, 0.15, 6, '%'),
       fixed('PVP 防御力', 'pvpDefBonus', 3, '%'),
       fixed('攻撃速度', 'atkspd', 3, '%'),
-      fixed('ターゲットの魔法抵抗弱化', 'attrMagicWeaken', 2, '%'),
+      fixed('ターゲットの魔法抵抗弱化', ['attrMagicWeaken', ...RESISTS.map(key => key.replace('Resist', 'Weaken'))], 2, '%'),
       at('最終ダメージ', 'finalDamagePercent', 30, 4, '%'),
     ] },
-    10366: { name: '災害', effects: [
+    10366: { name: '災厄', effects: [
       step('物理ダメージ', 'physDamagePercent', 2, 0.25, 10, '%'),
       step('魔法攻撃力', 'attrMagic', 1, 0.15, 6, '%'),
       fixed('すべてのスキルレベル', 'skillLv', 1),
