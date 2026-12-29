@@ -1,6 +1,5 @@
 export function createMissionBook({ $, esc, readCharacter, getEffectiveLv }) {
   const STAT_KEYS_7 = ['str','agi','con','int','wiz','chs','luc'];
-  
   const LABELS = {
     str: '力', agi: '敏捷', con: '健康', int: '知識', wiz: '知恵', chs: 'カリスマ', luc: '運',
     hit: '命中率', eva: '回避率', atkspd: '攻撃速度', mvspd: '移動速度',
@@ -12,6 +11,8 @@ export function createMissionBook({ $, esc, readCharacter, getEffectiveLv }) {
     statusResist: '全状態異常抵抗', physCritResist: '物理致命抵抗',
     knockbackResist: 'ノックバック抵抗', physCritRate: '致命打発動確率',
     potionHeal: '薬回復', skillLv: '全スキルレベル',
+    attrMagicResist: '魔法抵抗', pvpDamage: 'PvP攻撃力', pvpDefense: 'PvP防御力',
+    petAtkSpeed: '召喚獣・ペット攻撃速度', cpBonus: 'CP獲得ボーナス',
   };
   const PERCENT_KEYS = new Set([
     'hit','eva','atkspd','mvspd','defPercent','finalDamagePercent',
@@ -19,9 +20,8 @@ export function createMissionBook({ $, esc, readCharacter, getEffectiveLv }) {
     'attrFireResist','attrWaterResist','attrWindResist','attrEarthResist',
     'attrLightResist','attrDarkResist',
     'statusResist','physCritResist','knockbackResist','physCritRate','potionHeal',
+    'attrMagicResist','pvpDamage','pvpDefense','petAtkSpeed','cpBonus',
   ]);
-
-  
   const DATA = {
     mb1: {
       name: '旅路の一歩',
@@ -57,7 +57,6 @@ export function createMissionBook({ $, esc, readCharacter, getEffectiveLv }) {
           ['flat','defPercent',10],
         ]},
         { name: 'コレクションに終わりなし', effects: [
-
           ['flat','str',13],['flat','agi',12],['flat','con',12],['flat','int',12],
           ['flat','wiz',12],['flat','chs',13],['flat','luc',12],
           ['flat','physDamagePercent',20],
@@ -75,7 +74,6 @@ export function createMissionBook({ $, esc, readCharacter, getEffectiveLv }) {
           ['ratio','con',1,5],
         ]},
         { name: '名だけを残して', effects: [
-          
           ['flat','str',3],['flat','agi',3],['flat','con',3],['flat','int',3],
           ['flat','wiz',2],['flat','chs',2],
           ['flat','hpPercent',3],
@@ -84,15 +82,14 @@ export function createMissionBook({ $, esc, readCharacter, getEffectiveLv }) {
         { name: 'モンスター討伐', effects: [
           ['flat','str',5],['flat','agi',2],['flat','con',5],['flat','int',4],
           ['flat','wiz',4],['flat','luc',4],
-          ['note','魔法抵抗 +2% (sim 反映なし)'],
+          ['flat','attrMagicResist',2],
           ['lvRatio','str',5],
         ]},
         { name: '冒険家の栄光', effects: [
           ['flat','str',4],['flat','agi',3],['flat','con',2],['flat','int',4],
           ['flat','wiz',3],['flat','chs',2],
-          
           ['flat','physCritResist',3],
-          ['note','PVP 攻撃 +3% / PVP 防御 +3% (sim 反映なし)'],
+          ['flat','pvpDamage',3],['flat','pvpDefense',3],
           ['ratio','wiz',1,5],
         ]},
       ],
@@ -140,7 +137,7 @@ export function createMissionBook({ $, esc, readCharacter, getEffectiveLv }) {
       ],
       completion: [
         { at: 2, effects: [['allStat',30]] },
-        { at: 4, effects: [['note','魔法抵抗 +10% (sim 反映なし)']] },
+        { at: 4, effects: [['flat','attrMagicResist',10]] },
         { at: 6, effects: [['ratio','con',1,5]] },
       ],
     },
@@ -150,7 +147,7 @@ export function createMissionBook({ $, esc, readCharacter, getEffectiveLv }) {
         { name: '基礎鍛錬', effects: [
           ['flat','str',7],['flat','agi',6],['flat','con',7],['flat','int',8],
           ['flat','wiz',6],['flat','chs',5],['flat','luc',5],
-          ['note','召喚獣 / ペット 攻撃速度 +10% (sim 反映なし)'],
+          ['flat','petAtkSpeed',10],
         ]},
         { name: '冒険の足跡', effects: [
           ['flat','str',10],['flat','agi',11],['flat','con',12],['flat','int',10],
@@ -186,12 +183,12 @@ export function createMissionBook({ $, esc, readCharacter, getEffectiveLv }) {
           ['flat','str',3],['flat','agi',4],['flat','con',2],['flat','int',1],
           ['flat','wiz',2],['flat','chs',3],['flat','luc',2],
           ['flat','attrLightResist',5],
-          ['note','CP 獲得ボーナス +2% (sim 反映なし)'],
+          ['flat','cpBonus',2],
         ]},
         { name: '果てしない戦場', effects: [
           ['flat','str',2],['flat','agi',3],['flat','con',3],['flat','int',2],
           ['flat','wiz',1],['flat','chs',3],['flat','luc',1],
-          ['note','PVP 防御力 +2% / PVP 攻撃力 +2% (sim 反映なし)'],
+          ['flat','pvpDefense',2],['flat','pvpDamage',2],
         ]},
       ],
       completion: [
@@ -202,9 +199,7 @@ export function createMissionBook({ $, esc, readCharacter, getEffectiveLv }) {
       ],
     },
   };
-
   const state = { mb1: 0, mb2: 0, mb3: 0 };
-
   function reduceEffectsToMap(effectList, charLv) {
     const sumMap = Object.create(null);
     const notes = [];
@@ -235,7 +230,6 @@ export function createMissionBook({ $, esc, readCharacter, getEffectiveLv }) {
     }
     return { sumMap, notes };
   }
-
   function computeBookAggregate(bookId, charLv) {
     const book = DATA[bookId];
     if (!book) return { sumMap: {}, notes: [] };
@@ -250,7 +244,6 @@ export function createMissionBook({ $, esc, readCharacter, getEffectiveLv }) {
     }
     return reduceEffectsToMap(all, charLv);
   }
-
   function applyToSTTemp(STTemp, charLv) {
     if (!STTemp || !STTemp.sum) return;
     const Lv = Math.max(1, Number(charLv) || 1);
@@ -258,10 +251,15 @@ export function createMissionBook({ $, esc, readCharacter, getEffectiveLv }) {
       const { sumMap } = computeBookAggregate(bookId, Lv);
       for (const [statId, v] of Object.entries(sumMap)) {
         STTemp.sum[statId] = (STTemp.sum[statId] || 0) + v;
+        if (statId === 'attrMagicResist') {
+          for (const element of ['Fire','Water','Earth','Wind','Light','Dark']) {
+            const key = 'attr' + element + 'Resist';
+            STTemp.sum[key] = (STTemp.sum[key] || 0) + v;
+          }
+        }
       }
     }
   }
-
   function formatValue(statId, v) {
     const isPct = PERCENT_KEYS.has(statId);
     const sign = v >= 0 ? '+' : '';
@@ -278,7 +276,6 @@ export function createMissionBook({ $, esc, readCharacter, getEffectiveLv }) {
     if (cleared === 0) return '';
     const { sumMap, notes } = computeBookAggregate(bookId, charLv);
     const lines = [];
-    
     for (const k of STAT_KEYS_7) {
       if (sumMap[k]) lines.push(`${LABELS[k] || k} ${formatValue(k, sumMap[k])}`);
     }
@@ -295,7 +292,6 @@ export function createMissionBook({ $, esc, readCharacter, getEffectiveLv }) {
     const cleared = Math.max(0, Math.min(book.chapters.length, Number(state[bookId]) || 0));
     const rows = book.completion.map((comp) => {
       const done = cleared >= comp.at;
-      
       const label = comp.effects.map((eff) => {
         if (eff[0] === 'flat')     return `${LABELS[eff[1]] || eff[1]} ${formatValue(eff[1], eff[2])}`;
         if (eff[0] === 'allStat')  return `全ステータス +${eff[1]}`;
@@ -341,20 +337,17 @@ export function createMissionBook({ $, esc, readCharacter, getEffectiveLv }) {
       `;
     }).join('');
     root.innerHTML = cardHtml;
-    
     for (const bookId of ['mb1','mb2','mb3']) {
       const sel = $(`mbook-sel-${bookId}`);
       if (!sel) continue;
       sel.addEventListener('change', () => {
         state[bookId] = Number(sel.value) || 0;
-        
         renderCards();
         if (typeof _onChange === 'function') _onChange();
       });
     }
   }
   function getCharacterLvForRender() {
-    
     try {
       const ch = (typeof readCharacter === 'function') ? readCharacter() : null;
       if (ch && typeof getEffectiveLv === 'function') return getEffectiveLv(ch);
@@ -362,7 +355,6 @@ export function createMissionBook({ $, esc, readCharacter, getEffectiveLv }) {
     } catch (_) {}
     return 1;
   }
-
   let _onChange = null;
   function init(onChange) {
     _onChange = onChange;
@@ -380,6 +372,5 @@ export function createMissionBook({ $, esc, readCharacter, getEffectiveLv }) {
     state.mb1 = 0; state.mb2 = 0; state.mb3 = 0;
     renderCards();
   }
-
   return { init, applyToSTTemp, getState, setState, reset, DATA, summaryText, _rerender: renderCards };
 }

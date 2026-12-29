@@ -7,7 +7,6 @@ export function createDragonBlessing({ $ }) {
     { key: 'LR', label: 'LR', abilityCount: 4 },
     { key: 'GR', label: 'GR', abilityCount: 4 },
   ];
-
   const RANK_TO_TIER = {
     N:  null,
     R:  'rare',
@@ -16,7 +15,6 @@ export function createDragonBlessing({ $ }) {
     LR: 'legend',
     GR: 'myth',
   };
-
   function pureStatBase(rankKey, refining) {
     const r = Math.max(1, Math.min(100, Number(refining) || 1));
     switch (rankKey) {
@@ -25,12 +23,16 @@ export function createDragonBlessing({ $ }) {
       case 'HR': return 400 + r * 2;
       case 'SR': return 801 + r * 3;
       case 'LR': return 1152 + r * 4;
-      case 'GR': return 1600 + r * 5;
+      case 'GR': return 1773 + r * 5;
       default:   return 0;
     }
   }
+  const subPercent = {N:10, R:10, HR:10, SR:15, LR:15, GR:20};
+  function pureStatValue(slot, index) {
+    const base = pureStatBase(slot.rank, slot.refining);
+    return index === 0 ? base : Math.floor(base * subPercent[slot.rank] / 100);
+  }
   const STAT_LABELS = ['力','敏捷','健康','知識','知恵','カリスマ','運'];
-
   const ICON_BASE = 'https://sokomin.github.io/sokomin_repository2023/ArchaicDragonVestige/';
   function iconUrl(pureStatIdx, rankKey) {
     const rIdx = RANKS.findIndex((r) => r.key === rankKey);
@@ -38,14 +40,11 @@ export function createDragonBlessing({ $ }) {
     const n = pureStatIdx * 6 + rIdx;
     return ICON_BASE + 'ArchaicDragonVestige_' + String(n).padStart(4, '0') + '.png';
   }
-
   const OPTIONS = [
-    
     ...STAT_LABELS.map((s) => ({
       id: `stat_${s}`, label: `${s}ステータス増加`, unit: '', prob: 3.00, decimals: 0,
       values: { rare:[150,240], hero:[270,360], eternal:[410,500], legend:[600,1500], myth:[1700,2600] },
     })),
-    
     { id: 'attackSpeed', label: '攻撃速度', unit: '%', prob: 4.00, decimals: 1,
       values: { rare:[2,20], hero:[22,40], eternal:[52,70], legend:[92,110], myth:[142,160] } },
     { id: 'moveSpeed', label: '移動速度', unit: '%', prob: 4.00, decimals: 1,
@@ -60,46 +59,38 @@ export function createDragonBlessing({ $ }) {
       values: { rare:[15,65], hero:[65,110], eternal:[135,180], legend:[205,250], myth:[275,320] } },
     { id: 'maxCp', label: '最大CP', unit: '%', prob: 4.10, decimals: 1,
       values: { rare:[15,65], hero:[65,110], eternal:[135,180], legend:[205,250], myth:[275,320] } },
-    
     ...STAT_LABELS.map((s) => ({
       id: `pureBonus_${s}`, label: `純粋ステ補正増加[${s}]`, unit: '%', prob: 3.00, decimals: 1,
       values: { rare:[2,4], hero:[5,7], eternal:[8,10], legend:[11,20], myth:[21,30] },
     })),
-    
     ...STAT_LABELS.map((s) => ({
       id: `lbPhys_${s}`, label: `限界突破物理[${s}]`, unit: '%', prob: 2.10, decimals: 1,
       values: { rare:[5,50], hero:[55,100], eternal:[110,200], legend:[260,350], myth:[410,500] },
     })),
-    
     ...STAT_LABELS.map((s) => ({
       id: `lbMagic_${s}`, label: `限界突破魔法[${s}]`, unit: '%', prob: 2.10, decimals: 1,
       values: { rare:[5,50], hero:[55,100], eternal:[110,200], legend:[260,350], myth:[410,500] },
     })),
   ];
   const OPTION_BY_ID = new Map(OPTIONS.map((o) => [o.id, o]));
-
   const SLOT_LABELS = ['メイン', 'サブⅠ', 'サブⅡ', 'サブⅢ', 'サブⅣ', 'サブⅤ', 'サブⅥ'];
   const SLOT_COUNT = 7;
-
   function quickOptions(pureStat) {
     return RANKS.slice(1).map(({key:main}, i) => {
       const sub = RANKS[i].key;
       const slots = Array.from({length:SLOT_COUNT}, (_, index) => ({
         rank:index === 0 ? main : sub, pureStat, refining:1,
       }));
-      const total = slots.reduce((sum, slot) => sum + pureStatBase(slot.rank, slot.refining), 0);
+      const total = slots.reduce((sum, slot, index) => sum + pureStatValue(slot, index), 0);
       return [main + '×1 ＋ ' + sub + '×' + (SLOT_COUNT - 1),
         STAT_LABELS[pureStat] + ' +' + total.toLocaleString('ja-JP'), {version:2, slots}];
     });
   }
-
-  
   const newSlot = () => ({ rank: 'N', pureStat: -1, refining: 1, abilities: [] });
   const state = {
     slots: Array.from({ length: SLOT_COUNT }, newSlot),
   };
   let onChangeFn = null;
-
   function abilityDefaultValue(opt, rankKey) {
     if (!opt) return 0;
     const tier = RANK_TO_TIER[rankKey];
@@ -127,7 +118,6 @@ export function createDragonBlessing({ $ }) {
   function normalizeSlot(raw) {
     if (!raw || typeof raw !== 'object') return newSlot();
     const rankKey = RANKS.find((r) => r.key === raw.rank)?.key || 'N';
-    
     let pureStat = -1;
     if (typeof raw.pureStat === 'number') {
       pureStat = Math.max(-1, Math.min(6, Math.round(raw.pureStat)));
@@ -142,7 +132,6 @@ export function createDragonBlessing({ $ }) {
         abilities.push({ optId: '', value: 0 });
       } else {
         const opt = OPTION_BY_ID.get(a.optId);
-        
         let value;
         if (typeof a.value === 'number') {
           value = a.value;
@@ -156,7 +145,6 @@ export function createDragonBlessing({ $ }) {
     }
     return { rank: rankKey, pureStat, refining, abilities };
   }
-
   function render() {
     const grid = $('dragon-slot-grid');
     if (!grid) return;
@@ -164,7 +152,6 @@ export function createDragonBlessing({ $ }) {
     state.slots.forEach((slot, slotIdx) => {
       const card = document.createElement('div');
       card.className = 'dragon-slot' + (slotIdx === 0 ? ' is-main' : '');
-
       const header = document.createElement('div');
       header.className = 'dragon-slot-header';
       const icon = document.createElement('img');
@@ -196,14 +183,11 @@ export function createDragonBlessing({ $ }) {
       probLabel.textContent = `#${slotIdx+1}`;
       header.appendChild(probLabel);
       card.appendChild(header);
-
       const ctrl = document.createElement('div');
       ctrl.className = 'dragon-slot-controls';
-
       const pureLab = document.createElement('label');
       pureLab.textContent = '純粋';
       ctrl.appendChild(pureLab);
-
       const pureSel = document.createElement('select');
       {
         const o = document.createElement('option');
@@ -225,11 +209,9 @@ export function createDragonBlessing({ $ }) {
         notifyChange();
       });
       ctrl.appendChild(pureSel);
-
       const rankLab = document.createElement('label');
       rankLab.textContent = 'ランク';
       ctrl.appendChild(rankLab);
-
       const rankSel = document.createElement('select');
       RANKS.forEach((r) => {
         const o = document.createElement('option');
@@ -241,7 +223,6 @@ export function createDragonBlessing({ $ }) {
       rankSel.addEventListener('change', () => {
         const newRank = rankSel.value;
         slot.rank = newRank;
-
         const need = abilityCountFor(newRank);
         if (slot.abilities.length > need) slot.abilities.length = need;
         while (slot.abilities.length < need) slot.abilities.push({ optId: '', value: 0 });
@@ -255,16 +236,13 @@ export function createDragonBlessing({ $ }) {
         notifyChange();
       });
       ctrl.appendChild(rankSel);
-
       const refLab = document.createElement('label');
       refLab.textContent = '製錬';
       ctrl.appendChild(refLab);
-
       const refIn = document.createElement('input');
       refIn.type = 'number';
       refIn.min = '1'; refIn.max = '100'; refIn.step = '1';
       refIn.value = String(slot.refining);
-      
       refIn.addEventListener('input', () => {
         const v = Math.max(1, Math.min(100, Math.round(Number(refIn.value) || 1)));
         slot.refining = v;
@@ -280,7 +258,6 @@ export function createDragonBlessing({ $ }) {
       });
       ctrl.appendChild(refIn);
       card.appendChild(ctrl);
-
       const abList = document.createElement('div');
       abList.className = 'dragon-ability-list';
       const need = abilityCountFor(slot.rank);
@@ -297,12 +274,10 @@ export function createDragonBlessing({ $ }) {
           const row = document.createElement('div');
           row.className = 'dragon-ability-row';
           row.setAttribute('data-ab-idx', String(i));
-
           const idx = document.createElement('span');
           idx.className = 'dragon-ability-idx';
           idx.textContent = String(i+1);
           row.appendChild(idx);
-
           const optSel = document.createElement('select');
           {
             const opt0 = document.createElement('option');
@@ -318,7 +293,6 @@ export function createDragonBlessing({ $ }) {
           });
           optSel.addEventListener('change', () => {
             ab.optId = optSel.value;
-            
             if (ab.optId) {
               const opt = OPTION_BY_ID.get(ab.optId);
               ab.value = abilityDefaultValue(opt, slot.rank);
@@ -329,7 +303,6 @@ export function createDragonBlessing({ $ }) {
             notifyChange();
           });
           row.appendChild(optSel);
-
           const valIn = document.createElement('input');
           valIn.type = 'number';
           valIn.className = 'dragon-ability-value-input';
@@ -353,15 +326,12 @@ export function createDragonBlessing({ $ }) {
             notifyChange();
           });
           row.appendChild(valIn);
-
           const unitEl = document.createElement('span');
           unitEl.className = 'dragon-ability-unit';
           unitEl.textContent = opt && opt.unit ? opt.unit : '';
           row.appendChild(unitEl);
-
           abList.appendChild(row);
         }
-
         const tierBadge = document.createElement('div');
         tierBadge.className = 'dragon-ability-tier-badge';
         tierBadge.textContent = `等級: ${slot.rank}`;
@@ -372,29 +342,24 @@ export function createDragonBlessing({ $ }) {
     });
     updateSummary();
   }
-
   function updateAbilityUnit(row, opt) {
     const u = row.querySelector('.dragon-ability-unit');
     if (u) u.textContent = opt && opt.unit ? opt.unit : '';
   }
-
+  const mainAbilities = () => state.slots[0].abilities;
   function computeSummary() {
     const sum = new Map();
-    state.slots.forEach((slot) => {
-      
+    state.slots.forEach((slot, index) => {
       if (slot.pureStat >= 0 && slot.pureStat <= 6) {
         const key = `stat_${STAT_LABELS[slot.pureStat]}`;
-        const v = pureStatBase(slot.rank, slot.refining);
+        const v = pureStatValue(slot, index);
         sum.set(key, (sum.get(key) || 0) + v);
       }
-      
-      slot.abilities.forEach((ab) => {
-        if (!ab || !ab.optId) return;
-        const opt = OPTION_BY_ID.get(ab.optId);
-        if (!opt) return;
-        const v = Number(ab.value) || 0;
-        sum.set(ab.optId, (sum.get(ab.optId) || 0) + v);
-      });
+    });
+    mainAbilities().forEach((ab) => {
+      if (!ab || !OPTION_BY_ID.has(ab.optId)) return;
+      const v = Number(ab.value) || 0;
+      sum.set(ab.optId, (sum.get(ab.optId) || 0) + v);
     });
     return sum;
   }
@@ -410,7 +375,6 @@ export function createDragonBlessing({ $ }) {
       root.appendChild(e);
       return;
     }
-    
     OPTIONS.forEach((opt) => {
       const v = sum.get(opt.id);
       if (v == null) return;
@@ -427,13 +391,11 @@ export function createDragonBlessing({ $ }) {
       root.appendChild(row);
     });
   }
-
   function notifyChange() {
     if (typeof onChangeFn === 'function') {
       try { onChangeFn(); } catch (e) { console.warn('[DragonBlessing] onChange failed:', e); }
     }
   }
-
   function init(onChange) {
     onChangeFn = onChange || null;
     render();
@@ -448,7 +410,6 @@ export function createDragonBlessing({ $ }) {
   }
   function getState() {
     return {
-
       version: 2,
       slots: state.slots.map((s) => ({
         rank: s.rank,
@@ -460,7 +421,6 @@ export function createDragonBlessing({ $ }) {
   }
   function setState(s) {
     if (!s || !Array.isArray(s.slots)) return;
-
     if (s.version !== 2) {
       reset();
       return;
@@ -474,33 +434,26 @@ export function createDragonBlessing({ $ }) {
     for (let i = 0; i < SLOT_COUNT; i++) state.slots[i] = newSlot();
     render();
   }
-
-  
   const STAT_LABEL_TO_KEY = {
     '力':'str','敏捷':'agi','健康':'con','知識':'int','知恵':'wiz','カリスマ':'chs','運':'luc',
   };
   function computeBonus(stats) {
     const out = { limitBreakPhysFlat: 0, limitBreakMagicFlat: 0 };
     if (!stats) return out;
-    state.slots.forEach((slot) => {
-      slot.abilities.forEach((ab) => {
-        if (!ab || !ab.optId) return;
-        const m = /^(lbPhys|lbMagic)_(.+)$/.exec(ab.optId);
-        if (!m) return;
-        const statKey = STAT_LABEL_TO_KEY[m[2]];
-        if (!statKey) return;
-        const statVal = Number(stats[statKey]) || 0;
-        const valuePct = Number(ab.value) || 0;
-        const add = statVal * 0.5 * (valuePct / 100);
-        if (m[1] === 'lbPhys') out.limitBreakPhysFlat  += add;
-        else                   out.limitBreakMagicFlat += add;
-      });
+    mainAbilities().forEach((ab) => {
+      if (!ab || !ab.optId) return;
+      const m = /^(lbPhys|lbMagic)_(.+)$/.exec(ab.optId);
+      if (!m) return;
+      const statKey = STAT_LABEL_TO_KEY[m[2]];
+      if (!statKey) return;
+      const statVal = Number(stats[statKey]) || 0;
+      const valuePct = Number(ab.value) || 0;
+      const add = statVal * 0.5 * (valuePct / 100);
+      if (m[1] === 'lbPhys') out.limitBreakPhysFlat  += add;
+      else                   out.limitBreakMagicFlat += add;
     });
     return out;
   }
-
-  
-
   const ABILITY_TO_STAT = {
     'stat_力':       'str',
     'stat_敏捷':     'agi',
@@ -528,13 +481,11 @@ export function createDragonBlessing({ $ }) {
     if (!STTemp || !STTemp.sum) return;
     const sum = computeSummary();
     for (const [optId, value] of sum.entries()) {
-      
       if (/^(lbPhys|lbMagic)_/.test(optId)) continue;
       const statId = ABILITY_TO_STAT[optId];
       if (!statId) continue;  
       STTemp.sum[statId] = (STTemp.sum[statId] || 0) + (Number(value) || 0);
     }
   }
-
   return { init, getState, setState, reset, computeSummary, computeBonus, applyToSTTemp, quickOptions, OPTIONS };
 }
