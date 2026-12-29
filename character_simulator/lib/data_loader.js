@@ -77,7 +77,8 @@ export class DataLoader {
 
   hasItemRecord(id) {
     const kind = this._kindIndex ? this._kindIndex.kinds[id] : this._itemIdToKind?.get(id);
-    return !!this.nonstandard?.items?.[id] || this._chunkCache.has(kind);
+    const ns = this.nonstandard?.items?.[id];
+    return this._chunkCache.has(ns?.kind ?? kind);
   }
 
   searchRequirement(row) {
@@ -161,7 +162,13 @@ export class DataLoader {
     const ns = this.nonstandard && this.nonstandard.items
       ? this.nonstandard.items[String(itemId)]
       : null;
-    if (ns) return ns;
+    if (ns) {
+      if (!ns.nativeBaseSlots) {
+        const chunk = await this.getItemChunk(ns.kind);
+        ns.nativeBaseSlots = chunk.items[itemId].opSlots.filter(slot => slot.slotKind === 'base');
+      }
+      return ns;
+    }
     const kindId = this._kindIndex ? this._kindIndex.kinds[itemId] : this._itemIdToKind.get(itemId);
     if (kindId == null) return null;
     const chunk = await this.getItemChunk(kindId);
@@ -230,7 +237,7 @@ export class DataLoader {
   }
 
   async _fetchJson(path) {
-    const url = `${this.baseUrl}/${path}` + (path === 'option_prefix.json' ? '?v=1d78dc9b4087' : '');
+    const url = `${this.baseUrl}/${path}` + (path === 'item_kinds.json' ? '?v=7ced088d8807' : path === 'option_prefix.json' ? '?v=1d78dc9b4087' : '');
     const res = await fetch(url);
     if (!res.ok) throw new Error(`[DataLoader] ${url} -> HTTP ${res.status}`);
     return res.json();

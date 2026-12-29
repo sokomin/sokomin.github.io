@@ -3,10 +3,12 @@ import { isWeaponJobAllowed, resolveEquipSlot, resolveItemPart } from './slot_re
 
 const SLOTS = new Set(SLOT_DEFINITIONS.map(({ id }) => id));
 
+export class EquipmentSetError extends Error {}
+
 export async function planEquipmentSet(inventory, set, character, getItem, areaRing, { validOnly = false } = {}) {
   const slots = set ? set.slots : [...inventory.items()].filter(i => i.equippedSlot).map(i => i.slotIndex);
-  if (set && !slots.length) throw Error('セットに装備がありません');
-  if (slots.length > SLOTS.size) throw Error('一度に装着できるのは19個までです');
+  if (set && !slots.length) throw new EquipmentSetError('セットに装備がありません');
+  if (slots.length > SLOTS.size) throw new EquipmentSetError('一度に装着できるのは19個までです');
   const partial = set && validOnly;
   const used = new Map();
   const entries = [];
@@ -14,11 +16,11 @@ export async function planEquipmentSet(inventory, set, character, getItem, areaR
   for (const index of partial ? [...slots].sort((a, b) => a - b) : slots) {
     const original = inventory.get(index);
     const item = original && await getItem(original.itemId);
-    if (!item) throw Error('装備が見つかりません');
+    if (!item) throw new EquipmentSetError('装備が見つかりません');
     const inv = structuredClone(original);
     if (set) {
       if (resolveItemPart(item) === 9) {
-        if (!areaRing(inv.itemId) && ring >= 10) throw Error('指輪は10個までです');
+        if (!areaRing(inv.itemId) && ring >= 10) throw new EquipmentSetError('指輪は10個までです');
         inv.equippedSlot = areaRing(inv.itemId) ? 'ring_9' : 'ring_' + ring++;
       } else inv.equippedSlot = resolveEquipSlot(item, character);
     }
@@ -27,11 +29,11 @@ export async function planEquipmentSet(inventory, set, character, getItem, areaR
       entries.push({ inv, item });
       continue;
     }
-    if (!SLOTS.has(slot)) throw Error('この職業で装着できない装備があります');
+    if (!SLOTS.has(slot)) throw new EquipmentSetError('この職業で装着できない装備があります');
     const entry = { inv, item };
     const first = used.get(slot);
     if (first) {
-      if (!partial) throw Error('装備部位が重複しています');
+      if (!partial) throw new EquipmentSetError('装備部位が重複しています');
       first.duplicateSlot = entry.duplicateSlot = SLOT_DEFINITIONS.find(s => s.id === slot).label;
     } else used.set(slot, entry);
     entries.push(entry);

@@ -224,8 +224,16 @@ export function rowIdForSetOpName(name) {
   return d ? d.rowId : null;
 }
 
+const SET_TARGETS = {
+  summonStat: ['petAllStat'],
+  attrMagicResist: ['attrFireResist', 'attrWaterResist', 'attrWindResist', 'attrEarthResist', 'attrLightResist', 'attrDarkResist'],
+  hpRegen: ['setRecoveryPerSecond'],
+  allStatusResist: ['finalStatusResist'],
+};
+
 function resolveSetOpRowId(op) {
   if (!op) return null;
+  if (op.familyId != null && Number(op.familyId) !== 857) return null;
   if (op.rowId != null) {
     const rid = Number(op.rowId);
     if (SET_OP_BY_ROW_ID[rid]) return rid;
@@ -238,11 +246,11 @@ function resolveSetOpRowId(op) {
   return null;
 }
 
-export function countSetOpsEquipped(equippedItems) {
+export function countSetOpsEquipped(equippedItems, { includeInactive = false } = {}) {
   const counts = new Map();
   for (const entry of equippedItems) {
     const inv = entry && entry.inv;
-    if (!inv || !inv.equippedSlot) continue;
+    if (!inv || !inv.equippedSlot || (!includeInactive && inv.canEquip === false)) continue;
     if (Array.isArray(inv.ops)) {
       for (const op of inv.ops) {
         if (!op) continue;
@@ -269,8 +277,7 @@ export function applySetOpsToSTTemp(STTemp, counts) {
       if (eff.displayOnly) continue;
       const v = Number(eff.value) || 0;
       if (v === 0) continue;
-      const targets = (Array.isArray(eff.stats) && eff.stats.length)
-        ? eff.stats : (eff.statId ? [eff.statId] : []);
+      const targets = eff.stats?.length ? eff.stats : [eff.statId, ...(SET_TARGETS[eff.statId] || [])];
       for (const sid of targets) {
         if (!STTemp.setBonus) STTemp.setBonus = Object.create(null);
         STTemp.setBonus[sid] = (STTemp.setBonus[sid] || 0) + v;

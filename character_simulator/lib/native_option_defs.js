@@ -2,6 +2,62 @@
 
 export const NATIVE_BASE_STATS = {
   0: { id: 'def' },
+  1: { id: 'blockRate' },
+  37: { id: 'instantKillAtk' },
+  46: { id: 'weaponAttrFire' },
+  47: { id: 'weaponAttrWater' },
+  49: { id: 'weaponAttrEarth' },
+  52: { id: 'vsUndeadPhys' },
+  53: { id: 'vsDemonPhys' },
+  54: { id: 'vsHumanoidPhys' },
+  55: { id: 'vsAnimalPhys' },
+  56: { id: 'vsDeityPhys' },
+  57: { id: 'reloadTime' },
+  58: { id: 'transformSpeed' },
+  60: { id: 'damageReturn' },
+  63: { id: 'str' },
+  64: { id: 'wiz' },
+  65: { id: 'int' },
+  66: { id: 'con' },
+  68: { id: 'chs' },
+  71: { id: 'criticalRate' },
+  72: { id: 'hit' },
+  73: { id: 'focus' },
+  75: { id: 'curseResist' },
+  77: { id: 'statusResist' },
+  78: { stats: ['statusResist','statDownResist','curseResist'] },
+  79: { id: 'attrFireResist' },
+  80: { id: 'attrEarthResist' },
+  81: { id: 'attrWindResist' },
+  82: { id: 'attrWaterResist' },
+  83: { id: 'attrLightResist' },
+  84: { id: 'attrDarkResist' },
+  85: { stats: ['attrFireResist','attrWaterResist','attrWindResist','attrEarthResist'] },
+  86: { stats: ['attrFireResist','attrWaterResist','attrWindResist','attrEarthResist','attrLightResist','attrDarkResist'] },
+  87: { id: 'knockbackResist' },
+  89: { id: 'criticalResist' },
+  90: { id: 'instantKillResist' },
+  109: { id: 'skillLv' },
+  110: { id: 'eva' },
+  165: { id: 'sitRecoverySpeed' },
+  302: { id: 'mvspd' },
+  351: { id: 'defPercent' },
+  352: { id: 'hpPercent' },
+  353: { id: 'cpPercent' },
+  460: { id: 'physDamagePercent' },
+  461: { id: 'magicCritRate' },
+  522: { id: 'vsStrangeDefense' },
+  530: { id: 'pureStatPercentAll' },
+  580: { id: 'creatureExp' },
+  611: { id: 'petAllStat' },
+  646: { id: 'attrLightResist', mul: -1 },
+  653: { stats: ['vsUndeadMagic','vsDemonMagic'] },
+  655: { id: 'magicEvasion' },
+  673: { id: 'petAllStat' },
+  694: { id: 'petHpFlat' },
+  725: { id: 'hp' },
+  732: { stats: ['attrFire','attrWater','attrWind','attrEarth','attrLight','attrDark'] },
+  987: { id: 'vsUndeadMagic' },
   59: { id: 'potionHeal' },
   1077: { id: 'potionHeal' },
   67: { id: 'agi' },
@@ -23,9 +79,14 @@ const CORRUPTED_FORCE_TAIL_BASE_STATS = {
 const CORRUPTED_FORCE_FIRE_BASE_IDS = new Set([12557, 12558, 12571, 12572, 14040]);
 const CORRUPTED_FORCE_DARK_CORE_IDS = new Set([12573, 12574, 14041]);
 
-export function nativeItemBaseStat(itemId, opId) {
+export const ELEMENTS = ['Fire','Water','Wind','Earth','Light','Dark'];
+export function nativeItemBaseStat(itemId, opId, slot) {
   const id = Number(itemId);
-  if (id === 14489 && opId === 68) return { id: 'chs' };
+  if (opId >= 188 && opId <= 193) return { id: 'attr' + ELEMENTS[opId-188] + 'Weaken' };
+  if (opId >= 195 && opId <= 200 && slot?.slotKind === 'base' &&
+      !CORRUPTED_FORCE_TAIL_IDS.has(id) && !CORRUPTED_FORCE_FIRE_BASE_IDS.has(id) && !CORRUPTED_FORCE_DARK_CORE_IDS.has(id)) {
+    return { id: 'attr' + ELEMENTS[opId-195] };
+  }
   if (CORRUPTED_FORCE_TAIL_IDS.has(id) || (opId === 195 && CORRUPTED_FORCE_FIRE_BASE_IDS.has(id))) {
     return NATIVE_BASE_STATS[opId] ?? CORRUPTED_FORCE_TAIL_BASE_STATS[opId];
   }
@@ -68,6 +129,26 @@ export const NATIVE_OPTION_STATS = {
   1035: { id: 'finalDamagePercent' },
 };
 
+export const ITEM_OPTION_STATS = {
+  39:'blockingSpeed', 153:'-mvspd', 161:'-defPercent', 162:'-def', 163:'-hit', 164:'-eva',
+  177:'walkHp', 195:'fromHumanoidDmgReduce', 196:'graceFireSeconds', 197:'graceWaterSeconds',
+  198:'graceWindSeconds', 199:'graceEarthSeconds', 213:'petDefPercent', 239:'petAttrFire',
+  249:'petDefPercent', 259:'petPhysCritRate', 275:'petAttrFire', 285:'fireballCount',
+  301:'-hpRegen', 315:'monsterExp', 341:'skillCpReduction', 346:'graceLightSeconds',
+  347:'graceDarkSeconds', 354:'-damageReducePercent', 363:'petIgnoreCommand',
+  365:'-attrMagic', 483:'hpRegen', 574:'skillCooldownReduction', 655:'magicEvasion',
+  721:'atkMinFlat', 722:'atkMaxFlat', 744:'deathPenaltyReduction', 754:'magicStrongDamage',
+  795:'def', 840:'statusDamageReduction', 845:'-skillCpReduction', 846:'attackHpCostPercent',
+  855:'-physDamagePercent', 864:'graceDurationPercent', 865:'graceDamagePercent',
+  1040:'vsBossDamage', 1041:'vsPhaseDamage',
+};
+export const ITEM_CONVERSIONS = {
+  940: ['enemyPhysCritResistReduce', 'physCritRate'],
+  943: ['magicCritRate', 'magicEnhanceCapBonus', 100],
+  944: ['magicCritDamage', 'magicStrongDamage'],
+  947: ['physDamagePercent', 'attrMagicWeaken'],
+  948: ['attrMagic', 'targetFinalDefenseIgnorePercent'],
+};
 export const NATIVE_STAT_DEPENDENT = {
   931: { sourceStat: 'str', targetStat: 'limitBreakPhysPercent', divisor: 2000, perStack: 1, statCap: 20000 },
   932: { sourceStat: 'int', targetStat: 'limitBreakMagicPercent', divisor: 2000, perStack: 1, statCap: 20000 },

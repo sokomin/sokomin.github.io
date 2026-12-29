@@ -4,12 +4,13 @@
 import { PRIMARY_STAT_IDS } from './character.js';
 import { getLoader } from './item_api.js';
 
+import { ITEM_CONVERSIONS, ELEMENTS } from './native_option_defs.js';
 function numOr0(v) { return Number(v) || 0; }
 
 
 export function finalizeStats(STTemp, opts = {}) {
   void opts;
-  const { braveHunterConversion, ...statLayers } = STTemp;
+  const { braveHunterConversion, itemConversions, ...statLayers } = STTemp;
   const base     = Object.create(null);
   const equipped = Object.create(null);
 
@@ -50,11 +51,23 @@ export function finalizeStats(STTemp, opts = {}) {
     
     const meta = statMeta && statMeta[sid];
     if (meta && meta.category === 'attr_resist') {
-      const attrFloor = STTemp.attrFixedCap[sid] || 0;
-      if (attrFloor > result) result = attrFloor;
+      const attrFloor = STTemp.attrFixedCap[sid];
+      if (attrFloor != null && attrFloor > result) result = attrFloor;
     }
 
     equipped[sid] = result;
+  }
+  for (const {id, step, amount, cap} of itemConversions || []) {
+    const [from, to, threshold = 0] = ITEM_CONVERSIONS[id];
+    const steps = Math.floor(Math.max(0,numOr0(equipped[from])-threshold)/step);
+    const bonus = Math.min(steps*amount,cap);
+    equipped[to] = numOr0(equipped[to]) + bonus;
+    if (to === 'attrMagicWeaken') {
+      for (const element of ELEMENTS) {
+        const key = 'attr'+element+'Weaken';
+        equipped[key] = numOr0(equipped[key]) + bonus;
+      }
+    }
   }
 
 

@@ -83,6 +83,7 @@ export function buildPvpProfile(character, stats, abilities) {
     },
     defense: {
       maxHp: finite(abilities.hpMax),
+      setRecoveryPerSecond: finite(stats.setRecoveryPerSecond) / 10,
       magicEvasion: finite(stats.magicEvasion),
       defense: finite(abilities.def),
       wiz: finite(stats.wiz, character.stats?.base?.wiz),
@@ -95,6 +96,7 @@ export function buildPvpProfile(character, stats, abilities) {
       resist: attrTable(stats, 'Resist'),
       absorb: attrTable(stats, 'Absorb'),
       physicalAbsorb: finite(stats.physicalAbsorb),
+      magicAbsorb: finite(stats.attrMagicAbsorb),
       poisonBleedReduction: finite(stats.poisonBleedReduction),
       damageReducePercent: finite(stats.damageReducePercent),
       movementImpairmentResist: finite(stats.movementImpairmentResist),

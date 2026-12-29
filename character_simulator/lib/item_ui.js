@@ -124,6 +124,11 @@ function buildItemDetailHtml(inv, rec, character) {
     }
 
     if (isIncusedRingItem) {
+      if (Number(slot.opId) === 773) {
+        const line = IncusedRing.getDef(rec.id).variableLine(incusedLv);
+        html += `<span class="idp-op is-base">- 刻印レベル ${incusedLv}</span><span class="idp-op is-base">- ${esc(line)}</span>`;
+        continue;
+      }
       if (slot.pos === 0) {
         
         const tpl = optionTemplateDisplayText(slot.opId, 'item.base');
@@ -214,6 +219,7 @@ function buildItemDetailHtml(inv, rec, character) {
   }
   for (const slot of (rec.opSlots || [])) {
     if (slot.slotKind === 'base') continue;
+    if (isIncusedRingItem && Number(slot.opId) === 774) continue;
     if (isYatikanuIncusedArmor) continue;
     if (isAncientIncusedRing) continue;
     if (isChaosIncusedRing) continue;
