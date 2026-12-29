@@ -41,6 +41,14 @@ const comparisonFields = [
   ['str','力'], ['agi','敏捷'], ['con','健康'], ['int','知識'], ['wiz','知恵'], ['chs','カリスマ'], ['luc','運'],
 ];
 
+function previewFields(current, after) {
+  const physical = [['physDamagePercent', '物理ダメージ', '%'], ['physCritRate', '物理致命打', '%']];
+  return comparisonFields.concat(physical.filter(([key]) => {
+    const a = current.values[key], b = after.values[key];
+    return Number.isFinite(a) && Number.isFinite(b) && (a !== 0 || b !== 0);
+  }));
+}
+
 function comparisonRow(body, headings, a, b, key, label, unit) {
   const row = body.insertRow();
   row.dataset.stat = key;
@@ -57,7 +65,7 @@ function comparisonRow(body, headings, a, b, key, label, unit) {
   return { row, cells, suffix, format };
 }
 
-export function bindTryOn(grid, inventory, prepare, shortcutsEnabled) {
+export function bindTryOn(grid, inventory, prepare, shortcutsEnabled, logWork) {
   let press, active = false;
   function candidate(target) {
     const action = target.closest('.inv-action');
@@ -71,7 +79,7 @@ export function bindTryOn(grid, inventory, prepare, shortcutsEnabled) {
     try {
       const items = [...grid.querySelectorAll('.inv-action')].map(candidate).filter(Boolean);
       const index = items.findIndex(item => item.inv === inv);
-      if (index >= 0) await trialDialog(items, index, prepare, candidate, shortcutsEnabled);
+      if (index >= 0) await trialDialog(items, index, prepare, candidate, shortcutsEnabled, logWork);
     } finally {
       active = false;
     }
@@ -132,7 +140,7 @@ export function bindTryOn(grid, inventory, prepare, shortcutsEnabled) {
   document.addEventListener('scroll', () => { if (press && !press.fired) cancel(); }, true);
 }
 
-async function trialDialog(items, index, prepare, candidate, shortcutsEnabled) {
+async function trialDialog(items, index, prepare, candidate, shortcutsEnabled, logWork) {
   const modal = document.createElement('dialog');
   modal.className = 'inv-compare inv-trial';
   modal.setAttribute('aria-label', '装備の試着');
@@ -152,6 +160,7 @@ async function trialDialog(items, index, prepare, candidate, shortcutsEnabled) {
     revision++;
     modal.remove();
     const {action, inv} = items[index];
+    logWork('試着終了・所持枠' + (inv.slotIndex + 1));
     if (action.isConnected && candidate(action)?.inv === inv) action.focus();
     else (action.closest('.inventory-grid')?.querySelector('.inv-action') ||
       document.querySelector('.sim-tab-btn.is-active'))?.focus();
@@ -177,7 +186,7 @@ async function trialDialog(items, index, prepare, candidate, shortcutsEnabled) {
       if (!modal.open || run !== revision) return;
       result = pair;
       const {current, after} = pair;
-      const rows = comparisonFields.map(([key,label,unit = '']) =>
+      const rows = previewFields(current, after).map(([key,label,unit = '']) =>
         comparisonRow(body, table.rows[0].cells, current, after, key, label, unit));
       const unchanged = rows.filter(({cells}) => !cells[2].className);
       const count = rows.length - unchanged.length;
@@ -233,8 +242,10 @@ async function trialDialog(items, index, prepare, candidate, shortcutsEnabled) {
   async function show(to) {
     if (busy || !items[to]) return;
     const run = ++revision;
+    if (index !== to) logWork('試着終了・所持枠' + (items[index].inv.slotIndex + 1));
     index = to;
     const {action, inv} = items[index];
+    logWork('試着開始・所持枠' + (inv.slotIndex + 1));
     updateNav();
     result = null;
     apply.disabled = choices.hidden = table.hidden = more.hidden = true;
@@ -361,9 +372,9 @@ function enhancementDialog(enhance, opener) {
         return;
       }
       status.textContent = [...notes, current.skill || 'ダメージ計算でスキルを選択してください'].join('\n');
-      const priority = ['expected', 'dps', 'hpMax', 'atkMin', 'atkMax', 'def'];
+      const priority = ['expected', 'dps', 'physDamagePercent', 'physCritRate', 'hpMax', 'atkMin', 'atkMax', 'def'];
       const rank = ([key]) => priority.includes(key) ? priority.indexOf(key) : priority.length;
-      for (const [key, label, unit = ''] of [...comparisonFields].sort((a,b) => rank(a) - rank(b))) {
+      for (const [key, label, unit = ''] of previewFields(current, after).sort((a,b) => rank(a) - rank(b))) {
         comparisonRow(body, table.tHead.rows[0].cells, current, after, key, label, unit);
       }
       table.hidden = false;
@@ -476,7 +487,7 @@ function comparisonDialog(sets, active, compare, opener) {
 }
 
 export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, save, target, status,
-  getJob, equip, compare, enhance, upgrades, notify }) {
+  getJob, equip, compare, enhance, upgrades, notify, logWork }) {
   let busy = false;
   let page = 0, all = false, query = '', part = '', starred = false, revision = 0;
   const cache = new WeakMap();
@@ -561,7 +572,12 @@ export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, sa
       }
       finally { busy = false; }
     };
-    const choose = index => { inventory.groups.active = index; save(); mode(false); };
+    const choose = index => {
+      if (index !== inventory.groups.active) logWork('セット切替・' + (inventory.groups.sets[index]?.name ?? 'セットなし'));
+      inventory.groups.active = index;
+      save();
+      mode(false);
+    };
     sets.onchange = () => choose(Number(sets.value));
     const tabs = find('.inv-tabs');
     new ResizeObserver(() => revealSelectedTab(tabs)).observe(tabs);
@@ -604,6 +620,9 @@ export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, sa
       const at = list.indexOf(idx);
       if (at < 0) list.push(idx);
       else list.splice(at, 1);
+      if (button.dataset.mark !== 'star') {
+        logWork('所持枠' + (idx + 1) + 'を「' + groups.sets[groups.active].name + (at < 0 ? '」に追加' : '」から除外'));
+      }
       save();
       render().catch(fail);
     }, true);

@@ -247,6 +247,7 @@ function normalizeMonster(row) {
     effectId1:   Number(row['EffectId_1'])  || 0,
     effectId2:   Number(row['EffectId_2'])  || 0,
     species:     Number(row['Species'])     || 0,
+    physicalRaceStat: present('Species') ? ['vsUndeadPhys', 'vsHumanoidPhys', 'vsDemonPhys', 'vsAnimalPhys', 'vsDeityPhys'][Number(row.Species)] : undefined,
     lineage:     Number(row['Lineage'])     || 0,
     statusFactor:    Number(row['StatusFactor'])    || 0,
     atcMinBonus: Number(row['AtcMinValueBonus']) || 0,

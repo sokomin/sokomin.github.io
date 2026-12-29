@@ -354,6 +354,7 @@ export async function showShare(api, input, onClose) {
     if (!dialog.open) return;
     link = info.link;
     copy.disabled = !link;
+    if (link && !input) api.logWork('共有URLを生成（' + link.length.toLocaleString('ja-JP') + '文字）');
     if (!link) {
       const reason = info.length > 2000
         ? 'URLが' + info.length.toLocaleString('ja-JP') + '文字で上限の2,000文字を超えます。'

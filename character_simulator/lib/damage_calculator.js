@@ -238,8 +238,8 @@ export function createDamageCalculator({
     105: ['シールドフラッシュの感電', '感電中の対象ダメージ'],
     1328: ['段階別の下限と上限', '段階補正前の炎ダメージ'],
     880: ['段階別の下限と上限', '段階補正前の炎ダメージ'],
-    884: ['射程外での疾病段階', '射程を出た時の段階', '射程外の秒数'],
-    885: ['単体の疾病段階', '倍化直前の段階'],
+    884: ['水属性疾病ダメージ', '疾病段階（0～10）', '射程外の秒数'],
+    885: ['水属性疾病ダメージ（単体・倍化時）', '倍化直前の段階（0～10）'],
     130: ['反動の上限', '与えた光ダメージ', '自分の最大HP'],
     321: ['武器変身中の属性攻撃力（PvE）'],
     496: ['スパイラルホーン発動時', '敵の基準HP'],
@@ -252,8 +252,10 @@ export function createDamageCalculator({
   };
   const specialOnly = id => [209, 321, 490, 496, 856].includes(id);
   const resistanceLabels = ['火', '水', '風', '大地', '光', '闇'];
+  const usesDisease = id => id === 884 || id === 885;
+  const diseaseRate = bonus => 205 + 5 * bonus;
 
-  function specialValues(id, lv, inputs, boss, origin) {
+  function specialValues(id, lv, inputs, boss, origin, knowledgeFactor) {
     const value = i => {
       const raw = String(inputs[i] ?? '').trim();
       const n = Number(raw);
@@ -304,9 +306,19 @@ export function createDamageCalculator({
       case 885: {
         const stacks = value(0);
         const valid = Number.isInteger(stacks) && stacks <= 10;
-        if (id === 885) return [['倍化後（上限10）', valid ? Math.min(10, stacks * 2) : null]];
-        const seconds = value(1);
-        return [['残り段階', valid && seconds != null ? Math.max(0, stacks - Math.floor(seconds / 5)) : null]];
+        const doubled = id === 885;
+        const seconds = doubled ? 0 : value(1);
+        const count = !valid || seconds == null ? null : doubled
+          ? Math.min(10, stacks * 2) : Math.max(0, stacks - Math.floor(seconds / 5));
+        const rate = diseaseRate(lv);
+        const total = count == null ? null : count * rate;
+        const low = value(doubled ? 1 : 2);
+        const high = value(doubled ? 2 : 3);
+        const ready = total != null && low != null && high != null && low <= high && Number.isFinite(knowledgeFactor);
+        return [[doubled ? '倍化後（上限10）' : '残り段階', count],
+          ['1段階の倍率', rate + '%'], ['合計倍率', total == null ? null : total + '%'],
+          ['疾病ダメージ最小', ready ? low * knowledgeFactor * total / 100 : null],
+          ['疾病ダメージ最大', ready ? high * knowledgeFactor * total / 100 : null]];
       }
       case 496:
       case 856: {
@@ -364,13 +376,15 @@ export function createDamageCalculator({
       return;
     }
     const labels = id === 321 || id === 1204 ? resistanceLabels.map(x => '姫の' + x + '抵抗（%）') : fields.slice(1);
+    if (usesDisease(id)) labels.push('基礎最小（知識補正前）', '基礎最大（知識補正前）');
     if (panel.dataset.skill !== String(id)) {
       panel.dataset.skill = String(id);
       const inputs = labels.map((label, i) => {
         const max = id === 893 && i === 1 ? 6 : (id === 884 || id === 885) && i === 0 ? 10 : null;
         const limit = max ? `max="${max}" step="1"` : 'step="any"';
         const min = id === 130 && i === 1 ? 1 : 0;
-        return `<label>${label}<input id="special-value-${i}" type="number" min="${min}" ${limit} placeholder="入力"></label>`;
+        const initial = id === 884 && i === 1 ? 'value="0"' : '';
+        return `<label>${label}<input id="special-value-${i}" type="number" min="${min}" ${limit} ${initial} placeholder="入力"></label>`;
       });
       if (id === 209) inputs.push('<label>起点となる攻撃<select id="special-origin"><option value="hit">他の単発技が命中</option><option value="miss">単発技がミス</option><option value="multi">多段技</option></select></label>');
       if (id === 490) inputs.push('<label>戦闘形式<select id="special-origin"><option value="pve">PvE</option><option value="pvp">PvP</option></select></label>');
@@ -387,7 +401,14 @@ export function createDamageCalculator({
         $('special-value-0').step = '1';
         $('special-value-0').max = origin === 'peace' ? '5' : '3';
       }
-      const rows = specialValues(id, lv, values, $('special-grade')?.value === 'boss', origin);
+      let knowledgeFactor;
+      if (usesDisease(id)) {
+        const raw = $('dmg-in-mInt').value.trim();
+        const intel = Number(raw);
+        if (raw && Number.isFinite(intel) && intel >= 0) knowledgeFactor = 1 + calcIntBonus(intel) * (intel / 200);
+        $('special-value-' + (labels.length - 1)).min = values.at(-2) || '0';
+      }
+      const rows = specialValues(id, lv, values, $('special-grade')?.value === 'boss', origin, knowledgeFactor);
       $('special-results').innerHTML = rows.map(([key, n]) => {
         const result = n == null ? '—' : typeof n === 'number' ? specialNumber.format(n) : n;
         return `<div><span>${key}</span><strong>${result}</strong></div>`;
@@ -567,9 +588,16 @@ export function createDamageCalculator({
       + (next.resist[attr] == null ? '未設定' : next.resist[attr] + '%');
   }
 
+  function syncPhysicalRace(stat) {
+    if ($('damage-auto-sync')?.checked) {
+      setIfAuto('dmg-in-vsTypePct', stat ? Number(lastEquipped?.[stat]) || 0 : 0);
+    }
+  }
+
   function selectTarget(next, automatic = false) {
     const previous = target;
     target = next;
+    syncPhysicalRace(target?.physicalRaceStat);
     if (!seed && !next) {
       clearHuntEnemy();
       if (typeof queueHuntReview === 'function') renderDamageUnits($('damage-units'),lastResult);
@@ -725,6 +753,10 @@ export function createDamageCalculator({
       }
     }
     const formulaLines = (specialOnly(skill.id) ? [] : skill.damageRows || []).map((row) => {
+      if (usesDisease(skill.id) && row.label === '◆水属性疾病ダメージ(%)') {
+        const bonus = equipmentSkillBonus(skill);
+        return `<tr><th>${esc(row.label)}</th><td>1段階あたり 205 + 5 × 補正Lv = ${diseaseRate(bonus)}%</td></tr>`;
+      }
       if (standalone && !row.formula) return '';
       const terms = Object.entries(row.formula || {}).map(([edge, formula]) => {
         const linear = `${formula.intercept} ${formula.perLevel < 0 ? '−' : '+'} ${Math.abs(formula.perLevel)} × Lv`;
@@ -1500,7 +1532,7 @@ export function createDamageCalculator({
 
     const mode = detectModeFromSkill(skill);
     const standalone = !!standaloneRate(skill) || specialOnly(skill?.id);
-    renderSpecial(skill, effectiveLv);
+    renderSpecial(skill, usesDisease(skill?.id) ? skillBonus : effectiveLv);
     applyModeUI(mode, standalone);
     const missingTarget = syncTarget(skill, mode);
     if (standalone) {
@@ -1983,7 +2015,7 @@ export function createDamageCalculator({
             : '単発間隔'],
         ] : []),
         ['知識', fmtInt(inp.int)],
-        ['知識補正係数', calcIntBonus(inp.int).toFixed(2) + ' (intBonus)'],
+        ['知識補正係数', calcIntBonus(inp.int).toFixed(2)],
         ['知識ダメ倍率', (1 + calcIntBonus(inp.int) * (inp.int / 200)).toFixed(3) + ' 倍'],
         ['属性強化 (一致属性)', r.attrPct
           ? `+${fmt(r.attrPct)}% (装備の attr${capitalize(r.skillAttr || '')} を反映)`
@@ -2002,7 +2034,7 @@ export function createDamageCalculator({
         ...(r.directHit ? [] : [
           ['攻撃回数', r.attackCount ? fmt(r.attackCount) : '—'],
           ...(r.demonSorceressDirectOnly ? [] :
-            [['1発間隔 (1/(1+atkSpd%))', (1 / (1 + inp.attackSpd / 100)).toFixed(3) + ' 秒']]),
+            [['1発間隔 (1/(1+攻撃速度%))', (1 / (1 + inp.attackSpd / 100)).toFixed(3) + ' 秒']]),
         ]),
         ]),
       ];
@@ -2178,7 +2210,7 @@ export function createDamageCalculator({
           : (Number(eq.limitBreakPhysFlat) || 0));
       setIfAuto('dmg-in-finalPhysPct', (Number(eq.finalPhysDamage) || 0) + (Number(eq.finalDamagePercent) || 0));
       setIfAuto('dmg-in-bloodFieldDmg', Number(eq.bloodFieldFinalDmg) || 0);
-      setIfAuto('dmg-in-vsTypePct',  Number(eq.vsBossDamage) || 0);
+      syncPhysicalRace(target?.physicalRaceStat ?? seed?.physicalRaceStat);
       setIfAuto('dmg-in-skillCdReduce', Number(eq.skillCooldownReduce) || 0);
       const mapDamageCutPct = getCurrentMapDamageCutPct();
       setIfAuto('dmg-in-mobCut', mapDamageCutPct);
@@ -2403,7 +2435,8 @@ export function createDamageCalculator({
     fragment.append(pane.cloneNode(true), $('ch-job').cloneNode(true));
     for (const select of fragment.querySelectorAll('select[id]')) select.value = $(select.id).value;
     const engine = createEngine(id => fragment.getElementById(id), fragment,
-      { skillDb, currentJobId, currentCpAuto, weakenAuto, debuffs, ailments:manualAilments() });
+      { skillDb, currentJobId, currentCpAuto, weakenAuto, debuffs, ailments:manualAilments(),
+        physicalRaceStat: enemy ? enemy.physicalRaceStat : target?.physicalRaceStat });
     if (enemy) {
       fragment.getElementById('damage-skill-select').value = enemy.skill;
       if (enemy.soloBoss) {
