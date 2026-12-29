@@ -90,7 +90,7 @@
     "./lib/file_download.js": "./lib/file_download.js?v=3a76cd973c74",
     "./lib/first_aid.js": "./lib/first_aid.js?v=a88adccb02b6",
     "./lib/guild.js": "./lib/guild.js?v=2d54635a29b9",
-    "./lib/hunt95.js": "./lib/hunt95.js?v=481fd13fdb4e",
+    "./lib/hunt95.js": "./lib/hunt95.js?v=1946bcb08e47",
     "./lib/incoming_damage.js": "./lib/incoming_damage.js?v=86b11937a54e",
     "./lib/incused_equipment.js": "./lib/incused_equipment.js?v=af289ce1e161",
     "./lib/inventory.js": "./lib/inventory.js?v=a92fcb9920b5",
@@ -101,7 +101,7 @@
     "./lib/kurone.js": "./lib/kurone.js?v=fd708465564b",
     "./lib/make_item.js": "./lib/make_item.js?v=39c42ccf34e5",
     "./lib/map_monster.js": "./lib/map_monster.js?v=0875b24e57b7",
-    "./lib/map_monster_modifiers.js": "./lib/map_monster_modifiers.js?v=afa61339fbdf",
+    "./lib/map_monster_modifiers.js": "./lib/map_monster_modifiers.js?v=f3af883eb8f7",
     "./lib/market_shop.js": "./lib/market_shop.js?v=b28bcdf34e84",
     "./lib/market_shop_bridge.js": "./lib/market_shop_bridge.js?v=dff115931c05",
     "./lib/market_shop_date_range.js": "./lib/market_shop_date_range.js?v=86803ce1cbb6",
@@ -202,9 +202,9 @@
   <link rel="modulepreload" href="./lib/op_convert.js?v=960519606066" fetchpriority="low">
   <link rel="modulepreload" href="./lib/set_op_bonus.js?v=adad55ac46a7" fetchpriority="low">
   <link rel="modulepreload" href="./lib/map_monster.js?v=0875b24e57b7" fetchpriority="low">
-  <link rel="modulepreload" href="./lib/map_monster_modifiers.js?v=afa61339fbdf" fetchpriority="low">
+  <link rel="modulepreload" href="./lib/map_monster_modifiers.js?v=f3af883eb8f7" fetchpriority="low">
   <link rel="modulepreload" href="./lib/secret_map.js?v=85a2042d888a" fetchpriority="low">
-  <link rel="modulepreload" href="./lib/hunt95.js?v=481fd13fdb4e" fetchpriority="low">
+  <link rel="modulepreload" href="./lib/hunt95.js?v=1946bcb08e47" fetchpriority="low">
   <link rel="modulepreload" href="./lib/solo95.js?v=7b0eda19e251" fetchpriority="low">
   <link rel="modulepreload" href="./lib/monster_level_calc.js?v=b3a6fc7479c1" fetchpriority="low">
   <link rel="modulepreload" href="./lib/pet_calc.js?v=75c2d289dbd0" fetchpriority="low">
@@ -6299,7 +6299,7 @@ function getCurrentMapMonsterModifier() {
   }
   if (!mapMonsterDataLoaded) return null;
   if (mapMonsterState.mapId == null) return null;
-  return getMapMonsterModifier(mapMonsterState.mapId);
+  return getMapMonsterModifier(mapMonsterState.mapId, mapMonsterState.selectedMobid);
 }
 
 function getCurrentMapDamageCutPct() {
@@ -9818,9 +9818,9 @@ const COLLAPSED_MIRROR_MAP_OVERRIDES = Object.freeze({
   1110: { id: 1110, name: 'ミラーダンジョン 寂しい群島 1-2', lvmin: 1200, lvmax: 1250, subInfo: null },
 });
 const COLLAPSED_MIRROR_LEVEL_BANDS = Object.freeze([
-  { min: 1250, max: 1300, highExp: 461250, standardExp: 313650, hp: 8000000, damageCutPct: 20 },
-  { min: 1300, max: 1350, highExp: 471287, standardExp: 320475, hp: 8000000, damageCutPct: 60 },
-  { min: 1350, max: 1400, highExp: 505112, standardExp: 343476, hp: 8000000, damageCutPct: 90 },
+  { min: 1250, max: 1300, highExp: 461250, standardExp: 313650, hp: 4000000, damageCutPct: 20 },
+  { min: 1300, max: 1350, highExp: 471287, standardExp: 320475, hp: 5600000, damageCutPct: 60 },
+  { min: 1350, max: 1400, highExp: 505112, standardExp: 343476, hp: 7200000, damageCutPct: 90 },
   { min: 1400, max: 1450, highExp: 505112, standardExp: 343476, hp: 9000000, damageCutPct: 90 },
   { min: 1450, max: 1500, highExp: 530367, standardExp: 360649, hp: 9000000, damageCutPct: 90 },
   { min: 1500, max: 1550, highExp: 556885, standardExp: 378682, hp: 9000000, damageCutPct: 90 },
@@ -10285,7 +10285,8 @@ function renderMapSelection(mapId) {
     if (!isCollapsed) {
       const mod = getMapMonsterModifier(mapId);
       if (mod && (mod.hpMul !== 1 || mod.damageCutPct !== 0 || mod.atkMul !== 1 || mod.defMul !== 1 || mod.statMul !== 1 || mod.extraNotes)) {
-        html += '<div style="margin-top:4px;">MAP補正: HP x' + esc(mod.hpMul)
+        html += mod.enemies ? '<div style="margin-top:4px;">敵別のHP・ダメージ倍率（試算）</div>'
+          : '<div style="margin-top:4px;">MAP補正: HP x' + esc(mod.hpMul)
           + ' / 敵ダメージカット ' + esc(mod.damageCutPct) + '%</div>';
         if (mod.extraNotes) html += '<div style="margin-top:2px;color:#b0944c;">' + esc(mod.extraNotes) + '</div>';
       }
@@ -10390,6 +10391,12 @@ function renderMonsterDetailFromRow(row) {
   huntEnemy = ['mapdb','collapsed','secret'].includes(target.source) && !row.bossEstimate
     ? {...target,hp:raw.defaultHp>0 || isCollapsed ? final.defaultHp : null,cut:final.damageCutPct ?? getCurrentMapDamageCutPct(),phase:raw.species===5}
     : null;
+  if (modifier.enemies && $('damage-auto-sync')?.checked) {
+    for (const id of ['dmg-in-mobCut', 'dmg-in-mMobCut']) {
+      const input = $(id);
+      if (input?.classList.contains('is-auto')) input.value = final.damageCutPct;
+    }
+  }
   DamageCalc.selectTarget(target, true);
 
   const collapsedBandSelect = $('mapmon-collapsed-band');
@@ -10420,7 +10427,8 @@ function buildMonsterStatTable(_raw, mod, lvCurrent) {
 
   const rows = [
     ['HP',                mod.defaultHp],
-    ['敵ダメージカット%',  mod.damageCutPct || 0],
+    ...(mod.damageCutPct < 0 ? [['与ダメージ倍率', (1 - mod.damageCutPct / 100) + '倍']]
+      : [['敵ダメージカット%', mod.damageCutPct || 0]]),
     ['ATK 最小',           mod.atcMin],
     ['ATK 最大',           mod.atcMax],
     ['防御力',             mod.def],

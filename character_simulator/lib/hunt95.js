@@ -74,7 +74,11 @@ export function renderDamageUnits(box,r,hp,accuracy=100) {
   row(limited?'直撃平均・1段':'1使用の直撃平均（'+count+'段）',damageAmount(total));
   row(r.windBladeDance?'追撃・風刃の舞':'別発動の追撃','合計に含めず');
   const cut=main.inputs?.mobCut, windCut=r.wind?.inputs?.mobCut;
-  if (valid(cut)) row('敵カット',mixed && valid(windCut) && cut!==windCut ?
+  if (cut < 0 || (mixed && windCut < 0)) {
+    const factor = n => fmt(1 - n / 100) + '倍';
+    row('与ダメージ倍率', mixed && Number.isFinite(windCut) && cut!==windCut ?
+      '物理 '+factor(cut)+' ／ 風 '+factor(windCut) : factor(cut));
+  } else if (valid(cut)) row('敵カット',mixed && valid(windCut) && cut!==windCut ?
     '物理 '+fmt(cut)+'% ／ 風 '+fmt(windCut)+'%' : fmt(cut)+'%');
   if (valid(hp) && hp>0) {
     row('敵HP',fmt(hp));
@@ -92,6 +96,7 @@ export function createHunt(root,choose) {
   root.querySelector('button').onclick=choose;
   let current,calculate;
   function reset(){
+    fields[1].min = String(Math.min(0, current?.cut ?? 0));
     fields.forEach((f,i)=>f.value=[current?.hp,current?.cut,100,0,current?.def][i] ?? '');
   }
   function render(){
@@ -105,7 +110,7 @@ export function createHunt(root,choose) {
     const manual=fields.some((f,i)=>f.value!==String([current.hp,current.cut,100,0,current.def,''][i] ?? ''));
     const title=current.label+(manual?'（調整中）':'')+'\n'+(phase?'位相・5秒以内':'通常・ワンパン');
     const resist=fields[5].value==='' ? current.resist : Object.fromEntries(Object.keys(current.resist).map(k=>[k,res]));
-    const data=valid(cut)&&cut<=100 && !fields[5].validity.badInput ? calculate({...current,cut,def:valid(def)?def:null,resist}) : null;
+    const data=Number.isFinite(cut) && cut>=Number(fields[1].min) && cut<=100 && !fields[5].validity.badInput ? calculate({...current,cut,def:valid(def)?def:null,resist}) : null;
     const plan=profile(data?.r,data?.low,accuracy,delay);
     const result=plan && !(phase && plan.limited) && hunt({...plan,hp,phase});
     if (!result) {

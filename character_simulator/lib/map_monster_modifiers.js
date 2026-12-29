@@ -41,16 +41,186 @@ export function getSecretMapMonsterModifier(secretKey) {
   return mergeWithIdentity(override);
 }
 
-export function getMapMonsterModifier(mapId) {
+function byLevel(low, hpLow, high, hpHigh) {
+  return level => Math.round(hpLow + (hpHigh - hpLow) *
+    (Math.max(low, Math.min(high, level)) - low) / (high - low));
+}
+
+function field(hp, factor) {
+  return { hp, factor };
+}
+
+const north = {
+  2059: 111837230, 2061: 105000000, 2064: 111837230,
+  2067: 105000000, 2068: 105000000, 2073: 106511650,
+};
+const swamp = {
+  2063: 124866260, 2065: 110250000, 2066: 110250000,
+  2070: 113514790, 2071: 111825000, 2074: 113514790,
+};
+const south = {
+  ...swamp, 2059: 111837230, 2062: 123020950, 2064: 111837230, 2073: 106511650,
+};
+const mire = {
+  ...swamp, 2118: 111903750, 2121: 115217510, 2122: 113502370,
+  2123: 126739250, 2124: 111903750, 2125: 115217510,
+};
+function halfDamage(hps) {
+  return Object.fromEntries(Object.entries(hps).map(([id,hp]) => [id, field(hp, 0.5)]));
+}
+const phaseHp = field(1_000_000_000);
+const passEnemies = {2211: phaseHp, 2216: phaseHp, 2246: phaseHp, 2242: phaseHp};
+const ruinEnemies = {2212: phaseHp, 2214: phaseHp};
+const enemyStats = {
+  605: {2210: phaseHp, 2215: phaseHp, 2241: phaseHp, 2245: phaseHp},
+  607: passEnemies,
+  608: passEnemies,
+  721: {2209: phaseHp, 2213: phaseHp, 2240: phaseHp, 2244: phaseHp},
+  723: ruinEnemies,
+  724: ruinEnemies,
+  796: {
+    1154: field(byLevel(1052,5501513,1073,5611649), 1),
+    1560: field(byLevel(1051,5415121,1074,5533681), 1),
+    958: field(byLevel(1063,6314498,1075,6384002), 1),
+    1561: field(byLevel(1050,5223601,1075,5348161), 1),
+    1562: field(byLevel(1060,5812014,1072,5876852), 1),
+  },
+  824: {
+    583: field(byLevel(975,3969645,1000,4071135), 1),
+    1125: field(byLevel(980,4090263,999,4168743), 1),
+    574: field(byLevel(976,4307922,988,4360722), 1),
+    831: field(byLevel(981,4188041,988,4216438), 1),
+  },
+  825: {
+    643: field(byLevel(1001,4831871,1025,4947672), 1),
+    605: field(byLevel(1001,4767253,1024,4877457), 1),
+    689: field(byLevel(1000,4970210,1025,5094242), 1),
+  },
+  826: {
+    614: field(byLevel(1027,5200764,1050,5317286), 1),
+    652: field(byLevel(1025,4977005,1049,5093069), 1),
+    941: field(byLevel(1026,4941819,1048,5047389), 1),
+    880: field(byLevel(1025,4873059,1050,4991634), 1),
+  },
+  828: {
+    865: field(byLevel(900,1939603,925,1993459), 1),
+    850: field(byLevel(903,1957304,925,2004614), 1),
+    598: field(byLevel(903,1966869,925,2015002), 1),
+  },
+  829: {
+    607: field(byLevel(925,2840075,950,2916588), 1),
+    825: field(byLevel(926,2420419,950,2483469), 1),
+    578: field(byLevel(925,2223734,950,2283593), 1),
+  },
+  830: {
+    1152: field(byLevel(953,3913794,974,3999862), 1),
+    573: field(byLevel(954,3837988,975,3922281), 1),
+    1091: field(byLevel(965,4049901,971,4075681), 1),
+  },
+  874: {
+    1613: field(byLevel(1100,5651641,1125,5779621), 1),
+    1618: field(byLevel(1100,5507101,1125,5632201), 1),
+  },
+  875: {
+    1620: field(byLevel(1128,6245833,1149,6361657), 1),
+    1619: field(byLevel(1125,6176401,1148,6302161), 1),
+    1621: field(byLevel(1125,6374281,1150,6515521), 1),
+  },
+  881: {
+    1644: field(byLevel(1201,7600563,1250,7910043), 1),
+    1645: field(byLevel(1200,7731363,1250,8052963), 1),
+    1647: field(byLevel(1200,7260289,1250,7561633), 1),
+    1648: field(byLevel(1201,7731751,1249,8040079), 1),
+    1658: field(byLevel(1201,7340462,1247,7619762), 1),
+  },
+  1015: {
+    1926: field(byLevel(1150,6128705,1199,6390659), 1),
+    1928: field(byLevel(1150,5558080,1198,5788480), 1),
+    1929: field(byLevel(1150,5756422,1200,6005272), 1),
+    1930: field(byLevel(1154,5574427,1199,5789777), 1),
+    1927: field(byLevel(1150,6613810,1199,6895764), 1),
+  },
+  1016: {
+    1932: field(byLevel(1201,6917402,1247,7182002), 1),
+    1935: field(byLevel(1229,6492752,1237,6534752), 1),
+  },
+  1024: {
+    1959: field(byLevel(1290,8047780,1296,8085268), 1),
+    1957: field(byLevel(1260,6449041,1298,6642809), 1),
+    563: field(byLevel(1251,7354957,1291,7589565), 1),
+    568: field(byLevel(1251,7450323,1294,7706614), 1),
+    1793: field(byLevel(1250,7649860,1298,7943159), 1),
+  },
+  1007: {
+    1883: field(150000000, 5), 1884: field(24000000, 10), 1885: field(40000000, 8),
+    1886: field(58800000, 8), 1889: field(byLevel(1252,24902810,1283,25519410)),
+    1891: field(byLevel(1260,52176012,1285,53212812)),
+  },
+  1008: {
+    1882: field(byLevel(1307,60202508,1349,62130008)), 1883: field(150000000),
+    1884: field(40000000, 5), 1885: field(56000000, 4.5), 1886: field(60000000, 4),
+    1888: field(byLevel(1300,51343380,1350,53315460)),
+    1889: field(byLevel(1303,38876115,1350,40276815), 5),
+    1890: field(byLevel(1310,126625100,1350,130475100)),
+    1891: field(byLevel(1300,44856010,1350,46576010), 4),
+  },
+  1009: {
+    1882: field(byLevel(1355,65747758,1398,67825458)),
+    1884: field(77600000, 2), 1886: field(116400000, 1),
+    1887: field(byLevel(1350,74623850,1397,77222402), 2),
+    1888: field(byLevel(1356,91635236,1397,94401692), 1),
+    1889: field(byLevel(1353,71044010,1391,73038794)),
+    1891: field(byLevel(1350,81973778,1397,84817938)),
+  },
+  1025: {
+    1882: field(byLevel(1401,70877259,1449,73304009), 2),
+    1884: field(82400000, 2), 1885: field(90400000, 1.5), 1886: field(128400000, 1),
+    1889: field(byLevel(1404,82674138,1450,85380402), 2),
+    1891: field(byLevel(1409,102712342,1450,105684502), 1),
+    1964: field(byLevel(1405,181550579,1442,186331271), 1),
+    1965: field(byLevel(1421,83815287,1447,85348849), 2),
+  },
+  1026: {
+    1882: field(byLevel(1451,64770008,1500,66937508), 2),
+    1884: field(86400000, 2), 1885: field(93600000, 1.5), 1886: field(132000000, 1),
+    1887: field(byLevel(1455,83190553,1498,85646578), 2),
+    1888: field(byLevel(1452,102491892,1494,105454548), 1),
+    1960: field(byLevel(1451,78866460,1498,81421200), 2),
+    1961: field(byLevel(1451,186683546,1479,190286145)),
+    1965: field(byLevel(1453,86872797,1497,89503326), 2),
+  },
+  1027: {
+    1884: field(90400000, 2), 1885: field(97600000, 1.5), 1886: field(135600000, 1),
+    1960: field(byLevel(1504,89316265,1549,91988670), 2),
+    1965: field(byLevel(1505,90890700,1536,92762700), 2),
+  },
+  1083: halfDamage(north), 1084: halfDamage(north),
+  1085: halfDamage(south), 1086: halfDamage(south),
+  1093: halfDamage({...mire, 2131: byLevel(1676,113880290,1725,113890890)}),
+  1094: halfDamage({...mire, 2131: byLevel(1676,113880290,1725,113890890)}),
+  1095: halfDamage({...mire, 2136: byLevel(1726,115593810,1754,115599910)}),
+  1096: halfDamage({...mire, 2136: byLevel(1726,115593810,1754,115599910)}),
+  1097: halfDamage({2161:120856050, 2163:122582560, 2164:122668880, 2165:122668880, 2166:124434910, 2167:124434910}),
+  1098: halfDamage({2161:130524534, 2162:134389700, 2163:132389165, 2164:132482390, 2165:132482390}),
+  1099: halfDamage({2166:139367099, 2167:139367099, 2169:140431340, 2170:140131340}),
+};
+
+function effectiveCut(profile, fallback) {
+  return profile?.factor == null ? fallback ?? 0 : 100 - profile.factor * 100;
+}
+
+export function getMapMonsterModifier(mapId, monsterId) {
   const id = Number(mapId);
   const override = resolveModifier(id);
   if (!override) return IDENTITY_MODIFIER;
+  const profile = override.enemies?.[monsterId];
   return {
+    ...(override.enemies ? { enemies: override.enemies } : {}),
     hpMul:   override.hpMul   ?? 1.0,
     atkMul:  override.atkMul  ?? 1.0,
     defMul:  override.defMul  ?? 1.0,
     statMul: override.statMul ?? 1.0,
-    damageCutPct: override.damageCutPct ?? 0,
+    damageCutPct: effectiveCut(profile, override.damageCutPct),
     resAdd: {
       fire:  override.resAdd?.fire  ?? 0,
       water: override.resAdd?.water ?? 0,
@@ -80,9 +250,13 @@ export function applyMapSubInfoToMonster(rawMonster, subInfo) {
 export function applyMapMonsterModifier(rawMonster, modifier) {
   if (!rawMonster) return null;
   const m = modifier || IDENTITY_MODIFIER;
+  const profile = m.enemies?.[rawMonster.id];
+  const hp = typeof profile?.hp === 'function'
+    ? (Number.isFinite(rawMonster.lvApplied) ? profile.hp(rawMonster.lvApplied) : null)
+    : profile?.hp;
   return {
     ...rawMonster,
-    defaultHp: Math.round(rawMonster.defaultHp * m.hpMul),
+    defaultHp: hp ?? Math.round(rawMonster.defaultHp * m.hpMul),
     atcMin:    Math.round(rawMonster.atcMin    * m.atkMul),
     atcMax:    Math.round(rawMonster.atcMax    * m.atkMul),
     def:       Math.round(rawMonster.def       * m.defMul),
@@ -99,7 +273,7 @@ export function applyMapMonsterModifier(rawMonster, modifier) {
     earthRes:  rawMonster.earthRes + m.resAdd.earth,
     lightRes:  rawMonster.lightRes + m.resAdd.light,
     darkRes:   rawMonster.darkRes  + m.resAdd.dark,
-    damageCutPct: m.damageCutPct || 0,
+    damageCutPct: effectiveCut(profile, m.damageCutPct),
   };
 }
 
@@ -111,7 +285,9 @@ function resolveModifier(mapId, seen = new Set()) {
   const inherited = Number.isFinite(csvModifier?.inheritMapId)
     ? resolveModifier(csvModifier.inheritMapId, seen)
     : null;
-  return mergeModifier(inherited, mergeModifier(tableModifier, csvModifier));
+  const result = mergeModifier(inherited, mergeModifier(tableModifier, csvModifier));
+  const enemies = enemyStats[mapId] ?? inherited?.enemies;
+  return result && enemies ? { ...result, enemies } : result;
 }
 
 function mergeModifier(base, csv) {
