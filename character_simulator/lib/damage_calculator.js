@@ -3,6 +3,23 @@ import { magicHitChancePercent, thirstMagicBonusPercent } from './set_op_bonus.j
 import { renderDamageUnits } from './hunt95.js';
 
 const displayPhysical = {
+  150:[0,250], 152:[0,200], 153:[500,250], 154:[0,600], 158:[200,20],
+  167:[500,400], 172:[150,200], 173:[350,500], 174:[50,1000],
+  1826:[2930,600], 1827:[980,200], 1828:[1725,250], 1833:[2460,400], 1834:[4950,1000],
+  175:[0,200], 177:[1000,300], 178:[200,350], 179:[200,200], 180:[30,350],
+  182:[0,350], 183:[0,300], 184:[0,300], 185:[200,500], 186:[0,500],
+  188:[150,300], 189:[0,0], 193:[0,350], 196:[2000,300], 199:[5000,1000],
+  1839:[2015,350], 1840:[1180,200], 1841:[1915,350], 1842:[2250,500],
+  1843:[0,300], 1844:[1470,300], 1845:[8400,1000], 1846:[1670,300],
+  300:[0,200], 301:[100,300], 302:[0,300], 303:[300,400], 304:[50,1000],
+  310:[0,300], 311:[50,400], 312:[-100,400], 313:[300,800], 314:[400,800],
+  316:[0,0], 322:[0,0], 323:[0,0], 1205:[0,0], 1197:[2260,400], 1198:[4950,1000],
+  325:[0,250], 326:[100,200], 328:[300,400], 329:[500,600],
+  1209:[10800,200], 1210:[22600,400], 1211:[32000,600],
+  0:[0,200], 1:[0,200], 2:[100,400], 3:[100,300], 4:[0,400], 6:[0,300],
+  12:[500,350], 16:[1000,1000], 20:[150,400], 21:[250,300], 22:[330,200],
+  23:[-500,600], 24:[1000,1200], 1161:[2110,400], 1162:[2215,350],
+  1167:[1960,400], 1168:[2440,600],
   25:[0,250], 26:[5000,100], 28:[0,300], 29:[360,600], 31:[0,230],
   34:[0,250], 40:[0,300], 44:[1100,350],
   56:[0,200], 74:[0,250], 1229:[1225,250],
@@ -66,7 +83,54 @@ function lightSpell(passive, center, growth, spread = 0, pure = true) {
     range:n => [(center-spread)/10, (center+spread+2*growth*n)/10] };
 }
 
+function knightWind(center, growth, spread, spreadGrowth) {
+  return { attr:'wind', pure:true, range:n => {
+    const base = 10 * (center + growth*n);
+    const delta = spread + spreadGrowth*n;
+    return [(base-delta)/100, (base+delta)/100];
+  }};
+}
+
+
+const princessFlat = {316:[0,100], 322:[0,300], 323:[0,400], 1205:[19600,400]};
+
+
+const fistAttack = [
+  [1,2.5,3], [3,3,3.6], [6,4,4.8], [11,5,6], [16,6,7.2],
+  [21,7,8.4], [26,8,9.6], [31,9,10.8], [36,10,12], [41,12,14.4],
+  [46,13,15.6], [51,14,16.8], [56,15,18], [61,16,19.2], [66,17,20.4],
+  [71,19,22.8], [76,20,24], [81,21,25.2], [86,22,26.4], [91,23,27.6],
+  [96,24,28.8], [101,24.5,29.4], [111,25,30], [121,25.5,30.6], [131,26,31.2],
+  [141,26.7,32], [151,27,32.4], [161,27.5,33], [171,28,33.6], [181,29,34.8],
+  [191,30,36], [201,30.5,36.6], [216,31,37.2], [231,31.5,37.8], [246,32,38.4],
+  [261,32.5,39], [276,33,39.6], [291,34,40.8], [306,34.5,41.4], [321,35,42],
+  [336,35.5,42.6], [351,36,43.2], [366,36.5,43.8], [381,37,44.4], [396,37.5,45],
+  [411,38,45.6], [426,38.5,46.2], [441,39,46.8], [456,39.5,47.4], [471,40,48],
+  [486,40.5,48.6], [501,41,49.2], [521,41.3,49.6], [541,41.6,49.9], [561,41.9,50.3],
+  [581,42.2,50.6], [601,42.5,51], [621,42.8,51.4], [641,43.1,51.7], [661,43.4,52.1],
+  [681,43.7,52.4], [701,44,52.8], [731,44.2,53], [761,44.4,53.3], [791,44.6,53.5],
+  [821,44.8,53.8], [851,45,54], [881,45.2,54.2], [911,45.4,54.5], [941,45.6,54.7],
+  [971,45.8,55],
+];
+
 const displayMagic = {
+  160:spell('fire',50,30), 162:spell('fire',100,10,500), 163:spell('fire',300,50,1500),
+  1829:spell('fire',560,40,500), 1830:spell('fire',3250,50,1500),
+  1842:{ ...spell('fire',1800,50,2500), pure:false, singlePrecision:true },
+  1843:{ ...spell('fire',3000,40,2000), pure:false, singlePrecision:true },
+  302:{ ...spell('fire',300,100,500), pure:false, singlePrecision:true },
+  305:{ bottle:true, pure:true, singlePrecision:true, range:n => [2*n,3*n] },
+  309:{ ...spell('fire',50,50,200), bottle:true, singlePrecision:true },
+  1200:{ bottle:true, pure:true, singlePrecision:true, range:n => [93+7*n,142+8*n] },
+  1201:{ ...spell('fire',2500,50,200), bottle:true, singlePrecision:true },
+  339:lightSpell(null,10,50), 341:lightSpell(null,10,20),
+  345:spell('light',30,30,200), 347:lightSpell(null,150,25), 348:lightSpell(null,450,40),
+  1213:spell('light',4700,50,2500), 1216:spell('light',2405,25,2300),
+  1217:spell('light',3790,60,6500),
+  14:knightWind(400,45,0,50), 19:knightWind(750,70,0,100),
+  24:{ attr:'fire', range:n => [5+4*n,35+4*n] },
+  1163:knightWind(2305,45,2450,50), 1164:knightWind(2605,45,2450,50),
+  1166:knightWind(4180,70,4900,100),
   1802:maidSpell(20,20,100), 1804:maidSpell(150,70,500), 767:maidSpell(3580,70,500),
   1816:maidSpell(310,15,200,true), 769:maidSpell(3400,80,5000,true),
   1701:sorceressSpell(40,10,80), 1702:sorceressSpell(50,13,100),
@@ -121,7 +185,13 @@ const displayMagic = {
   1865: { attr:'wind', range:n => [139.5+2.5*n, 145.5+2.5*n] },
   28:   { attr:'wind', permille:n => 800+2*n },
   32:   { attr:'wind', permille:n => 500+2*n },
+  34:   { attr:'dark', permille:n => 500+2*n },
+  35:   { attr:'water', permille:n => 1400+4*n },
+  36:   { attr:'water', permille:n => 300+10*n },
   43:   { attr:'wind', permille:n => 399+n },
+  1175: { attr:'wind', permille:n => 598+2*n },
+  1176: { attr:'dark', permille:n => 598+2*n },
+  1179: { attr:'wind', permille:n => 449+n },
   1177: { attr:'water', permille:n => 790+10*n },
   1306: { attr:'fire', permille:n => 900+2*n },
   1318: { attr:'fire', permille:n => 547+3*n },
@@ -141,11 +211,16 @@ export function skillDisplayDamage(id, { level, min, max, strength, physical, kn
     ? [min+1, max+1] : null;
   if (coeff) {
     result.percent = Math.floor((10*coeff[0] + level*coeff[1])/100);
-    if (weapon && strength >= 0 && (id !== 1309 || characterLevel >= 1)) {
+    if (weapon && strength >= 0 && (![21,1309].includes(id) || characterLevel >= 1)) {
+      const basePercent = ({183:50, 186:80, 1843:197})[id] ?? 100;
       result.physical = weapon.map((w,index) => {
-        const flat = id === 1309 ? characterLevel * 150 :
+        const minBonus = id === 1826 && index === 0 ? 30 : 0;
+        const additive = princessFlat[id];
+        const flat = additive ? additive[0] + additive[1]*level :
+          id === 21 ? characterLevel * 200 :
+          id === 1309 ? characterLevel * 150 :
           id === 489 ? 1500 + (index === 0 ? 140 : 340)*level : 0;
-        return Math.floor(((w+weaponBonus) * (100+physical+result.percent) + flat) * (200+strength) / 200) / 100;
+        return Math.floor(((w+weaponBonus) * (basePercent+physical+result.percent+minBonus) + flat) * (200+strength) / 200) / 100;
       });
     }
   }
@@ -159,22 +234,21 @@ export function skillDisplayDamage(id, { level, min, max, strength, physical, kn
     const wizard = (id >= 50 && id <= 74) || (id >= 1221 && id <= 1231);
     const alchemist = (id >= 1325 && id <= 1349) || (id >= 878 && id <= 886);
     const musket = (id >= 1300 && id <= 1324) || (id >= 887 && id <= 895);
-    const tooltipBonus = (wizard || alchemist) && knowledge > 7126
+    const witch = (id >= 325 && id <= 349) || (id >= 1209 && id <= 1217);
+    const tooltipBonus = (wizard || alchemist || witch || magic.bottle) && knowledge > 7126
       ? Math.min(160, 150 + 2*Math.ceil((knowledge-7126)/400))
       : Math.round(intBonus * 100);
     const bonus = magic.pure ? tooltipBonus : 100;
     const scaled = base.map(value => {
-      if (musket || alchemist || magic.passive || magic.singlePrecision) {
+      if (witch || magic.permille || musket || alchemist || magic.passive || magic.singlePrecision) {
         const gain = Math.fround(Math.fround(value * knowledge) * Math.fround(bonus / 20000));
         return Math.floor(Math.fround(value + gain));
       }
-      return magic.permille
-        ? Math.floor(Math.fround(value * (200+knowledge)) / 200)
-        : Math.floor(value * (20000+knowledge*bonus) / 20000);
+      return Math.floor(value * (20000+knowledge*bonus) / 20000);
     });
-    if (magic.passive) {
+    if (witch || magic.passive) {
       
-      if (lightPassiveLevel > 0) {
+      if (magic.passive && lightPassiveLevel > 0) {
         const perMille = magic.passive === 471 ? 200 + 4*lightPassiveLevel : 150 + 5*lightPassiveLevel;
         scaled[0] = Math.max(scaled[0], Math.floor(scaled[1] * Math.min(800, perMille) / 1000));
       }
@@ -905,8 +979,8 @@ export function createDamageCalculator({
     const label = attr === 'physical' ? '物理' : attrLabel(attr || 'magic');
     const repeat = Number.isInteger(hits) && hits > 1
       ? '<span class="dsi-repeat">×<b>' + hits + '</b></span>' : '';
-    const gem = attr === 'light' && [18,24].includes(currentJobId) ? 'dsi-gem dsi-light' :
-      attr === 'dark' && currentJobId === 20 ? 'dsi-gem dsi-sorceress' : 'dsi-gem';
+    const gem = attr === 'light' && [13,18,24].includes(currentJobId) ? 'dsi-gem dsi-light' :
+      attr === 'dark' && [1,20].includes(currentJobId) ? 'dsi-gem dsi-sorceress' : 'dsi-gem';
     return '<div class="dsi-hit"><span class="dsi-type"><span aria-hidden="true" class="' + gem + '" data-element="' +
       esc(attr || 'magic') + '">◆</span>' + esc(label) + 'ダメージ</span>' +
       '<span class="dsi-val">' + esc(value) + repeat + '</span></div>';
@@ -918,7 +992,19 @@ export function createDamageCalculator({
     if (skill.attackCountBySpeed && [1310,1311,887,889].includes(id)) {
       return { repeat:effectiveSkillAttackCount(skill, null, $('dmg-in-attackSpd')?.value) };
     }
-    if (id === 892) return { extra:3 };
+    if (id === 14 || id === 892) return { extra:3 };
+    if (id === 19) return { extra:1 };
+    if (id === 21) return { repeat:3 };
+    if (id === 1180) return { repeat:4 };
+    if (id === 179) return { repeat:Math.min(5, Math.floor(2 + level/10)) };
+    if (id === 183 || id === 186) return { extra:1 };
+    if (id === 1826) return { repeat:Math.min(5, Math.floor(3 + level/4)) };
+    if (id === 1827) return { repeat:6 };
+    if (id === 1828) return { repeat:Math.min(12, Math.round(6.9 + level/10)), extra:1 };
+    if (id === 314) return { repeat:Math.min(15, Math.round(1 + level/2)) };
+    if (id === 323 || id === 347) return { extra:2 };
+    if (id === 341) return { extra:1 };
+    if (id === 348 || id === 1217) return { repeat:Math.min(12, (id === 348 ? 1 : 6) + Math.floor(level/10)) };
     if (id === 453) return { repeat:Math.min(12, 5+Math.floor(level/10)), extra:2 };
     if (id === 462) return { extra:Math.min(11, 1+Math.floor(level/10)) };
     if (id === 464) return { extra:1 };
@@ -946,8 +1032,11 @@ export function createDamageCalculator({
   function displayMarkup(box, skill) {
     const id = skill.id;
     const phys = displayPhysical[id];
-    const magic = displayMagic[id];
     if (displayOverrides?.id !== id) displayOverrides = { id, values: {} };
+    const spec = displayMagic[id];
+    const ammo = lastEquipped?.__bottleAttr;
+    const bottleAttr = displayOverrides.bottle || ammo || 'fire';
+    const magic = spec?.bottle ? { ...spec, attr:bottleAttr } : spec;
     if (!phys && !magic) return '';
     const p = readPhysInputs();
     const m = readMagicInputs();
@@ -960,15 +1049,17 @@ export function createDamageCalculator({
         ['physical', '物理増加%', phys ? p.physDmgPct + barrelAttackPct(currentJobId) : m.weaponDmgPct]);
     }
     if (phys) fields.push(['strength', '力', p.str]);
-    if (id === 1309) fields.push(['characterLevel', 'キャラクターLv', Number($('ch-lv')?.value)]);
+    if ([21,1309].includes(id)) fields.push(['characterLevel', 'キャラクターLv', Number($('ch-lv')?.value)]);
     if (phys && currentJobId === 1) fields.push(['weaponBonus', '物理武器加算', 0]);
     if (magic) {
       const element = usesMixedDamage(skill) && magic.attr === 'wind'
         ? mixedWindEnhance()
         : Number(lastEquipped?.['attr' + capitalize(magic.attr)]) || 0;
       fields.push(['knowledge', '知識', m.int]);
+      const capped = magic.bottle || id === 302 || currentJobId === 13;
+      const common = capped ? Math.min(m.magicDmgPct, 400 + (Number(lastEquipped?.magicEnhanceCapBonus) || 0)) : m.magicDmgPct;
       if (!magic.granted) fields.push(['enhance', attrLabel(magic.attr) + '＋魔法強化%',
-        m.magicDmgPct + element + (id === 492 ? 0 : m.alchemyLv * 2)]);
+        common + element + (id === 492 || id === 302 ? 0 : m.alchemyLv * 2)]);
       if (magic.purification) {
         const learned = Number(getPurificationLevel?.()) || 0;
         const active = learned && $('damage-auto-sync')?.checked;
@@ -988,7 +1079,7 @@ export function createDamageCalculator({
     function output() {
       const values = Object.fromEntries(fields.map(([key,,fallback]) => [key, overrides[key] ?? fallback]));
       if (!Number.isInteger(values.level) || values.level < 1 || values.min > values.max ||
-          (id === 1309 && (!Number.isInteger(values.characterLevel) || values.characterLevel < 1)) ||
+          ([21,1309].includes(id) && (!Number.isInteger(values.characterLevel) || values.characterLevel < 1)) ||
           Object.values(values).some(v => !Number.isFinite(v) || v < 0)) return '表記用の数値を確認してください。';
       const result = skillDisplayDamage(id, values, calcIntBonus(values.knowledge));
       const row = (label, text) => '<div class="dsi-row"><span class="dsi-key">' + label +
@@ -1004,11 +1095,18 @@ export function createDamageCalculator({
         (onHit || (magic ? damageLine(magic.attr, result.magic ? range(result.magic) : '武器攻撃力を入力', result.magic && repeat) : '')) +
         (result.secondMagic ? damageLine(magic.second, range(result.secondMagic)) : '') +
         (extra > 0 ? row(id === 462 ? 'ビット付着時の追加打撃' : '追加打撃', extra + '回') : '') +
-        (phys && id !== 489 && id !== 496 ? row('物理倍率', '(' + (result.percent >= 0 ? '+' : '') + result.percent + '%)') : '');
+        (phys && !princessFlat[id] && id !== 189 && id !== 489 && id !== 496 ? row('物理倍率', '(' + (result.percent >= 0 ? '+' : '') + result.percent + '%)') : '');
     }
 
     
     box.oninput = ({target}) => {
+      if (spec?.bottle && target.matches('[data-bottle-attr]')) {
+        displayOverrides.bottle = target.value;
+        delete overrides.enhance;
+        box.querySelector('[data-display-skill]').outerHTML = displayMarkup(box, skill);
+        box.querySelector('[data-bottle-attr]').focus({preventScroll:true});
+        return;
+      }
       const key = target.dataset.displayInput;
       if (!key) return;
       if (!target.validity.valid) overrides[key] = NaN;
@@ -1016,10 +1114,15 @@ export function createDamageCalculator({
       else overrides[key] = target.valueAsNumber;
       box.querySelector('.dsi-values').innerHTML = output();
     };
+    const bottleSelect = spec?.bottle ? '<label class="dsi-row"><span class="dsi-key">ボトル属性</span><select class="sim-character-select" data-bottle-attr>' +
+      ['', 'fire', 'water', 'earth'].map(attr => '<option value="' + attr + '"' +
+        (attr === (displayOverrides.bottle || '') ? ' selected' : '') + '>' +
+        (attr ? attrLabel(attr) : ammo ? '装備（' + attrLabel(ammo) + '）' : '指定なし（炎）') + '</option>').join('') +
+      '</select></label>' : '';
     const open = box.querySelector?.('[data-display-skill="' + id + '"] details[open]');
     return '<div data-display-skill="' + id + '"><div class="dsi-values">' + output() +
       '</div><details' + (open ? ' open' : '') + '><summary>表記用の数値を調整</summary>' +
-      '<div class="damage-input-table">' + fields.map(([key, label, fallback]) =>
+      '<div class="damage-input-table">' + bottleSelect + fields.map(([key, label, fallback]) =>
         '<label class="dsi-row"><span class="dsi-key">' + label +
         '</span><input type="number" step="1" min="' + (key === 'level' ? 1 : 0) +
         '" data-display-input="' + key + '" placeholder="' + fallback + '" value="' +
@@ -2541,6 +2644,12 @@ export function createDamageCalculator({
     
     lastEquipped = eq;
     displayWeapon = { weaponMin: abilities.atkBaseMin || 0, weaponMax: abilities.atkBaseMax || 0 };
+    if (Number(ch.job) === 11 && !abilities.weaponName) {
+      const level = Number(ch.realLv) || Number($('ch-lv')?.value) || 1;
+      const [,min,max] = fistAttack.findLast(([from]) => from <= level) || fistAttack[0];
+      displayWeapon.weaponMin += Math.round(min);
+      displayWeapon.weaponMax += Math.round(max);
+    }
     activeScrollEffects = new Map(scrolls.filter(({ def, count }) =>
       supportedScrollEffects.has(def.id) && count >= (def.id.startsWith('college_') ? 4 : 5))
       .map(({ def }) => [def.id, def.name]));
