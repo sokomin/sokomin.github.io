@@ -44,7 +44,7 @@
     name.append(cell("small", type, "comparison-secondary"));
     if (showCount) name.append(cell("small", `${countFormat.format(item.count)}件`, "comparison-secondary"));
     row.append(name);
-    const amounts = Object.values(item.cells).filter((value) => value.price && value.amount > 0).map((value) => value.amount);
+    const amounts = Object.values(item.cells).filter((value) => value.amount > 0).map((value) => value.amount);
     const max = Math.max(...amounts);
     for (const server of servers) {
       const value = item.cells[server];
@@ -53,10 +53,11 @@
       const mobileLabel = cell("span", server, "comparison-mobile-label");
       mobileLabel.setAttribute("aria-hidden", "true");
       td.append(mobileLabel);
-      if (value?.price) {
-        const link = cell("a", value.price, "comparison-price");
+      if (value?.amount > 0) {
+        const price = marketPrice.estimate(value.amount);
+        const link = cell("a", price, "comparison-price");
         link.href = `index.html?${new URLSearchParams({ server, item: `${server}||${item.key}` })}`;
-        link.setAttribute("aria-label", `${server} ${item.name} ${value.price}の相場推移`);
+        link.setAttribute("aria-label", `${server} ${item.name} ${price}の相場推移`);
         td.append(link);
         if (amounts.length > 1 && value.amount > 0) {
           const track = cell("span", "", "comparison-bar");

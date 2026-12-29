@@ -37,8 +37,7 @@
   }
   function priceText(price) {
     if (!price || !Number.isInteger(price.amount) || price.amount < 0) return "価格未取得";
-    const amount = price.amount.toLocaleString("ja-JP");
-    return amount + ({ ingot: "本", gold: "G" }[price.currency] || "（通貨未取得）");
+    return marketPrice.listing(price.amount, price.currency);
   }
   function badges(item) {
     const labels = [];

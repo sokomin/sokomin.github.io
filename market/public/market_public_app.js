@@ -368,12 +368,10 @@
     const spanY = maxY - minY || 1;
     const y = (value) => height - pad - (height - pad * 2) * ((value - minY) / spanY);
     const minTime = rows[0].time, maxTime = rows[rows.length - 1].time;
-    const scale = high >= 1e16 ? [1e16, "億本"] : high >= 1e12 ? [1e12, "万本"] : high >= 1e8 ? [1e8, "本"] : [1, "G"];
-    const digits = Math.min(16, Math.max(2, 1 - Math.floor(Math.log10(spanY / scale[0] / 4))));
-    const number = (value) => (value / scale[0]).toLocaleString("ja-JP", { maximumFractionDigits: digits });
-    const format = (value, fallback) => fallback || (value >= 1e8
-      ? `${(value / 1e8).toLocaleString("ja-JP", { maximumFractionDigits: 4 })}本`
-      : `${value.toLocaleString("ja-JP", { maximumFractionDigits: 4 })}G`);
+    const scale = [1e8, "本"];
+    const digits = Math.min(20, Math.max(4, 2 + Math.floor(Math.log10(high / spanY))));
+    const number = value => marketPrice.estimate(value, digits).slice(0, -1);
+    const format = value => marketPrice.estimate(value);
     const grid = Array.from({ length: 5 }, (_, index) => {
       const value = minY + spanY * index / 4;
       const label = number(value);
@@ -508,16 +506,7 @@
       }[ch]));
     }
 
-    function priceText(gold, fallback) {
-      if (fallback) return fallback;
-      const n = Number(gold || 0);
-      if (!Number.isFinite(n) || n <= 0) return "";
-      if (n >= 100000000) {
-        const ingot = n / 100000000;
-        return `${yen.format(Math.round(ingot * 10) / 10)}本`;
-      }
-      return `${yen.format(Math.round(n))}G`;
-    }
+    const priceText = gold => marketPrice.estimate(gold);
 
     function interactiveMode() {
       return urlState.hasItem() || state.favoritesOnly || Boolean(state.query) || Boolean(state.changeMetric) || state.category !== "all" || state.recent !== "all" || state.sort !== "count" || state.server === GOLD_SERVER;

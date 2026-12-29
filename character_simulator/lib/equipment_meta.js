@@ -32,6 +32,11 @@ export function updateEquipmentMetadata(inv, item, character, opts = {}) {
     return inv;
   }
 
+  if (Number(inv.itemId) === 4538 && !(character.rebirth >= 3)) {
+    inv.mismatchReason = '3次転生以上が必要です';
+    return inv;
+  }
+
   
   if (!checkKuroneConstraint(item, character)) {
     inv.jobMismatch    = true;

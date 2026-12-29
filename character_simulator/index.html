@@ -79,11 +79,11 @@
     "./lib/costume_slots.js": "./lib/costume_slots.js?v=d6a9251039fc",
     "./lib/costume_viewer.js": "./lib/costume_viewer.js?v=5d4cca9d0d2d",
     "./lib/creature_targets.js": "./lib/creature_targets.js?v=ef17e652bd45",
-    "./lib/damage_calculator.js": "./lib/damage_calculator.js?v=f87791dcfe8a",
+    "./lib/damage_calculator.js": "./lib/damage_calculator.js?v=c568e6c5f780",
     "./lib/data_loader.js": "./lib/data_loader.js?v=f92132dd4429",
     "./lib/dragon_blessing.js": "./lib/dragon_blessing.js?v=3287b70882d0",
     "./lib/equipment_image_import.js": "./lib/equipment_image_import.js?v=2c1cd8dbda59",
-    "./lib/equipment_meta.js": "./lib/equipment_meta.js?v=a999caf2ebfc",
+    "./lib/equipment_meta.js": "./lib/equipment_meta.js?v=3106ecde0ed6",
     "./lib/equipment_optimizer.js": "./lib/equipment_optimizer.js?v=92f605dc34ac",
     "./lib/equipment_presets.js": "./lib/equipment_presets.js?v=ee1ecd0d84cd",
     "./lib/excel_report.js": "./lib/excel_report.js?v=8f21da9d3777",
@@ -162,7 +162,7 @@
   <link rel="modulepreload" href="./lib/market_shop_search_ui.js?v=54ca9dd0f829" fetchpriority="low">
   <link rel="modulepreload" href="./lib/market_shop_search.js?v=0680594ed8de" fetchpriority="low">
   <link rel="modulepreload" href="./lib/market_shop_date_range.js?v=86803ce1cbb6" fetchpriority="low">
-  <link rel="modulepreload" href="./lib/damage_calculator.js?v=f87791dcfe8a" fetchpriority="low">
+  <link rel="modulepreload" href="./lib/damage_calculator.js?v=c568e6c5f780" fetchpriority="low">
   <link rel="modulepreload" href="./lib/data_loader.js?v=f92132dd4429" fetchpriority="low">
   <link rel="modulepreload" href="./lib/item_ui.js?v=390e11b8fcec" fetchpriority="low">
   <link rel="modulepreload" href="./lib/item_api.js?v=5067b0be3ff5" fetchpriority="low">
@@ -180,7 +180,7 @@
   <link rel="modulepreload" href="./lib/op_text_formatter.js?v=30757c15e033" fetchpriority="low">
   <link rel="modulepreload" href="./lib/incused_equipment.js?v=af289ce1e161" fetchpriority="low">
   <link rel="modulepreload" href="./lib/absorption.js?v=9bca7285149d" fetchpriority="low">
-  <link rel="modulepreload" href="./lib/equipment_meta.js?v=a999caf2ebfc" fetchpriority="low">
+  <link rel="modulepreload" href="./lib/equipment_meta.js?v=3106ecde0ed6" fetchpriority="low">
   <link rel="modulepreload" href="./lib/req_lv.js?v=e3738fb0f039" fetchpriority="low">
   <link rel="modulepreload" href="./lib/op_calc.js?v=49d41f227f97" fetchpriority="low">
   <link rel="modulepreload" href="./lib/npcop_enhancement.js?v=b38466e63747" fetchpriority="low">
@@ -1318,6 +1318,7 @@
                       <option value="bai_pet">旧梅・ペット (保存枠)</option>
                       <option value="chiku_pet">竹・ペット (775UMU+T知識太極)</option>
                       <option value="kago_a_2147">775ULT防具セット</option>
+                      <option value="tabia">タビアクート用</option>
                     </select>
                     <button id="btn-preset-load" title="装備一式をインベントリへ配布。補正値・OP・強化状態まで同じ装備は所持品を利用します">📤 装備を配布</button>
                     <button id="btn-preset-equip" title="梅セットを配布し、現在の装備を外して要求を満たす装備を装着。元の装備はインベントリに残ります">⚔ 配布＋装着</button>
@@ -4663,7 +4664,7 @@ function readCharacter() {
     readBaseStatInputs(),
     computeBaseStatFloor(jobId, realLv, loader),
   );
-  return newCharacter({
+  const character = newCharacter({
     lvRevision: supportSettings?.level() || 0,
     realLv,
     job: jobId,
@@ -4671,6 +4672,8 @@ function readCharacter() {
     stats: { base: baseStats },
     stones: stoneState,
   });
+  character.rebirth = Number($('ch-rebirth')?.value) || 0;
+  return character;
 }
 
 const POINTS_INITIAL_TOTAL = 90;
@@ -14845,6 +14848,15 @@ function builtinPresetItem(itemId, opKeys) {
 }
 
 const BUILTIN_PRESETS = {
+  tabia: {
+    inventory: [
+      { itemId: 4538 },
+      ...Array.from({ length: 3 }, () => ({
+        itemId: 10096, revisions: [5, 0, 0],
+        ops: Array.from({ length: 3 }, () => presetOp('conRatioHalf')),
+      })),
+    ],
+  },
   bai_phys: {
     saved: '2026-07-06T00:00:00',
     inventory: [
@@ -16096,6 +16108,7 @@ function refreshPresetControls() {
   $('preset-description').textContent = jobSet
     ? data.jobName + '：' + data.label + '。19枠の比較用装備。「強化する」でOP・Nx化・封印解放・解放変換・図案書・製錬を適用。Lv・素ステータス・スキルは変更しません。'
     : sel.value === 'kago_a_2147' ? '775ULT防具セットは配布専用です。「装備を配布」後、インベントリから装着してください。'
+    : sel.value === 'tabia' ? 'ソウルガード（3次転生以上）×1、皆既日食（健康比率上昇Lv2×3）×3。装着は手動です。'
     : '松・竹と旧梅の保存済みセットも利用できます。';
 }
 
@@ -16156,6 +16169,7 @@ async function runSelectedPreset(equip = false) {
   refreshPresetControls();
   try {
     const id = $('preset-select').value;
+    if (equip && id === 'tabia') return;
     const summary = loadPresetData(id);
     const data = summary?.count == null ? summary : await loadBrowser(PRESET_KEY_PREFIX + id);
     if (!data?.inventory?.length) { setPresetStatus('プリセット未保存'); return; }

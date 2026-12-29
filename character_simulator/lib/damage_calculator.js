@@ -2,6 +2,57 @@ import { skillDamageIssue, effectiveSkillAttackCount } from './ui_state_safety.j
 import { magicHitChancePercent, thirstMagicBonusPercent } from './set_op_bonus.js';
 import { renderDamageUnits } from './hunt95.js';
 
+const displayPhysical = {
+  25:[0,250], 26:[5000,100], 28:[0,300], 29:[360,600], 31:[0,230],
+  32:[2500,300], 37:[0,180], 38:[2000,300], 42:[0,350], 43:[0,300], 45:[0,200],
+  100:[0,200], 102:[150,600], 103:[3000,800], 121:[0,250],
+  400:[0,300], 406:[20,0], 1178:[14700,300],
+  1864:[23500,500], 1865:[15700,300], 1866:[3940,600], 1869:[17000,350],
+};
+
+
+const displayMagic = {
+  103:  { attr:'light', range:n => [13+6*n, 37+6*n] },
+  121:  { attr:'light', range:n => [2*n, 2*n+2] },
+  1254: { attr:'light', range:n => [292+8*n, 352+8*n], pure:true },
+  1864: { attr:'wind', range:n => [180+3*n, 220+3*n] },
+  1865: { attr:'wind', range:n => [139.5+2.5*n, 145.5+2.5*n] },
+  28:   { attr:'wind', permille:n => 800+2*n },
+  32:   { attr:'wind', permille:n => 500+2*n },
+  43:   { attr:'wind', permille:n => 399+n },
+  1177: { attr:'water', permille:n => 790+10*n },
+};
+
+export function skillDisplayDamage(id, { level, min, max, strength, physical, knowledge, enhance, weaponBonus = 0 }, intBonus) {
+  const coeff = displayPhysical[id];
+  const magic = displayMagic[id];
+  if ((!coeff && !magic) || !Number.isInteger(level) || level < 1) return null;
+  const result = {};
+  const weapon = min >= 0 && max >= min && max > 0 && Number.isFinite(physical)
+    ? [min+1, max+1] : null;
+  if (coeff) {
+    result.percent = Math.floor((10*coeff[0] + level*coeff[1])/100);
+    if (weapon && strength >= 0) {
+      result.physical = weapon.map(w =>
+        Math.floor((w+weaponBonus) * (200+strength) * (100+physical+result.percent) / 200) / 100);
+    }
+  }
+  if (magic && knowledge >= 0 && Number.isFinite(enhance) && (!magic.permille || weapon)) {
+
+    const base = magic.permille
+      ? weapon.map(w => Math.floor(w * (100+physical) * magic.permille(level) / 1000))
+      : magic.range(level).map(value => value * 100);
+    const bonus = magic.pure ? Math.round(intBonus * 100) : 100;
+    result.magic = base.map(value => {
+      const scaled = magic.permille
+        ? Math.floor(Math.fround(value * (200+knowledge)) / 200)
+        : Math.floor(value * (20000+knowledge*bonus) / 20000);
+      return Math.floor(scaled * (100+enhance) / 100) / 100;
+    });
+  }
+  return result;
+}
+
 export function createDamageCalculator({
   $, document, fetch, esc, Titles, TransSkill, IncomingDamageCalc,
   getCurrentMapDamageCutPct, getCurrentMapSubInfo, getHuntEnemy, clearHuntEnemy,
@@ -696,10 +747,75 @@ export function createDamageCalculator({
     }
   }
 
+  
+  let displayWeapon;
+  let displayOverrides;
+  function displayMarkup(box, skill) {
+    const id = skill.id;
+    const phys = displayPhysical[id];
+    const magic = displayMagic[id];
+    if (displayOverrides?.id !== id) displayOverrides = { id, values: {} };
+    if (!phys && !magic) return '';
+    const p = readPhysInputs();
+    const m = readMagicInputs();
+    const synced = $('damage-auto-sync')?.checked && displayWeapon;
+    const weapon = synced || (phys ? p : m);
+    const bonus = effectiveDebuffLevel(skill) - readDamageSkillLevel();
+    const fields = [['level', '表記SLv', skill.isAwake ? 1 + bonus : readDamageSkillLevel() + bonus]];
+    if (phys || magic?.permille) {
+      fields.push(['min', '武器最小', weapon.weaponMin], ['max', '武器最大', weapon.weaponMax],
+        ['physical', '物理増加%', phys ? p.physDmgPct : m.weaponDmgPct]);
+    }
+    if (phys) fields.push(['strength', '力', p.str]);
+    if (phys && currentJobId === 1) fields.push(['weaponBonus', '物理武器加算', 0]);
+    if (magic) {
+      const element = usesMixedDamage(skill) && magic.attr === 'wind'
+        ? mixedWindEnhance()
+        : Number(lastEquipped?.['attr' + capitalize(magic.attr)]) || 0;
+      fields.push(['knowledge', '知識', m.int],
+        ['enhance', attrLabel(magic.attr) + '＋魔法強化%', m.magicDmgPct + element + m.alchemyLv * 2]);
+    }
+
+    const overrides = displayOverrides.values;
+    function output() {
+      const values = Object.fromEntries(fields.map(([key,,fallback]) => [key, overrides[key] ?? fallback]));
+      if (!Number.isInteger(values.level) || values.level < 1 || values.min > values.max ||
+          Object.values(values).some(v => !Number.isFinite(v) || v < 0)) return '表記用の数値を確認してください。';
+      const result = skillDisplayDamage(id, values, calcIntBonus(values.knowledge));
+      const row = (label, text) => '<div class="dsi-row"><span class="dsi-key">' + label +
+        '</span><span class="dsi-val">' + text + '</span></div>';
+      const range = pair => pair.map(n => n.toLocaleString('ja-JP', {minimumFractionDigits:2, maximumFractionDigits:2})).join('～');
+      return row('ゲーム内表記', '推定値・SLv' + values.level) +
+        (phys ? row('物理', (result.physical ? range(result.physical) + ' ' : '') + '(+' + result.percent + '%)') : '') +
+        (magic ? row(attrLabel(magic.attr), result.magic ? range(result.magic) : '武器攻撃力を入力') : '');
+    }
+
+    
+    box.oninput = ({target}) => {
+      const key = target.dataset.displayInput;
+      if (!key) return;
+      if (!target.validity.valid) overrides[key] = NaN;
+      else if (target.value === '') delete overrides[key];
+      else overrides[key] = target.valueAsNumber;
+      box.querySelector('.dsi-values').innerHTML = output();
+    };
+    const open = box.querySelector?.('[data-display-skill="' + id + '"] details[open]');
+    return '<div data-display-skill="' + id + '"><div class="dsi-values">' + output() +
+      '</div><details' + (open ? ' open' : '') + '><summary>表記用の数値を調整</summary>' +
+      '<div class="damage-input-table">' + fields.map(([key, label, fallback]) =>
+        '<label class="dsi-row"><span class="dsi-key">' + label +
+        '</span><input type="number" step="1" min="' + (key === 'level' ? 1 : 0) +
+        '" data-display-input="' + key + '" placeholder="' + fallback + '" value="' +
+        (Number.isFinite(overrides[key]) ? overrides[key] : '') + '"></label>').join('') +
+      '</div></details></div>';
+  }
+
   function renderSkillInfo(skill, levelRow) {
     const box = $('damage-skill-info');
     if (!box) return;
+    box.oninput = null;
     if (!skill) {
+      displayOverrides = null;
       box.innerHTML = '<div class="damage-empty">スキルを選択してください。</div>';
       return;
     }
@@ -707,17 +823,18 @@ export function createDamageCalculator({
     const awakeBadge = skill.isAwake ? ' <span style="color:#ffd070; font-size:10px; border:1px solid #d99a2a; padding:0 4px; border-radius:2px;">覚醒</span>' : '';
     const lines = [
       `<div class="dsi-name">${iconHtml}<span>${esc(skill.name)}${awakeBadge}</span></div>`,
+      displayMarkup(box, skill),
       `<div class="dsi-row"><span class="dsi-key">難易度</span><span class="dsi-val">${esc(String(skill.difficulty ?? '—'))}</span></div>`,
       `<div class="dsi-row"><span class="dsi-key">前提</span><span class="dsi-val">${esc(skill.prerequisites || 'なし')}</span></div>`,
       `<div class="dsi-row"><span class="dsi-key">パワーアップ</span><span class="dsi-val">${esc(skill.powerup || '—')}</span></div>`,
     ];
     if (levelRow && typeof levelRow.physDmgPct === 'number') {
-      lines.push(`<div class="dsi-row"><span class="dsi-key">物理表記ダメ</span><span class="dsi-val">${fmtSignedPercent(levelRow.physDmgPct)}</span></div>`);
+      lines.push(`<div class="dsi-row"><span class="dsi-key">${displayPhysical[skill.id] ? '物理（表）' : '物理表記ダメ'}</span><span class="dsi-val">${fmtSignedPercent(levelRow.physDmgPct)}</span></div>`);
     }
     if (levelRow && typeof levelRow.magicDmgMin === 'number') {
       const element = targetAttribute(skill);
       const attr = element ? attrLabel(element) : '魔法';
-      lines.push(`<div class="dsi-row"><span class="dsi-key">${esc(attr)}表記ダメ</span><span class="dsi-val">${fmt(levelRow.magicDmgMin)} 〜 ${fmt(levelRow.magicDmgMax)}</span></div>`);
+      lines.push(`<div class="dsi-row"><span class="dsi-key">${esc(attr)}${displayMagic[skill.id] ? '（表）' : '表記ダメ'}</span><span class="dsi-val">${fmt(levelRow.magicDmgMin)} 〜 ${fmt(levelRow.magicDmgMax)}</span></div>`);
     }
     const musketSpec = musketSpecForSkill(skill);
     if (musketSpec) {
@@ -1316,6 +1433,10 @@ export function createDamageCalculator({
         node.classList.add('is-auto');
       }
     }
+  }
+
+  function mixedWindEnhance() {
+    return Math.min(Number($('dmg-in-mWindEnhance')?.value) || 0, 400 + (Number(lastEquipped?.attrWindCapBonus) || 0));
   }
 
   function calculateMagicComponent(skill, lvRow, attackCount, musketSpec, status=activeStatus) {
@@ -2174,6 +2295,7 @@ export function createDamageCalculator({
     const eq = finalStats.equipped || {};
     
     lastEquipped = eq;
+    displayWeapon = { weaponMin: abilities.atkBaseMin || 0, weaponMax: abilities.atkBaseMax || 0 };
     activeScrollEffects = new Map(scrolls.filter(({ def, count }) =>
       supportedScrollEffects.has(def.id) && count >= (def.id.startsWith('college_') ? 4 : 5))
       .map(({ def }) => [def.id, def.name]));
@@ -2386,6 +2508,7 @@ export function createDamageCalculator({
   }
 
   async function setState(state, preparedDb) {
+    displayOverrides = null;
     if (!state) return; 
     init({ loadSkills: false });
     restoreDebuffs(state.debuffs);

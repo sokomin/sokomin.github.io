@@ -379,15 +379,57 @@
       }
     }
   </style>
-<style>
-    [hidden] { display: none !important; }
-    .market-controls label:has(#marketFavoritesOnly) { display: flex; align-items: center; gap: 6px; align-self: center; }
-    .market-controls #marketFavoritesOnly { width: auto; height: auto; margin: 0; padding: 0; }
-    .market-app button[data-market-favorite] { border: 1px solid #b7b7b7; border-radius: 4px; background: #fff; color: #176b4a; cursor: pointer; min-width: 30px; min-height: 28px; font: inherit; }
-    .market-app button[data-market-favorite][aria-pressed="true"] { background: #e4f2ee; }
-    .market-table-wrap table#table10 th:first-child, .market-table-wrap table#table10 td:first-child { min-width: 220px; max-width: 280px; overflow-wrap: anywhere; }
-    .market-app button:focus-visible, .market-controls input:focus-visible, .market-controls select:focus-visible { outline: 2px solid #176b4a; outline-offset: 2px; }
-    .market-row { cursor: pointer; }
+  <style>
+    [hidden] {
+      display: none !important;
+    }
+
+    .market-controls label:has(#marketFavoritesOnly) {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      align-self: center;
+    }
+
+    .market-controls #marketFavoritesOnly {
+      width: auto;
+      height: auto;
+      margin: 0;
+      padding: 0;
+    }
+
+    .market-app button[data-market-favorite] {
+      border: 1px solid #b7b7b7;
+      border-radius: 4px;
+      background: #fff;
+      color: #176b4a;
+      cursor: pointer;
+      min-width: 30px;
+      min-height: 28px;
+      font: inherit;
+    }
+
+    .market-app button[data-market-favorite][aria-pressed="true"] {
+      background: #e4f2ee;
+    }
+
+    .market-table-wrap table#table10 th:first-child,
+    .market-table-wrap table#table10 td:first-child {
+      min-width: 220px;
+      max-width: 280px;
+      overflow-wrap: anywhere;
+    }
+
+    .market-app button:focus-visible,
+    .market-controls input:focus-visible,
+    .market-controls select:focus-visible {
+      outline: 2px solid #176b4a;
+      outline-offset: 2px;
+    }
+
+    .market-row {
+      cursor: pointer;
+    }
   </style>
   <title>RED STONE 相場情報 赤石の民衆</title>
   <meta name="description" content="RED STONE の露店と叫びから、アイテム相場と価格推移を確認するページです。" />
@@ -416,8 +458,8 @@
             <i class="material-icons">search</i>
           </label>
           <div class="mdl-textfield__expandable-holder">
-            <input placeholder="サイト内検索(Enterで実行)" class="mdl-textfield__input" type="text"
-              onkeypress="enter();" id="search-field" />
+            <input placeholder="サイト内検索(Enterで実行)" class="mdl-textfield__input" type="text" onkeypress="enter();"
+              id="search-field" />
           </div>
         </div>
         <!-- Navigation -->
@@ -508,20 +550,49 @@
         <div class="market-app">
           <a name="market-list"></a>
           <div class="market-controls">
-<label>アイテム<input id="marketSearch" type="search" placeholder="名前・オプションで検索"></label>
-<label>サーバー<select id="marketServer"></select></label>
-<label id="marketGoldSeasonControl" hidden>金鯖年<select id="marketGoldSeason"></select></label>
-<label>カテゴリ<select id="marketCategory"><option value="all">すべて</option><option value="equipment">武器・防具</option><option value="other">その他</option></select></label>
-<label>期間<select id="marketRecent"><option value="all">すべて</option><option value="recent">直近半年</option></select></label>
-<label>並び<select id="marketSort"><option value="count">件数順</option><option value="priceDesc">高い順</option><option value="priceAsc">安い順</option><option value="name">名前順</option><option value="change7Desc">7日 値上がり順</option><option value="change7Asc">7日 値下がり順</option></select></label>
-<label>変動率<select id="marketChangeMetric"><option value="">非表示</option><option value="reference_gold">参考（日次）</option><option value="market_gold">露店</option><option value="sell_gold">売り叫び</option><option value="buy_gold">買い叫び</option></select></label>
-<label>推移<select id="marketPeriodMode"><option value="daily">日次</option><option value="long">長期</option></select></label>
-<label>グラフ期間<select id="marketChartRange"><option value="7">7日</option><option value="30">30日</option><option value="183">半年</option><option value="all" selected>全期間</option></select></label>
-<button id="marketForceReload">再読込</button>
-<label style="display:inline-flex;align-items:center;gap:6px"><input id="marketFavoritesOnly" type="checkbox" style="min-width:0;width:auto;padding:0">お気に入りだけ</label>
-</div>
-<p id="marketLoadStatus" aria-live="polite"></p>
-<p id="marketFavoritesStatus" class="market-note" aria-live="polite"></p>
+            <label>アイテム<input id="marketSearch" type="search" placeholder="名前・オプションで検索"></label>
+            <label>サーバー<select id="marketServer"></select></label>
+            <label id="marketGoldSeasonControl" hidden>金鯖年<select id="marketGoldSeason"></select></label>
+            <label>カテゴリ<select id="marketCategory">
+                <option value="all">すべて</option>
+                <option value="equipment">武器・防具</option>
+                <option value="other">その他</option>
+              </select></label>
+            <label>期間<select id="marketRecent">
+                <option value="all">すべて</option>
+                <option value="recent">直近半年</option>
+              </select></label>
+            <label>並び<select id="marketSort">
+                <option value="count">件数順</option>
+                <option value="priceDesc">高い順</option>
+                <option value="priceAsc">安い順</option>
+                <option value="name">名前順</option>
+                <option value="change7Desc">7日 値上がり順</option>
+                <option value="change7Asc">7日 値下がり順</option>
+              </select></label>
+            <label>変動率<select id="marketChangeMetric">
+                <option value="">非表示</option>
+                <option value="reference_gold">参考（日次）</option>
+                <option value="market_gold">露店</option>
+                <option value="sell_gold">売り叫び</option>
+                <option value="buy_gold">買い叫び</option>
+              </select></label>
+            <label>推移<select id="marketPeriodMode">
+                <option value="daily">日次</option>
+                <option value="long">長期</option>
+              </select></label>
+            <label>グラフ期間<select id="marketChartRange">
+                <option value="7">7日</option>
+                <option value="30">30日</option>
+                <option value="183">半年</option>
+                <option value="all" selected>全期間</option>
+              </select></label>
+            <button id="marketForceReload">再読込</button>
+            <label style="display:inline-flex;align-items:center;gap:6px"><input id="marketFavoritesOnly"
+                type="checkbox" style="min-width:0;width:auto;padding:0">お気に入りだけ</label>
+          </div>
+          <p id="marketLoadStatus" aria-live="polite"></p>
+          <p id="marketFavoritesStatus" class="market-note" aria-live="polite"></p>
 
           <div class="market-layout">
             <section class="market-panel">
@@ -546,7 +617,8 @@
             <ul style="display:flex;flex-wrap:wrap;gap:8px 28px;margin:0;padding-left:20px;">
               <li><a href="compare.html">3サーバー相場比較</a></li>
               <li><a href="item-detail.html">販売アイテム詳細</a></li>
-              <li><a href="https://sokomin.github.io/sokomin_repository2024/market/2026/search.html">2026年の年間相場検索</a></li>
+              <li><a href="https://sokomin.github.io/sokomin_repository2024/market/2026/search.html">2026年の年間相場検索</a>
+              </li>
             </ul>
           </section>
 
@@ -554,18 +626,9 @@
           <section class="market-panel" style="margin-top:14px;">
             <h2>見方</h2>
             <div class="market-note">
-              <span class="color-image1">※叫び・露店価格をベースとした相場のため、実際の売買成立価格と異なる可能性があります。<br>
-              最新の情報はゲーム内で収集していただくようお願いします。</span><br>
-              <br>
-              「参考相場」は露店、売り叫び、買い叫びの中央値から計算しています。<br>
-              スタック可能アイテムは、露店の出品総額を個数で割った1個あたりの価格を参考相場にしています。<br>
-              叫び価格は発言上の取引単位が一定でないため、スタック可能アイテムの参考相場には混ぜていません。<br>
-              相場から著しく離れた露店情報は、参考相場を手動で補正する場合があります。<br>
-              Gold Experience は週ごと、その他のサーバは月ごとに推移をまとめています。<br>
-              長期推移では、前後の価格帯から孤立した極端値を除外しています。<br>
-              「集計件数」は相場計算に使った露店価格と叫び価格の件数です。<br>
-              1万Gold未満、10万本以上の価格と、前後の相場から大きく外れた単発の価格は集計から除外しています。<br>
-              古い価格は現在の相場とは差が出ることがあるため、長期変化を見るための値として確認してください。<br>
+              露店の出品額は出品者が自由に決められます。参考相場は推計値で、公定価格や成約額ではありません。1本＝1億ゴールドです。<br>
+              スタック可能な品の参考相場は1個あたりです。集計件数は露店と叫びの件数です。<br>
+              長期推移はGold Experienceでは週別、その他のサーバーでは月別です。古い価格は現在と異なる場合があります。
             </div>
           </section>
         </div>
@@ -587,6 +650,7 @@
       </div>
 
       <script src="public/progressive_market_loader.js"></script>
+      <script src="public/market_price.js"></script>
       <script src="public/market_public_app.js"></script>
       <script src="https://sokomin.github.io/material.min.js"></script>
     </div>
