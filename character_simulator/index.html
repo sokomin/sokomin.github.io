@@ -15,7 +15,7 @@
   <link rel="preload" as="style" href="https://sokomin.github.io/material.indigo-pink.min.css">
   <link rel="preload" as="style" href="../styles.css">
   <link rel="preload" as="style" href="./site-layout.css">
-  <link rel="preload" as="style" href="./simulator.css?v=8370f52e10aa">
+  <link rel="preload" as="style" href="./simulator.css?v=817407e0f703">
   <script>
     (() => {
       if (location.pathname === '/character_simulator/index.html') {
@@ -79,7 +79,7 @@
     "./lib/costume_slots.js": "./lib/costume_slots.js?v=d6a9251039fc",
     "./lib/costume_viewer.js": "./lib/costume_viewer.js?v=5d4cca9d0d2d",
     "./lib/creature_targets.js": "./lib/creature_targets.js?v=ef17e652bd45",
-    "./lib/damage_calculator.js": "./lib/damage_calculator.js?v=a163ebee7e28",
+    "./lib/damage_calculator.js": "./lib/damage_calculator.js?v=e0cbc4f8e954",
     "./lib/data_loader.js": "./lib/data_loader.js?v=f92132dd4429",
     "./lib/dragon_blessing.js": "./lib/dragon_blessing.js?v=ff037ae28758",
     "./lib/equipment_image_import.js": "./lib/equipment_image_import.js?v=2c1cd8dbda59",
@@ -162,7 +162,7 @@
   <link rel="modulepreload" href="./lib/market_shop_search_ui.js?v=54ca9dd0f829" fetchpriority="low">
   <link rel="modulepreload" href="./lib/market_shop_search.js?v=0680594ed8de" fetchpriority="low">
   <link rel="modulepreload" href="./lib/market_shop_date_range.js?v=86803ce1cbb6" fetchpriority="low">
-  <link rel="modulepreload" href="./lib/damage_calculator.js?v=a163ebee7e28" fetchpriority="low">
+  <link rel="modulepreload" href="./lib/damage_calculator.js?v=e0cbc4f8e954" fetchpriority="low">
   <link rel="modulepreload" href="./lib/data_loader.js?v=f92132dd4429" fetchpriority="low">
   <link rel="modulepreload" href="./lib/item_ui.js?v=390e11b8fcec" fetchpriority="low">
   <link rel="modulepreload" href="./lib/item_api.js?v=5067b0be3ff5" fetchpriority="low">
@@ -259,7 +259,7 @@
   <link rel="stylesheet" href="./site-layout.css">
   <script defer src="https://sokomin.github.io/material.min.js"></script>
 
-  <link rel="stylesheet" href="./simulator.css?v=8370f52e10aa">
+  <link rel="stylesheet" href="./simulator.css?v=817407e0f703">
 </head>
 <body>
 <div id="initial-spinner" role="status" aria-label="読み込み中"></div>
@@ -11892,6 +11892,7 @@ function handleSkillFrameMessage(event) {
       next.mq2Stat = previous.mq2Stat;
     }
     skillStates[msg.file] = next;
+    if (msg.file === 'opticalist' && [22,49].some(key => previous?.ids?.[key] !== next.ids?.[key])) DamageCalc.refresh();
     if (previous?.mq2 !== next.mq2) renderMq2();
     scheduleAutosave();
   }
@@ -18954,6 +18955,7 @@ function queueHuntReview() {
   });
 }
 const DamageCalc = createDamageCalculator({
+  getLightPassiveLevel: id => skillStates.opticalist?.ids?.[id === 471 ? 22 : 49] || 0,
   $, document, fetch, esc, Titles, TransSkill, IncomingDamageCalc,
   getCurrentMapDamageCutPct, getCurrentMapSubInfo,
   getHuntEnemy: () => huntEnemy, clearHuntEnemy: () => { huntEnemy = null; },
