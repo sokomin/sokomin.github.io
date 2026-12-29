@@ -4,14 +4,67 @@ import { renderDamageUnits } from './hunt95.js';
 
 const displayPhysical = {
   25:[0,250], 26:[5000,100], 28:[0,300], 29:[360,600], 31:[0,230],
+  34:[0,250], 40:[0,300], 44:[1100,350],
+  56:[0,200], 74:[0,250], 1229:[1225,250],
+  75:[0,200], 76:[100,400], 78:[0,400], 79:[0,350], 80:[0,150], 81:[0,150],
+  82:[100,200], 83:[150,200], 85:[200,400], 86:[0,200], 88:[500,400], 89:[0,500],
+  1233:[17150,350], 1235:[7350,150], 1241:[24600,400],
+  101:[50,400], 1245:[2955,600], 1246:[1965,400],
+  200:[0,250], 204:[0,300], 205:[0,400], 208:[0,250], 212:[10,200], 213:[0,800],
+  215:[100,200], 216:[0,200], 217:[0,400], 218:[0,300], 220:[0,100],
+  1876:[490,100], 1878:[980,200], 1882:[1960,400], 1883:[1470,300], 1884:[1080,200],
+  250:[0,400], 255:[0,250], 257:[0,500], 1930:[2450,500],
+  350:[0,200], 1903:[2750,500], 375:[0,250], 376:[0,100], 378:[0,800],
+  379:[0,600], 391:[0,200], 401:[1000,600], 402:[1000,300], 422:[40,200],
+  1173:[3300,600], 1175:[14700,300], 1176:[1225,250], 1179:[14700,300], 1180:[18250,350],
   32:[2500,300], 37:[0,180], 38:[2000,300], 42:[0,350], 43:[0,300], 45:[0,200],
   100:[0,200], 102:[150,600], 103:[3000,800], 121:[0,250],
   400:[0,300], 406:[20,0], 1178:[14700,300],
+  1292:[2020,400], 1293:[2000,400], 1294:[3300,600], 1296:[1960,400],
+  1353:[0,250], 1354:[130,200], 1355:[33,200], 1356:[360,600], 1357:[0,200],
+  1358:[0,400], 1359:[40,400], 1360:[60,400], 1361:[0,200], 1363:[40,300],
+  1371:[100,200], 1372:[100,300], 1373:[100,400],
   1864:[23500,500], 1865:[15700,300], 1866:[3940,600], 1869:[17000,350],
+  2048:[0,200], 2049:[0,200], 2050:[10,400], 2051:[10,300],
+  2055:[1000,200], 2056:[1000,400], 2057:[1000,1000], 2063:[0,200],
+  2082:[5900,1000], 2083:[1980,200], 2084:[2960,400],
 };
 
 
+function spell(attr, center, growth, spread = 0) {
+  return { attr, pure:true, range:n => {
+    const base = 10 * (center + growth*n);
+    return [(base-spread)/100, (base+spread)/100];
+  }};
+}
+
+
 const displayMagic = {
+  50:spell('fire',50,10,300), 51:spell('fire',100,10,600),
+  53:spell('fire',250,80,1200), 54:spell('fire',750,100,3000),
+  65:spell('earth',30,3),
+  1221:spell('fire',4170,70,3000), 1222:spell('fire',1150,50,600),
+  1223:spell('fire',4170,80,1200), 1227:spell('water',2550,50,250),
+  1226:{attr:'water', second:'earth', pure:true, range:n => [186+3*n,284+5*n]},
+  1230:{attr:'wind', pure:true, range:n => [59+n,157+3*n]},
+  1231:{attr:'wind', pure:true, range:n => [186+3*n,284+5*n]},
+  87:spell('fire',300,50,2000), 94:spell('fire',1000,60,3000),
+  1237:spell('fire',4060,50,2000), 1239:spell('fire',3940,60,3000),
+  201:spell('fire',40,10,200), 202:spell('water',40,10,200),
+  211:spell('light',0,30), 214:spell('water',50,40,300), 219:spell('fire',65,10,50),
+  221:spell('fire',300,50,1000), 222:spell('water',400,50,2000),
+  1879:spell('fire',555,10,50),
+  256:spell('wind',25,10,150), 259:spell('wind',110,65,200), 1927:spell('wind',4410,80,900),
+  285:spell('water',168,32,700), 289:spell('wind',675,15,4000), 291:spell('earth',530,30,300),
+  1942:spell('wind',1410,15,4000), 1944:spell('water',1736,32,700),
+  357:spell('dark',65,50,150), 365:spell('dark',25,20,50), 366:spell('dark',125,60,250),
+  368:spell('dark',30,20,100), 369:spell('dark',325,70,250),
+  1904:spell('dark',1005,20,50), 1905:spell('dark',3065,60,250),
+  1906:spell('dark',3755,70,250), 1909:spell('dark',2515,50,150),
+  382:spell('dark',100,20), 384:spell('dark',350,30), 385:spell('earth',150,50),
+  389:spell('earth',695,70,150), 1919:spell('earth',4125,70,150),
+  1920:spell('earth',2600,50),
+  120:spell('light',700,100,300), 1249:spell('light',1950,50,1000),
   103:  { attr:'light', range:n => [13+6*n, 37+6*n] },
   121:  { attr:'light', range:n => [2*n, 2*n+2] },
   1254: { attr:'light', range:n => [292+8*n, 352+8*n], pure:true },
@@ -23,7 +76,7 @@ const displayMagic = {
   1177: { attr:'water', permille:n => 790+10*n },
 };
 
-export function skillDisplayDamage(id, { level, min, max, strength, physical, knowledge, enhance, weaponBonus = 0 }, intBonus) {
+export function skillDisplayDamage(id, { level, min, max, strength, physical, knowledge, enhance, secondEnhance, weaponBonus = 0 }, intBonus) {
   const coeff = displayPhysical[id];
   const magic = displayMagic[id];
   if ((!coeff && !magic) || !Number.isInteger(level) || level < 1) return null;
@@ -41,14 +94,20 @@ export function skillDisplayDamage(id, { level, min, max, strength, physical, kn
 
     const base = magic.permille
       ? weapon.map(w => Math.floor(w * (100+physical) * magic.permille(level) / 1000))
-      : magic.range(level).map(value => value * 100);
-    const bonus = magic.pure ? Math.round(intBonus * 100) : 100;
-    result.magic = base.map(value => {
-      const scaled = magic.permille
+      : magic.range(level).map(value => Math.round(value * 100));
+
+    const wizard = (id >= 50 && id <= 74) || (id >= 1221 && id <= 1231);
+    const tooltipBonus = wizard && knowledge > 7126
+      ? Math.min(160, 150 + 2*Math.ceil((knowledge-7126)/400))
+      : Math.round(intBonus * 100);
+    const bonus = magic.pure ? tooltipBonus : 100;
+    const scaled = base.map(value =>
+      magic.permille
         ? Math.floor(Math.fround(value * (200+knowledge)) / 200)
-        : Math.floor(value * (20000+knowledge*bonus) / 20000);
-      return Math.floor(scaled * (100+enhance) / 100) / 100;
-    });
+        : Math.floor(value * (20000+knowledge*bonus) / 20000));
+    const apply = pct => scaled.map(value => Math.floor(value * (100+pct) / 100) / 100);
+    result.magic = apply(enhance);
+    if (magic.second && Number.isFinite(secondEnhance)) result.secondMagic = apply(secondEnhance);
   }
   return result;
 }
@@ -502,18 +561,20 @@ export function createDamageCalculator({
     const renderOpt = (sk, prefix) => {
       const musketSpec = musketSpecForKey(prefix + '_' + sk.id);
       const calculable = sk.hasPhysDmgPct || sk.hasMagicDmgRange || !!musketSpec;
+      const tooltipOnly = !calculable && (displayPhysical[sk.id] || displayMagic[sk.id]);
       const formulaOnly = !calculable && (sk.damageRows || []).some((r) => r.formula && r.kind !== 'modifier');
       let tag = '';
       const standalone = standaloneRate(sk) || specialOnly(sk.id);
       if (specialOnly(sk.id)) tag = ' [専用計算]';
       else if (standalone) tag = sk.id === 189 ? ' [発動時]' : ' [補正]';
+      else if (tooltipOnly) tag = ' [表記ダメ]';
       else if (!calculable) tag = formulaOnly ? ' [数式参照]' : ' [計算対象外]';
       else if (musketSpec) tag = ' [武器依存火魔法]';
       else if (sk.hasPhysDmgPct && sk.hasMagicDmgRange) tag = ' [物理+魔法]';
       else if (sk.hasMagicDmgRange) tag = ' [魔法' + (sk.magicAttr ? ' / ' + attrLabel(sk.magicAttr) : '') + ']';
       else if (sk.hasPhysDmgPct) tag = ' [物理]';
       const val = prefix + '_' + sk.id;
-      return `<option value="${val}"${calculable || formulaOnly || standalone ? '' : ' disabled'}>${esc(sk.name)}${tag}</option>`;
+      return `<option value="${val}"${calculable || tooltipOnly || formulaOnly || standalone ? '' : ' disabled'}>${esc(sk.name)}${tag}</option>`;
     };
     if (skillDb.normal && skillDb.normal.skills && skillDb.normal.skills.length) {
       parts.push('<optgroup label="通常スキル">');
@@ -750,6 +811,32 @@ export function createDamageCalculator({
   
   let displayWeapon;
   let displayOverrides;
+  function damageLine(attr, value, hits = 1) {
+    const label = attr === 'physical' ? '物理' : attrLabel(attr || 'magic');
+    const repeat = Number.isInteger(hits) && hits > 1
+      ? '<span class="dsi-repeat">×<b>' + hits + '</b></span>' : '';
+    return '<div class="dsi-hit"><span class="dsi-type"><span aria-hidden="true" class="dsi-gem" data-element="' +
+      esc(attr || 'magic') + '">◆</span>' + esc(label) + 'ダメージ</span>' +
+      '<span class="dsi-val">' + esc(value) + repeat + '</span></div>';
+  }
+
+
+  function tooltipHits(skill, level) {
+    const id = skill.id;
+    if (id === 2057) return { repeat:12 };
+    if (id === 2055 || id === 1909) return { extra:5 };
+    const tableLevel = skill.isAwake ? level - 1 : level;
+    if (id === 218) return { repeat:effectiveSkillAttackCount(skill, null, 0, tableLevel) };
+    if (id === 1355 || id === 1876) {
+      const count = interpolateAtLv(skill, Math.min(tableLevel, Math.max(...skill.levelKeys)))?.attackCount;
+      return { repeat:count };
+    }
+    if ([54,1221,1225,1359,1360].includes(id)) {
+      return { extra:interpolateAtLv(skill, tableLevel)?.attackCount - 1 };
+    }
+    return {};
+  }
+
   function displayMarkup(box, skill) {
     const id = skill.id;
     const phys = displayPhysical[id];
@@ -764,7 +851,7 @@ export function createDamageCalculator({
     const fields = [['level', '表記SLv', skill.isAwake ? 1 + bonus : readDamageSkillLevel() + bonus]];
     if (phys || magic?.permille) {
       fields.push(['min', '武器最小', weapon.weaponMin], ['max', '武器最大', weapon.weaponMax],
-        ['physical', '物理増加%', phys ? p.physDmgPct : m.weaponDmgPct]);
+        ['physical', '物理増加%', phys ? p.physDmgPct + barrelAttackPct(currentJobId) : m.weaponDmgPct]);
     }
     if (phys) fields.push(['strength', '力', p.str]);
     if (phys && currentJobId === 1) fields.push(['weaponBonus', '物理武器加算', 0]);
@@ -774,6 +861,8 @@ export function createDamageCalculator({
         : Number(lastEquipped?.['attr' + capitalize(magic.attr)]) || 0;
       fields.push(['knowledge', '知識', m.int],
         ['enhance', attrLabel(magic.attr) + '＋魔法強化%', m.magicDmgPct + element + m.alchemyLv * 2]);
+      if (magic.second) fields.push(['secondEnhance', attrLabel(magic.second) + '＋魔法強化%',
+        m.magicDmgPct + (Number(lastEquipped?.['attr' + capitalize(magic.second)]) || 0) + m.alchemyLv * 2]);
     }
 
     const overrides = displayOverrides.values;
@@ -784,10 +873,15 @@ export function createDamageCalculator({
       const result = skillDisplayDamage(id, values, calcIntBonus(values.knowledge));
       const row = (label, text) => '<div class="dsi-row"><span class="dsi-key">' + label +
         '</span><span class="dsi-val">' + text + '</span></div>';
-      const range = pair => pair.map(n => n.toLocaleString('ja-JP', {minimumFractionDigits:2, maximumFractionDigits:2})).join('～');
-      return row('ゲーム内表記', '推定値・SLv' + values.level) +
-        (phys ? row('物理', (result.physical ? range(result.physical) + ' ' : '') + '(+' + result.percent + '%)') : '') +
-        (magic ? row(attrLabel(magic.attr), result.magic ? range(result.magic) : '武器攻撃力を入力') : '');
+      const range = pair => (pair[0] === pair[1] ? [pair[0]] : pair)
+        .map(n => n.toLocaleString('ja-JP', {minimumFractionDigits:2, maximumFractionDigits:2})).join('～');
+      const {repeat, extra} = tooltipHits(skill, values.level);
+      return '<div class="dsi-caption">〈攻撃関連〉<span>表記ダメ</span><span>推定値・SLv' + values.level + '</span></div>' +
+        (phys ? damageLine('physical', result.physical ? range(result.physical) : '武器攻撃力を入力', result.physical && repeat) : '') +
+        (magic ? damageLine(magic.attr, result.magic ? range(result.magic) : '武器攻撃力を入力', result.magic && repeat) : '') +
+        (result.secondMagic ? damageLine(magic.second, range(result.secondMagic)) : '') +
+        (extra > 0 ? row('追加打撃', extra + '回') : '') +
+        (phys ? row('物理倍率', '(+' + result.percent + '%)') : '');
     }
 
     
@@ -820,7 +914,7 @@ export function createDamageCalculator({
       return;
     }
     const iconHtml = skill.icon ? `<img class="dsi-icon" src="${esc(skill.icon)}" alt="">` : '';
-    const awakeBadge = skill.isAwake ? ' <span style="color:#ffd070; font-size:10px; border:1px solid #d99a2a; padding:0 4px; border-radius:2px;">覚醒</span>' : '';
+    const awakeBadge = skill.isAwake && !/^[［\[][^\]］]*覚醒[\]］]/.test(skill.name) ? ' <span style="color:#ffd070; font-size:10px; border:1px solid #d99a2a; padding:0 4px; border-radius:2px;">覚醒</span>' : '';
     const lines = [
       `<div class="dsi-name">${iconHtml}<span>${esc(skill.name)}${awakeBadge}</span></div>`,
       displayMarkup(box, skill),
@@ -828,13 +922,19 @@ export function createDamageCalculator({
       `<div class="dsi-row"><span class="dsi-key">前提</span><span class="dsi-val">${esc(skill.prerequisites || 'なし')}</span></div>`,
       `<div class="dsi-row"><span class="dsi-key">パワーアップ</span><span class="dsi-val">${esc(skill.powerup || '—')}</span></div>`,
     ];
+    const effectiveLv = readDamageSkillLevel() + equipmentSkillBonus(skill);
+    if (levelRow && (typeof levelRow.physDmgPct === 'number' || typeof levelRow.magicDmgMin === 'number')) {
+      lines.push('<div class="dsi-caption">〈スキル表〉<span>Lv' + effectiveLv + '</span></div>');
+    }
     if (levelRow && typeof levelRow.physDmgPct === 'number') {
-      lines.push(`<div class="dsi-row"><span class="dsi-key">${displayPhysical[skill.id] ? '物理（表）' : '物理表記ダメ'}</span><span class="dsi-val">${fmtSignedPercent(levelRow.physDmgPct)}</span></div>`);
+      const pct = fmtSignedPercent(levelRow.physDmgPct);
+      lines.push(damageLine('physical', pct));
     }
     if (levelRow && typeof levelRow.magicDmgMin === 'number') {
       const element = targetAttribute(skill);
-      const attr = element ? attrLabel(element) : '魔法';
-      lines.push(`<div class="dsi-row"><span class="dsi-key">${esc(attr)}${displayMagic[skill.id] ? '（表）' : '表記ダメ'}</span><span class="dsi-val">${fmt(levelRow.magicDmgMin)} 〜 ${fmt(levelRow.magicDmgMax)}</span></div>`);
+      const range = [fmt(levelRow.magicDmgMin)];
+      if (Number.isFinite(levelRow.magicDmgMax) && levelRow.magicDmgMax !== levelRow.magicDmgMin) range.push(fmt(levelRow.magicDmgMax));
+      lines.push(damageLine(element, range.join('～')));
     }
     const musketSpec = musketSpecForSkill(skill);
     if (musketSpec) {
@@ -849,7 +949,6 @@ export function createDamageCalculator({
     if (levelRow && typeof levelRow.consumeCp === 'number') {
       lines.push(`<div class="dsi-row"><span class="dsi-key">消費CP</span><span class="dsi-val">${fmt(skillCpCost(levelRow.consumeCp))}</span></div>`);
     }
-    const effectiveLv = readDamageSkillLevel() + equipmentSkillBonus(skill);
     const standalone = standaloneRate(skill);
     if (standalone) {
       const { label, formula } = standalone;
@@ -891,12 +990,30 @@ export function createDamageCalculator({
     } else if (formulaLines.length) {
       lines.push(`<details><summary>スキル表の数式（Lv${effectiveLv}）</summary><p>Lvは装備補正込み。定数は増分0。追加・支援効果の式も表示します。総ダメージへの適用範囲は計算内訳を確認してください。</p><table><tbody>${formulaLines.join('')}</tbody></table></details>`);
     }
-    if (!standalone && !specialOnly(skill.id) && !skill.hasPhysDmgPct && !skill.hasMagicDmgRange && !musketSpec) {
+    if (!standalone && !specialOnly(skill.id) && !skill.hasPhysDmgPct && !skill.hasMagicDmgRange && !musketSpec &&
+        !displayPhysical[skill.id] && !displayMagic[skill.id]) {
       lines.push(`<div class="dsi-row"><span class="dsi-key dsi-na">注意</span><span class="dsi-val dsi-na">物理/魔法どちらのダメ表記も持たないため計算対象外です。</span></div>`);
+    }
+    
+    const editing = document?.activeElement?.closest?.('[data-display-skill="' + skill.id + '"]');
+    if (editing && box.contains(editing) && document.activeElement.matches('[data-display-input]')) {
+      const next = document.createElement('template');
+      next.innerHTML = lines.join('');
+      const panel = next.content.querySelector('[data-display-skill]');
+      if (panel) {
+        editing.querySelector('.dsi-values').innerHTML = panel.querySelector('.dsi-values').innerHTML;
+        for (const input of editing.querySelectorAll('[data-display-input]')) {
+          input.placeholder = panel.querySelector('[data-display-input="' + input.dataset.displayInput + '"]').placeholder;
+        }
+        while (editing.nextSibling) editing.nextSibling.remove();
+        while (panel.nextSibling) box.append(panel.nextSibling);
+        return;
+      }
     }
     box.innerHTML = lines.join('');
   }
 
+  
   const cannonShotIds = new Set([2048, 2049, 2050, 2051]);
   const cannonBarrelInput = 'dmg-in-cannonBarrelLv';
   const cannonAwakeningInput = 'dmg-in-cannonAwakening';
@@ -1677,9 +1794,14 @@ export function createDamageCalculator({
     const calculable = skill.hasPhysDmgPct || skill.hasMagicDmgRange || !!musketSpec;
     if (!calculable) {
       renderSkillInfo(skill, null);
+      if (displayPhysical[skill.id] || displayMagic[skill.id]) {
+        renderResults(null);
+        return;
+      }
       renderResults({ na: true, msg: '物理/魔法どちらのダメ表記も持たないため計算対象外です。' });
       return;
     }
+
 
     syncMusketWeaponMagicDefaults(skill, effectiveLv, false);
 
@@ -2173,7 +2295,7 @@ export function createDamageCalculator({
         ['力補正', (1 + inp.str / 200).toFixed(3) + ' 倍'],
         ['スキル表記ダメ%', fmtSignedPercent(r.skillPct)],
         ['物理ダメ% (合計)', fmtSignedPercent(inp.physDmgPct)],
-        ['skillMul (合算倍率)', ((100 + r.skillPct + inp.physDmgPct) / 100).toFixed(3) + ' 倍'],
+        ['合算倍率', ((100 + r.skillPct + inp.physDmgPct) / 100).toFixed(3) + ' 倍'],
         ['Mob防御 (減算)', fmtInt(inp.mobDef)],
         ['最終攻撃力 倍率', (1 + inp.finalAtkPct / 100).toFixed(3) + ' 倍'],
         ['vs型別 倍率', (1 + Math.min(inp.vsTypePct, 300) / 100).toFixed(3) + ' 倍'],
