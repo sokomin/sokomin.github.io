@@ -88,6 +88,52 @@
             .appraisal input, .appraisal select { font-size:16px; padding:6px 3px; }
             .appraisal #result { padding:10px; }
         }
+        .appraisal { max-width:1080px; }
+        .appraisal #workGrid { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(295px,1fr); gap:24px; align-items:start; }
+        .appraisal .entry { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px 18px; }
+        .appraisal .entry > * { grid-column:1/-1; }
+        .appraisal .entry .searchBase { margin:0; white-space:normal; }
+        .appraisal #matches { align-self:center; }
+        .appraisal #result { border:1px solid #bfa984; border-top:4px solid #8e3526; margin:12px 0; padding:16px; background:#fffbf2; }
+        .appraisal #price { display:block; font-size:32px; line-height:1.35; width:100%; font-variant-numeric:tabular-nums; }
+        .appraisal .headline { gap:2px; }
+        .appraisal .upGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px 12px; margin:10px 0; }
+        .appraisal #openedRows label { margin:6px 0; }
+        .appraisal .priceLine { border-top:1px solid #dbccb9; padding:7px 0; display:flex; flex-wrap:wrap; gap:5px; justify-content:space-between; }
+        .appraisal #sale { color:#644119; font-weight:bold; }
+        .appraisal #answer { position:sticky; top:6px; min-width:0; }
+        .appraisal #jumpPrice { display:none; }
+        .appraisal #levels { display:block; margin-top:4px; }
+        .appraisal .entry p:empty { display:none; }
+        .appraisal #detailLines { margin-top:8px; }
+        .appraisal #sampleNote { margin:0; font-size:13px; }
+        .appraisal #sampleNote summary { font-weight:normal; }
+        .appraisal #share { background:#793021; color:white; border-color:#793021; }
+        .appraisal #share:hover { background:#5d2116; }
+        .appraisal button, .appraisal input, .appraisal select { min-height:38px; border-radius:3px; }
+        .appraisal #workspace button:disabled { opacity:.55; cursor:default; }
+        .appraisal #workspace { overflow-wrap:anywhere; }
+        .appraisal #compare { margin-top:16px; }
+        .appraisal .entry label, .appraisal #workGrid > div { min-width:0; }
+        .appraisal #breakdownBody td { font-variant-numeric:tabular-nums; }
+        @media(min-width:880px) {
+            .appraisal .entry .searchBase { grid-area:1/1; display:block; }
+            .appraisal .entry #examples { grid-area:1/2; }
+            .appraisal .entry #baseSearch { display:block; max-width:none; margin-top:4px; }
+        }
+        @media(max-width:879px) {
+            .appraisal #workGrid { display:block; }
+            .appraisal #answer { position:static; }
+            .appraisal #jumpPrice { display:flex; justify-content:space-between; width:100%; margin-top:10px; color:#793021; font-weight:bold; padding:10px; }
+            .appraisal .slot { grid-template-columns:2.5em minmax(0,1fr) 5em 1.3em; }
+            .appraisal #price { font-size:28px; }
+        }
+        @media(max-width:480px) {
+            .appraisal .upGrid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+            .appraisal .setup { grid-template-columns:minmax(0,1fr) 5em; }
+            .appraisal #baseSearch { max-width:100%; }
+            .appraisal .searchBase { display:block; }
+        }
     </style>
 </head>
 <body>
@@ -154,7 +200,7 @@
                 <br>
                 <h1>非規格装備の価格鑑定</h1>
                 <div class="appraisal">
-<p class="intro">製錬なし・錬成枠未開放の装備が対象です。露店の出品価格の目安で、成約価格とは異なります。1本＝1億G。</p>
+<p class="intro">非規格OPを入力すると、素体と強化後の価格を比較できます。露店の出品価格の目安で、成約価格とは異なります。1本＝1億G。</p>
 <section class="entry" aria-label="鑑定する装備">
     <label class="searchBase">ベース検索<input type="search" id="baseSearch" placeholder="装備名・部位で絞り込み" disabled></label>
     <span id="matches" role="status" class="hint"></span>
@@ -163,19 +209,45 @@
         <label>ベース装備<select id="base"></select></label>
         <label>枠数<select id="count"></select></label>
     </div>
-    <p class="hint">少数＝この鯖で1〜2構成、出品なし＝0構成。どちらも同部位から推定します。</p>
     <p class="hint" id="source"></p>
-    <label>近い出品例から始める（任意）<select id="preset"></select></label>
-    <p class="hint">OPは同部位に出品例があり、3鯖で計5構成以上ある種類から選べます。</p>
+    <label id="examples">近い出品例から始める（任意）<select id="preset"></select></label>
+    <details id="sampleNote"><summary>構成数・選べるOPについて</summary>
+    <p class="hint">少数・出品なしは、製錬なし・錬成枠未開放の構成がこの鯖で2件以下・0件のベースです。</p>
+    <p class="hint">選べる非規格OPは、装備の部位によって異なります。</p>
+    </details>
     <p id="notice" role="status"></p>
     <button type="button" id="retry" hidden>再読み込み</button>
 </section>
 <div id="workspace" hidden>
+    <button type="button" id="jumpPrice"><span>鑑定結果を見る</span><span id="shortPrice"></span></button>
+    <div id="workGrid">
+    <div>
+    <h2>非規格OP</h2>
     <p>装備のOPと補正値を入力してください。順番は問いません。減少量も正の数で入力します。</p>
     <div id="slots"></div>
+<section id="enhancements">
+    <h2>強化・解放OP</h2>
+    <div class="upGrid">
+        <label>製錬<select id="forge"></select></label>
+        <label>称号の数<select id="titles"></select></label>
+        <label>うちULT<select id="ult"></select></label>
+        <label>異界強化<select id="realm"></select></label>
+        <label>魔力注入<select id="infusion"></select></label>
+        <label>解放済み<select id="opened"></select></label>
+    </div>
+    <div id="openedRows"></div>
+    <p class="hint">解放した枠は、変換後の効果を選びます。該当しない効果は「枠数のみ」で計算します。</p>
+    <button type="button" id="clearUp">強化だけを外す</button>
+</section>
+    </div>
+    <div id="answer">
     <section id="result" aria-live="polite">
         <div class="headline">推定出品価格 <strong id="price"></strong></div>
         <div id="band"></div>
+        <div class="priceLine"><span>強化なし</span><strong id="bare"></strong></div>
+        <div class="priceLine"><span>強化による差額</span><strong id="gain"></strong></div>
+        <p id="sale"></p>
+        <p id="ceiling" hidden>鑑定額の上限は10万本です。</p>
         <span id="confidence"></span>
         <span class="hint" id="levels">信頼度は中（最高）・低・参考の3段階です。</span>
         <details id="wideBand" hidden><summary>ばらつきが大きいため参考値です。幅を見る</summary><p id="wideValues"></p></details>
@@ -188,11 +260,16 @@
         <span id="copyState" role="status"></span>
     </div>
     <input type="text" id="shareUrl" readonly hidden aria-label="共有用URL">
+    </div>
+    </div>
     <details id="breakdown">
-        <summary>内訳を見る</summary>
+        <summary>強化の内訳と素体の参考計算</summary>
+        <div id="detailLines"></div>
+
         <p id="breakdownMessage"></p>
         <div id="breakdownBody">
-        <p>土台価格に各OPと組み合わせの倍率を掛けると推定価格になります。表示は丸めているため、掛け算の結果には丸めの差が出ます。</p>
+        <h2>従来式による素体の参考計算</h2>
+        <p>土台価格に各OPと組み合わせの倍率を掛けると従来式の参考価格になります。表示は丸めているため、掛け算の結果には丸めの差が出ます。</p>
         <table id="table10"><thead><tr><th>項目</th><th>価格・倍率</th></tr></thead><tbody id="factors"></tbody></table>
         <p id="pairEffect"></p>
         <p>倍率は出品の傾向です。1倍未満でも、そのOPが弱いとは限りません。ほかのOPや出品者の違いで、補正値を下げた方が推定価格が上がる場合もあります。</p>
@@ -206,16 +283,10 @@
         <p id="difference" aria-live="polite"></p>
     </details>
     <details id="method">
-        <summary>集計方法と読み方</summary>
-        <h2>価格の幅と信頼度</h2>
-        <p>同じベース・同じOP・同じ補正値の例がある場合は「中」、一致例がないときは「低」、別ベースや他鯖のOPを使う場合や観測範囲外は「参考」です。信頼度は出品例の近さを表します。出品価格と成約価格は異なるため、最高でも「中」としています。</p>
-        <p>検証時に推定と出品の高い方を低い方で割り、ずれを倍率にしました。鯖ごとに、小さい順で50％・70％・85％の位置の倍率を「中」「低」「参考」に使い、推定価格をその倍率で割った額から掛けた額までを表示します。個々の装備がその範囲で売れる確率を示すものではありません。</p>
-        <p id="score"></p>
-        <h2>ベース装備とOPの扱い</h2>
-        <p>同じ鯖・ベース・OP・補正値は別個体でも1構成とし、最後に見た出品価格を使います。上下2.5％の価格は各境界値に丸め、極端な値の影響を抑えます。</p>
-        <p>ベースが3構成未満の場合、OPと枠数の影響を除いた同部位の価格を使います。同じ装備Lvで対象鯖、次に3鯖の順で3構成以上を探し、足りなければ同部位の全Lvで同じ順に探します。鯖ごとの価格水準をそろえた後の中央値を土台にします。</p>
-        <p>価格を対数に変換して、値段の比率を推定します。例の少ない項目の影響を抑える方法（リッジ回帰）で、ベース・枠数・OP・補正値・ペアをまとめて計算します。同じ鯖で5構成未満のOPは鯖別中央値で価格をそろえた3鯖の倍率を参照します。</p>
-        <p>ペアは同じ鯖で両方が付いた例と、各OPが片方だけ付いた例がそれぞれ5構成以上の場合に使います。補正値と対数価格は直線関係と仮定し、範囲内の未出品値は内挿、範囲外は外挿します。観測幅を超えて範囲から離れる場合は価格を表示しません。</p>
+        <summary>鑑定結果の読み方</summary>
+        <p>「強化なし」は、同じ装備と非規格OPで強化をすべて外した場合の推定価格です。「強化による差額」は、入力した強化で推定価格がいくら変わるかを示します。</p>
+        <p>「信頼度」は出品例との近さを示します。強化を指定した場合は「参考」と表示します。</p>
+        <p>鑑定額と「目安の幅」の上限は10万本です。実際の取引価格はこの幅を外れることがあります。</p>
     </details>
 </div>
                 <p><a href="../market/index.html">露店相場</a>　｜　<a href="nonstandard-option-simulator.html">非規格OPの抽選シミュレーター</a></p>
@@ -235,7 +306,7 @@
 
 <script>
 'use strict';
-const links={"b": "appraisal-b.js?v=fef6bba1a8847a533b42143c136345f21b82993b92cdfe66ad3d4a4b9ee9948c", "s": "appraisal-s.js?v=399fa594eacded36c0ff53f751e5366cca6dede7c5f4af6a14a6f550d05dd0d4", "v": "appraisal-v.js?v=9c64257863ea0963c92672c7990a2bf68c8a296a02301aa80590de7cf9ab1aeb"}, data={};
+const links={"b": "appraisal-b.js?v=13500ab5476a61563235664a4c10de4f287ce375512e193f94f986c34954f935", "s": "appraisal-s.js?v=e53ebaed5ea985bcfcc5f58ce0925890509fcdb8d5c4a0e913753e8c8ec1e3f2", "v": "appraisal-v.js?v=e8e3f64e4c472f3394995db9e4f1c4b35e30d0cb53984114c1809fc20ba5bd52"}, data={};
 const el=id=>document.getElementById(id);
 // Keep display prices in units of 10,000 G, including sub-ingot estimates.
 const rounded=n=>n<1?Math.round(Number(n.toPrecision(2))*10000):Math.round(Number(n.toPrecision(2)))*10000;
@@ -255,6 +326,103 @@ function fill(node,items,value){
 }
 let m,baseId,group,options,slots=[],other,request=0,baseList=[],followTarget=false,manualTarget=false;
 const active=()=>slots.slice(0,Number(el('count').value));
+const noUp=()=>[0,0,0,0,0,[]];
+let upgrades=noUp();
+const changed=e=>e.slice(0,5).some(Boolean)||e[5].length>0;
+const menuIds=['forge','titles','ult','realm','infusion','opened'];
+function validUp(e){
+    return Array.isArray(e)&&e.length===6&&[12,3,3,1,1].every((max,i)=>Number.isInteger(e[i])&&e[i]>=0&&e[i]<=max)&&
+        e[2]<=e[1]&&Array.isArray(e[5])&&e[5].length<=4&&e[5].every(t=>typeof t==='string'&&(!t||Object.hasOwn(m.pricing.effects,t)));
+}
+function putUp(e){
+    upgrades=[...e.slice(0,5),[...e[5]]];
+    const [forge,titles,ult,realm,infusion,opened]=upgrades;
+    const sets=[12,3,titles,1,1,4], suffix=['','個','個','','','枠'];
+    menuIds.forEach((id,i)=>{
+        const node=el(id);
+        const items=Array.from({length:sets[i]+1},(_,n)=>[n,!n?'なし':i===0?'＋'+n:i===3||i===4?'あり':n+suffix[i]]);
+        fill(node,items,i===5?opened.length:upgrades[i]);
+        node.disabled=i===2&&!titles;
+    });
+    const effects=Object.entries(m.pricing.effects).sort(([a],[b])=>a.localeCompare(b,'ja',{numeric:true}));
+    const nodes=opened.map((text,i)=>{
+        const name=document.createElement('label'),select=document.createElement('select');
+        name.textContent='解放OP '+(i+1);
+        select.id='openLine'+i;
+        select.add(new Option('枠数のみ',''));
+        for(const important of [true,false]){
+            const opt=document.createElement('optgroup');
+            opt.label=important?'補正値を参照する効果':'枠数で評価する効果';
+            for(const [t,[code]] of effects){
+                if(Boolean(code)===important)opt.append(new Option(t,t));
+            }
+            select.append(opt);
+        }
+        select.value=text;
+        select.onchange=()=>{opened[i]=select.value;clearPreset();render();};
+        name.append(select);
+        return name;
+    });
+    el('openedRows').replaceChildren(...nodes);
+    el('clearUp').disabled=!changed(upgrades);
+}
+menuIds.forEach((id,i)=>{
+    el(id).onchange=()=>{
+        const value=Number(el(id).value);
+        if(i===5)upgrades[5]=Array.from({length:value},(_,n)=>upgrades[5][n]||'');
+        else upgrades[i]=value;
+        upgrades[2]=Math.min(upgrades[1],upgrades[2]);
+        putUp(upgrades);clearPreset();render();el(id).focus();
+    };
+});
+el('clearUp').onclick=()=>{putUp(noUp());clearPreset();render();};
+function improved(model,b,entries,e){
+    const g=model.groups[b],f=model.pricing,w=f.w;
+    const weight=k=>w[k]||0;
+    const total={p:0,m:0,c:0};
+    let base=w.offset+1.5*weight('server'+f.server)+weight('lv'+g.lv)+weight('part'+g.part)+
+        .7*weight('base'+b)+weight('slots'+entries.length);
+    for(const [k,v] of entries){
+        base+=weight('op'+k);
+        const [code,scale,side]=f.kinds[k]||['',1,''];
+        if(code){
+            const x=Math.min(2,v/scale);
+            base+=weight('+v'+code)*x+weight('+top'+code)*2*Math.max(0,x-.75);
+            if(side==='m'||side==='p')total[side]+=x;
+        }else if(f.limits[k])base+=weight('+roll'+k)*Math.min(1,v/f.limits[k]);
+    }
+    for(const side of ['p','m'])base+=weight('+combo'+side)*Math.max(0,total[side]-1);
+    const [forge,titles,ult,realm,infusion,opened]=e;
+    const additions=[
+        ['製錬',weight('+forge')*(forge/12)**3],
+        ['称号・ULT',(weight('+title')*titles+weight('+ult')*ult)/3],
+        ['異界強化・魔力注入',weight('+other')*realm+weight('+magic')*infusion],
+        ['解放枠',weight('+open')*opened.length/2+weight('+four')*Number(opened.length===4)]
+    ];
+    const grouped=new Map();
+    for(const t of opened){
+        const [code,x,side]=f.effects[t]||['',0,''];
+        if(!code)continue;
+        const gain=x*(weight('+x'+code)+.7*weight('+power'))+Math.min(x,total[side])*weight('+sync'+code);
+        if(!grouped.has(code)||grouped.get(code)[1]<gain)grouped.set(code,[t,gain]);
+    }
+    additions.push(...grouped.values());
+    function price(log){
+        const q=Math.exp(log);
+        const w=Math.min(1,Math.max(0,Math.log(q/20)/Math.log(6)),Math.max(0,Math.log(5000/q)/Math.log(5000/1500)));
+        return Math.min(100000,q*(1-.2*w));
+    }
+    const bare=price(base);
+    let current=bare;
+    const steps=[];
+    for(const [label,gain] of additions){
+        base+=gain;
+        const next=price(base);
+        if(gain>0)steps.push([label,rounded(next)-rounded(current)]);
+        current=next;
+    }
+    return {bare,value:current,steps};
+}
 function predict(m,b,entries){
     const g=m.groups[b],w=m.w;
     if(!g || !Object.hasOwn(w,'b'+b) || !Object.hasOwn(w,'n'+entries.length))
@@ -284,10 +452,12 @@ function predict(m,b,entries){
     const value=terms.concat(combos).reduce((p,t)=>p*t[1],soil);
     const same=g.examples.filter(o=>Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k)));
     const exact=same.filter(o=>keys.every(k=>o[k]===ops[k])).length;
-    const level=outside||borrowed||g.ref?2:exact?0:1;
-    const factor=m.score.factors[level];
-    const reasons=[exact?'一致例あり':'一致例なし',g.ref&&'同部位を参照',borrowed&&'3鯖のOPを参照',outside&&'範囲外（外挿）'];
-    return {value,soil,terms,combos,same:same.length,exact,level,low:value/factor,high:value*factor,
+    const up=changed(upgrades);
+    const level=up||outside||borrowed||g.ref?2:exact?0:1;
+    const factor=m.pricing.score.factors[level];
+    const reasons=[up&&'強化あり',exact?'素体の一致例あり':'素体の一致例なし',g.ref&&'同部位を参照',borrowed&&'3鯖のOPを参照',outside&&'範囲外（外挿）'];
+    const fresh=improved(m,b,entries,upgrades);
+    return {...fresh,reference:value,soil,terms,combos,same:same.length,exact,level,low:fresh.value/factor,high:Math.min(100000,fresh.value*factor),
         badge:'信頼度 '+['中','低','参考'][level]+' ｜ '+reasons.filter(Boolean).join('・')};
 }
 function rangeText(k,v){
@@ -347,9 +517,14 @@ function clearPreset(){
     el('copyState').textContent='';el('shareUrl').hidden=true;
     if(location.hash.startsWith('#item='))history.replaceState(null,'',location.href.split('#')[0]);
 }
+el('jumpPrice').onclick=()=>el('result').scrollIntoView({block:'start'});
 function render(){
+    el('shortPrice').textContent='';
     const result=predict(m,baseId,active());
     el('factors').replaceChildren();
+    el('detailLines').replaceChildren();
+    for(const id of ['bare','gain','sale'])el(id).textContent='';
+    el('ceiling').hidden=true;
     for(const id of ['price','band','confidence','basis'])el(id).textContent='';
     el('pairEffect').textContent='';
     el('share').disabled=el('breakdownBody').hidden=!!result.error;
@@ -359,22 +534,36 @@ function render(){
     el('levels').hidden=!!result.error;
     if(result.error){el('basis').textContent=result.error;comparePrice();return;}
     el('price').textContent='約'+money(result.value);
+    el('shortPrice').textContent=el('price').textContent;
+    el('bare').textContent='約'+money(result.bare);
+    el('gain').textContent=signed(rounded(result.value)-rounded(result.bare));
+    el('ceiling').hidden=rounded(result.value)>=100000*10000?false:true;
+    const seen=(group.upgraded||[]).find(([o,e])=>Object.keys(o).length===active().length&&active().every(([k,v])=>o[k]===v)&&JSON.stringify(upgrades)===JSON.stringify(e));
+    if(seen)el('sale').textContent='同じ入力条件の出品例　'+seen[2].toLocaleString('ja-JP')+'本（'+date(seen[3])+'）';
+    const note=document.createElement('p');
+    note.textContent=result.steps.length?'強化を次の順で加えたときの推定差額です。':'追加の価格補正はありません。';
+    el('detailLines').append(note);
+    for(const [title,n] of result.steps){
+        const line=document.createElement('div'),label=document.createElement('span'),delta=document.createElement('strong');
+        line.className='priceLine';label.textContent=title;delta.textContent=signed(n);
+        line.append(label,delta);el('detailLines').append(line);
+    }
     const band='目安の幅　約'+money(result.low)+'〜'+money(result.high);
     if(result.level===2)el('wideValues').textContent=band;
     else el('band').textContent=band;
     el('confidence').textContent=result.badge;
     el('confidence').className=result.level?'caution':'';
     const ref=group.ref;
-    el('basis').textContent='同じベース・OPの組み合わせ '+result.same+'構成（補正値も一致 '+result.exact+'構成）／このベース '+group.n+'構成'+
-        (ref?'。土台は'+(ref.across?'3鯖':'この鯖')+'の'+group.part+'・'+(ref.anyLv?'全Lv':'Lv'+group.lv)+' '+ref.n+'構成から推定。':'');
+    el('basis').textContent='製錬なし・未開放の同じベースとOP '+result.same+'構成（補正値も一致 '+result.exact+'構成）／このベース '+group.n+'構成'+
+        (ref?'。従来式の土台は'+(ref.across?'3鯖':'この鯖')+'の'+group.part+'・'+(ref.anyLv?'全Lv':'Lv'+group.lv)+' '+ref.n+'構成から推定。':'');
     function row(text,n){
         const tr=el('factors').insertRow();tr.insertCell().textContent=text;tr.insertCell().textContent=n;
     }
     row('土台　'+group.name+'・'+active().length+'枠','約'+money(result.soil));
     for(const [text,n] of result.terms.concat(result.combos))row(text,'×'+n.toFixed(3));
     if(!result.combos.length)row('組み合わせの補正','適用なし');
-    row('推定出品価格','約'+money(result.value));
-    const difference=rounded(result.value)-rounded(result.terms.reduce((p,t)=>p*t[1],result.soil));
+    row('従来式の参考価格','約'+money(Math.min(100000,result.reference)));
+    const difference=rounded(Math.min(100000,result.reference))-rounded(Math.min(100000,result.terms.reduce((p,t)=>p*t[1],result.soil)));
     el('pairEffect').textContent=result.combos.length?
         '組み合わせの倍率をすべて1倍にした場合との差額は'+signed(difference)+'です。':'';
     comparePrice();
@@ -407,7 +596,9 @@ function edit(preset='',keep=false){
     render();
 }
 function example(i){
-    slots=Object.entries(group.examples[i]);
+    const upgraded=(group.upgraded||[])[i-group.examples.length];
+    putUp(upgraded?upgraded[1]:noUp());
+    slots=Object.entries(upgraded?upgraded[0]:group.examples[i]);
     el('count').value=slots.length;
     edit(String(i));
 }
@@ -423,6 +614,7 @@ function filterBases(){
 }
 el('baseSearch').oninput=filterBases;
 function setBase(b,reset=false){
+    putUp(!reset&&b===baseId&&validUp(upgrades)?upgrades:noUp());
     baseId=b;group=m.groups[b];el('baseSearch').value='';filterBases();
     options=m.parts[group.part]||[];
     const max=Math.min(5,options.length);
@@ -430,8 +622,12 @@ function setBase(b,reset=false){
     fill(el('count'),Array.from({length:max},(_,i)=>[i+1,(i+1)+'枠']),count);
     fill(el('preset'),[['',group.examples.length?'出品例を選択（入力欄に反映）':'このベースの出品例なし'],
         ...group.examples.map((o,i)=>[i,(i+1)+'. '+Object.keys(o).length+'枠　'+Object.entries(o).slice(0,2).map(describe).join(' / ')+(Object.keys(o).length>2?' ほか'+(Object.keys(o).length-2)+'枠':'')])]);
-    el('preset').disabled=!group.examples.length;
-    el('source').textContent=date(m.start)+'〜'+date(m.end)+' ｜ 鯖全体 '+m.n+'構成 ／ '+group.name+' '+group.n+'構成'+(group.n?'（中央値 '+money(group.median)+'）':'');
+    for(const [i,[o,e,p,d]] of (group.upgraded||[]).entries()){
+        const desc=Object.keys(o).length+'枠　製錬＋'+e[0]+'・解放'+e[5].length+'枠　'+p.toLocaleString('ja-JP')+'本（'+date(d)+'）';
+        el('preset').add(new Option('強化例　'+desc,group.examples.length+i));
+    }
+    el('preset').disabled=el('preset').options.length===1;
+    el('source').textContent=date(m.start)+'〜'+date(m.end)+' ｜ 製錬なし・未開放の鯖全体 '+m.n+'構成 ／ '+group.name+' '+group.n+'構成'+(group.n?'（中央値 '+money(group.median)+'）':'');
     el('notice').textContent='';
     if(reset&&group.examples.length){example(0);return;}
     const missing=[];
@@ -469,16 +665,15 @@ async function server(reset=false,shared=null){
     }
     const list=Object.entries(m.groups).sort((a,b)=>b[1].n-a[1].n||a[1].name.localeCompare(b[1].name,'ja'));
     baseList=list.map(([k,g])=>[k,g.name+'（'+g.part+' Lv'+g.lv+'）'+(g.n===0?' 出品なし':g.n<3?' 少数':'')]);
-    const score=m.score;
-    el('score').textContent='12月15日までのデータで、12月16日以降の新規'+score.total+'構成のうち'+score.n+'構成を検証しました。推定と出品価格の差の絶対値を平均すると'+money(score.mae)+'です。ベース別中央値とも比較できた'+score.matched+'構成では、鑑定が'+money(score.model)+'、中央値が'+money(score.baseline)+'でした。';
     el('baseSearch').disabled=el('base').disabled=el('count').disabled=false;
     if(shared){
         const g=typeof shared.b==='string'&&Object.hasOwn(m.groups,shared.b)&&m.groups[shared.b];
         if(g&&Array.isArray(shared.o)&&shared.o.length>=1&&shared.o.length<=5&&
             shared.o.every(x=>Array.isArray(x)&&x.length===2&&typeof x[0]==='string'&&Number.isFinite(x[1]))&&
-            !predict(m,shared.b,shared.o).error){
+            (shared.e===undefined||validUp(shared.e))&&!predict(m,shared.b,shared.o).error){
             const href=location.href;
             setBase(shared.b,true);
+            putUp(shared.e||noUp());
             slots=shared.o;el('count').value=slots.length;edit();
             history.replaceState(null,'',href);
             el('notice').textContent='共有された装備を表示しています。';
@@ -508,6 +703,7 @@ el('reset').onclick=()=>{
 };
 el('share').onclick=async()=>{
     const item={s:el('server').value,b:baseId,o:active()};
+    if(changed(upgrades))item.e=upgrades;
     const url=document.querySelector('link[rel=canonical]').href+'#item='+encodeURIComponent(JSON.stringify(item));
     try{
         await navigator.clipboard.writeText(url);
