@@ -1,12 +1,19 @@
 
 export function compatibleSeirenSelection(current, pool) {
   if (!current?.seirenName || !current?.seirenTier || !Array.isArray(pool)) return '';
+  const saved = /^ent:(\d+):nm:(\d+):tier:/.exec(current.seirenSel);
+  const previous = saved && pool[saved[1]]?.names?.[saved[2]];
+  if (previous?.stats && Array.isArray(pool[saved[1]].tiers?.[current.seirenTier]) &&
+      previous.name === current.seirenName &&
+      (!current.stats || JSON.stringify(previous.stats) === JSON.stringify(current.stats))) {
+    return `ent:${saved[1]}:nm:${saved[2]}:tier:${current.seirenTier}`;
+  }
   for (let ei = 0; ei < pool.length; ei++) {
     const entry = pool[ei];
     if (!Array.isArray(entry?.tiers?.[current.seirenTier])) continue;
     const ni = (entry.names || []).findIndex((name) =>
       name.name === current.seirenName
-      && (Number(name.familyId ?? -1) === Number(current.familyId ?? -1)
+      && (!name.stats && Number(name.familyId ?? -1) === Number(current.familyId ?? -1)
         || name.statId && name.statId === current.statId
         || name.stats && JSON.stringify(name.stats) === JSON.stringify(current.stats)));
     if (ni >= 0) return `ent:${ei}:nm:${ni}:tier:${current.seirenTier}`;

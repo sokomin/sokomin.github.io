@@ -89,6 +89,7 @@ export function buildPvpProfile(character, stats, abilities) {
       chs: finite(stats.chs, character.stats?.base?.chs),
       pvpDefensePct: finite(stats.pvpDefense) + finite(stats.pvpDefBonus),
       humanDamageReducePct: finite(stats.fromHumanoidDmgReduce) + finite(stats.vsHumanoidPhysReceived),
+      humanMagicDamageReducePct: finite(stats.fromHumanoidDmgReduce) + finite(stats.vsHumanoidMagicReceived),
       fieldStatDownResistPct: finite(stats.fieldStatDownResist),
       fieldAttrCapResistPct: finite(stats.fieldAttrCapResist),
       resist: attrTable(stats, 'Resist'),

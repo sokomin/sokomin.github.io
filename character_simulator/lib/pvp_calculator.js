@@ -105,7 +105,10 @@ export function createPvpCalculator({ $, DamageCalc, readCharacter, getEffective
     pvpSetNumber('pvp-def-defense', state.lastAbilitySummary?.def);
     pvpSetNumber('pvp-def-lv', getEffectiveLv(ch));
     pvpSetNumber('pvp-def-pvp', (st.pvpDefense || 0) + (st.pvpDefBonus || 0));
-    pvpSetNumber('pvp-def-human-reduce', (st.fromHumanoidDmgReduce || 0) + (st.vsHumanoidPhysReceived || 0));
+    const attack = $('pvp-auto-attacker')?.checked && (DamageCalc.getFirstCast?.() ?? DamageCalc.getLastResult?.());
+    const magic = (attack?.physical ?? attack)?.mode === 'magic';
+    const received = magic ? st.vsHumanoidMagicReceived : st.vsHumanoidPhysReceived;
+    pvpSetNumber('pvp-def-human-reduce', (st.fromHumanoidDmgReduce || 0) + (received || 0));
   }
 
   function pvpLevelCoefficient(attackerLv, defenderLv) {

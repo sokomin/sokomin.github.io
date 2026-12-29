@@ -55,6 +55,16 @@ export function computePetStats(mob, petLv, chStats, jobId) {
   
   
   const petOpsRaw = {
+    hitPct: Number(chStats?.petHit) || 0,
+    evasionPct: Number(chStats?.petEva) || 0,
+    magicEvasionPct: Number(chStats?.petMagicEvasion) || 0,
+    physCritResistPct: Number(chStats?.petPhysCritResist) || 0,
+    magicCritResistPct: Number(chStats?.petMagicCritResist) || 0,
+    physStrongRatePct: Number(chStats?.petPhysStrongRate) || 0,
+    physCritDmgPct: Number(chStats?.petPhysCritDamage) || 0,
+    curseResistPct: Number(chStats?.petCurseResist) || 0,
+    statDownResistPct: Number(chStats?.petStatDownResist) || 0,
+    knockbackResistPct: Number(chStats?.petKnockbackResist) || 0,
     damageReductionPct: Number(chStats?.petDamageReduction) || 0,
     magicAccuracyPct:   Number(chStats?.petMagicAccuracy) || 0,
     physCritDamageReduce: Number(chStats?.petPhysCritDamageReduce) || 0,
@@ -94,6 +104,8 @@ export function computePetStats(mob, petLv, chStats, jobId) {
   }
   for (const [stat, key] of [['str','Str'],['agi','Agi'],['con','Con'],['intl','Int'],['wis','Wiz'],['chs','Chs'],['luc','Luc']]) {
     leveled[stat] += Number(chStats?.['pet'+key]) || 0;
+    const pct = Number(chStats?.['petPureStatPercent'+key]) || 0;
+    if (pct) leveled[stat] = Math.floor(leveled[stat] * (1 + pct / 100));
   }
   for (const element of ['Fire','Water','Wind','Earth','Light','Dark']) {
     const key = element.toLowerCase() + 'Res';
@@ -101,6 +113,10 @@ export function computePetStats(mob, petLv, chStats, jobId) {
   }
   const crushingResist = Number(chStats?.petPhysCrushingResist) || 0;
   if (crushingResist) leveled.resistance14 = (leveled.resistance14 || 0) + crushingResist;
+  leveled.def += Number(chStats?.petDefFlat) || 0;
+  const defPct = Number(chStats?.petDefPercent) || 0;
+  if (defPct) leveled.def = Math.floor(leveled.def * (1 + defPct / 100));
+  leveled.defaultHp += Number(chStats?.petHpFlat) || 0;
   if (petOpsRaw.maxHpPct) {
     leveled.defaultHp = Math.floor(leveled.defaultHp * (1 + petOpsRaw.maxHpPct / 100));
   }

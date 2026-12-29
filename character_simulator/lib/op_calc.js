@@ -6,6 +6,7 @@ import { nativeItemBaseStat, NATIVE_OPTION_STATS, NATIVE_STAT_DEPENDENT } from '
 import { recordSharedAbsorption } from './absorption.js';
 import { npcEffect } from './npcop_enhancement.js';
 
+import { resolveSeirenEffect } from './seiren_effects.js';
 const BRAVE_HUNTER_ITEM_IDS = new Set([12818, 12819, 14048]);
 
 const LAYER_AGG = {
@@ -67,6 +68,9 @@ function nonstandardEffect(slot) {
 }
 
 export function calcOpValue(opOrSlot, inv, source, LvTemp, character) {
+  if (source === 'seiren' && (opOrSlot.familyId != null || (!opOrSlot.statId && !opOrSlot.stats))) {
+    opOrSlot = resolveSeirenEffect(opOrSlot);
+  }
   if (opOrSlot.source === 'nonstandard.base' ||
       (source === 'nx.unlocked' && opOrSlot.ocConverter?.startsWith('nonstandard-'))) {
     opOrSlot = nonstandardEffect(opOrSlot);

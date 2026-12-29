@@ -251,7 +251,10 @@ function singleHit(attacker, defender, skillBase, map, options) {
   }
   const afterPvpFormula = options.useSquareRoot === false ? preSqrt : Math.sqrt(Math.max(0, preSqrt));
   const levelCoef = options.useLevelCorrection === false ? 1 : pvpLevelCoefficient(attacker?.level, effect('level') ? Math.max(1, num(defender?.level) - effect('level')) : defender?.level);
-  const humanReduceCoef = Math.max(0, 1 - num(defense.humanDamageReducePct) / 100);
+  const humanReduce = skillBase.mode === 'magic'
+    ? defense.humanMagicDamageReducePct ?? defense.humanDamageReducePct
+    : defense.humanDamageReducePct;
+  const humanReduceCoef = Math.max(0, 1 - num(humanReduce) / 100);
   const damageCutCoef = Math.max(0, 1 - num(options.damageCutPct) / 100);
   const beforeAbsorb = afterPvpFormula * levelCoef * humanReduceCoef * damageCutCoef
     * (1 + effect('shock') / 100) * Math.max(0, 1 - effect('stone') / 100);

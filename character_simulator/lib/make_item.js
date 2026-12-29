@@ -8,6 +8,7 @@ import { getLoader } from './item_api.js';
 import { buildBfopSlot } from './bf_options.js';
 import { buildOpConvertSlot } from './op_convert.js';
 
+import { resolveSeirenEffect } from './seiren_effects.js';
 const STAT_KEYS = ['str', 'agi', 'con', 'int', 'wiz', 'chs', 'luc'];
 
 
@@ -101,8 +102,15 @@ export function makeItem(state, itemRecord, opts = {}) {
     if (e.displayOnly || e.familyId == null || e.familyId < 0) {
       
       if (!e.seirenName && !e.name) { inv.seirenOps[k] = null; continue; }
-      slot.familyId    = -1;
-      slot.displayOnly = true;
+      const effect = resolveSeirenEffect(e);
+      if (effect === e) {
+        slot.familyId = -1;
+        slot.displayOnly = true;
+      } else if (effect.stats) {
+        slot.stats = [...effect.stats];
+      } else {
+        slot.statId = effect.statId;
+      }
       if (e.value    != null) slot.value    = numOrZero(e.value);
     } else {
       slot.familyId = Number(e.familyId);
