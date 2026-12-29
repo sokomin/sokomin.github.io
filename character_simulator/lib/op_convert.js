@@ -187,9 +187,51 @@ export function listOptionsForSlot(converter, categoryId, grade, slot) {
   }));
 }
 
+
+
+
+const convertedStats = new Map(Object.entries({
+  魔法致命打確率増加: 'magicCritRate',
+  魔法強打発動確率: 'magicStrongRate',
+  ダブルクリティカルダメージ減少: 'damageReduceFromDoubleCrit',
+  物理クリティカルに対する抵抗増加: 'physCritResist',
+  物理クリティカルに対する耐性増加: 'physCritResist',
+  基本物理攻撃力増加: 'physDamagePercent',
+  基本物理ダメージ増加: 'physDamagePercent',
+  PVP状態時の防御力増加: 'pvpDefense',
+  PVP状態時防御力増加: 'pvpDefense',
+  PVP防御力増加: 'pvpDefense',
+  ターゲット即死確率増加: 'instantKillAtk',
+  ターゲット即時確率: 'instantKillAtk',
+  敵に与えた魔法ダメージの一部を体力に吸収: 'magicHpDrainPercent',
+  'n%の確率で魔法ダメージのnを体力で吸収': 'magicHpDrainPercent',
+  'n%の確率で魔法ダメージのn%を体力': 'magicHpDrainPercent',
+  'アンデッド・悪魔型キャラに魔法ダメージ増加%': ['vsUndeadMagic','vsDemonMagic'],
+  '動物・神獣型キャラに魔法ダメージ増加%': ['vsAnimalMagic','vsDeityMagic'],
+  'アンデッド・悪魔型キャラに物理ダメージ増加%': ['vsUndeadPhys','vsDemonPhys'],
+  '動物・神獣型キャラに物理ダメージ増加%': ['vsAnimalPhys','vsDeityPhys'],
+}));
+const convertedAliases = new Map(Object.entries({
+  sumAllStats: ['str','agi','con','int','wiz','chs','luc'],
+  attrEnhanceAll: ['attrFire','attrWater','attrWind','attrEarth','attrLight','attrDark'],
+  allStatusResist: ['statusResist','statDownResist','curseResist'],
+  allStatusResistFinal: 'finalStatusResist',
+  atkFinal: 'finalAttackPercent',
+}));
+const elementNames = { 火:'Fire', 水:'Water', 風:'Wind', 大地:'Earth', 光:'Light', 闇:'Dark' };
+
+
 export function resolveOpName(name) {
   if (!_nameMap || !_nameMap.mapping) return null;
   if (!name) return null;
+  const label = String(name).normalize('NFKC').trim().replace(/L[vV]\d+$/, '');
+  const element = /^(火|水|風|大地|光|闇)(属性抵抗力増加|耐性)$/.exec(label);
+  if (element) return {statId: 'attr' + elementNames[element[1]] + 'Resist'};
+  const target = convertedStats.get(label);
+  if (target) return Array.isArray(target) ? {stats:target} : {statId:target};
+  if (/^(ペット召喚獣防御者の属性吸収値を無視|\(召喚獣、ペット\)防御者の属性吸収値を無視|ペット・召喚獣敵属性吸収無視)$/.test(label)) {
+    return {statId:'petAbsorbIgnore'};
+  }
   
   let v = _nameMap.mapping[name];
   if (v == null) {
@@ -206,7 +248,10 @@ export function resolveOpName(name) {
   if (typeof v === 'number') return { familyId: v };
   if (typeof v === 'string') {
     
-    if (v.startsWith('STAT:'))  return { statId: v.slice(5) };
+    if (v.startsWith('STAT:')) {
+      const stat = convertedAliases.get(v.slice(5)) ?? v.slice(5);
+      return Array.isArray(stat) ? {stats:stat} : {statId:stat};
+    }
     
     if (v.startsWith('OPID:'))  return { opId: Number(v.slice(5)) };
   }
@@ -216,7 +261,7 @@ export function resolveOpName(name) {
 function parseOpConvertValue(raw) {
   if (raw == null) return { value: 0 };
   if (typeof raw === 'number') return { value: raw };
-  const s = String(raw).trim();
+  const s = String(raw).normalize('NFKC').trim().replace(/,/g, '');
   
   const ratioMatch = s.match(/^\+?(\d+)\s*\/\s*(\d+)/);
   if (ratioMatch) {
@@ -239,6 +284,26 @@ export function buildOpConvertSlot(opEntry, converter) {
     ocName:        opEntry.name,
     ocValue:       opEntry.value,    
   };
+  const raw = String(opEntry.value).normalize('NFKC').replace(/[,\s]/g, '');
+  
+  const pool = /^最大(HP|CP|体力)増加(%?)(?:Lv\d+)?$/i.exec(opEntry.name.normalize('NFKC').replace(/\s/g, ''));
+  if (pool && (pool[2] || raw.endsWith('%'))) {
+    return {...base,statId:pool[1].toUpperCase() === 'CP' ? 'cpPercent' : 'hpPercent',value:parsed.value};
+  }
+  const limit = /^(\d+)\/(\d+(?:\.\d+)?)%$/.exec(raw);
+  if (limit && /限界ダメージ/.test(opEntry.name)) {
+    const types = opEntry.name.includes('魔法') ? ['Phys','Magic'] : ['Phys'];
+    return {...base,statAxes:types.flatMap(type => [
+      {statId:'limitBreak'+type+'Flat',value:Number(limit[1])},
+      {statId:'limitBreak'+type+'Percent',value:Number(limit[2])},
+    ])};
+  }
+  if (resolved?.stats) return {...base,stats:[...resolved.stats],value:parsed.value};
+  if (resolved?.statId === 'petAbsorbIgnore') return {...base,statId:resolved.statId,value:1};
+  const drain = /^(\d+(?:\.\d+)?)%\/(\d+(?:\.\d+)?)%$/.exec(raw);
+  if (drain && resolved?.statId === 'magicHpDrainPercent') {
+    return {...base,statId:resolved.statId,value:Number(drain[1])*Number(drain[2])/100};
+  }
   if (!resolved) {
     
     return {

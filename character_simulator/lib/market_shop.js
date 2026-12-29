@@ -289,7 +289,32 @@ export function serializeShopAvailability(snapshot, inventory) {
   }
 }
 
-export function createShop({ inventory, restore, recalculate, changed, sourceOptions = {} }) {
+const crestEffects = new Map([
+  [74, [456, '赤', value => '攻撃速度増加 ' + value + '％']],
+  [66, [457, '金', value => '健康 +' + value]],
+  [352, [458, '青', value => '最大HP増加 ' + value + '％']],
+]);
+
+function fixedCrest(detail, record) {
+  const slots = record?.opSlots;
+  const effect = crestEffects.get(slots?.[1]?.opId);
+  const value = slots?.[1]?.vals?.[0];
+  const lines = detail.groups[0]?.lines;
+  if (!effect || record.kind !== 60 || record.id !== detail.item_id || record.name !== detail.name ||
+      detail.display_name !== detail.name || detail.item_type !== 'クレスト' || detail.quantity !== 1 ||
+      detail.notes?.length || detail.smelting_level || detail.nx || detail.nonstandard || detail.complex ||
+      !Number.isSafeInteger(value) || value <= 0 || slots.length !== 3 ||
+      slots[0].opId !== effect[0] || slots[2].opId !== 476 ||
+      !slots.every((s,i) => s.slotKind === 'base' && s.pos === i && s.vals.length === 4 && s.vals.every(v => v === value)) ||
+      detail.groups.length !== 1 || detail.groups[0].name !== '基本オプション' || lines.length !== 3 ||
+      lines.some(l => l.label) || lines[0].text !== effect[1] + 'のクレスト' ||
+      lines[1].text !== effect[2](value) || lines[2].text !== '合成できないクレスト') {
+    fail('クレストの効果が一致しません');
+  }
+  return record.id;
+}
+
+export function createShop({ inventory, costume, restore, recalculate, changed, sourceOptions = {} }) {
   let ledger = [], busy = false, generation = 0;
   const cache = new Map();
   let seirenDataPromise;
@@ -313,7 +338,29 @@ export function createShop({ inventory, restore, recalculate, changed, sourceOpt
     restoreShopGameCorrections(inv,entry);
     return inv;
   }
+  async function inspect(product, record, loader, isCurrent, revision = generation) {
+    if (record?.kind === 60 || product.detail.item_type === 'クレスト') {
+      const crestId = fixedCrest(product.detail, record);
+      if (!costume || costume().shopSlot(crestId) < 0) {
+        throw Object.assign(Error('装備中のコスチュームに空き枠がありません'), {code:'CREST_SLOT'});
+      }
+      return {crestId};
+    }
+    if (inventory?.findEmptySlot && inventory.findEmptySlot() == null) fail('インベントリに空きがありません');
+    if (record && !Object.values(loader.master.jobs).some(([job, , gender]) => {
+      const character = { job, gender };
+      return isJobAllowed(record, character) && (resolveItemPart(record) === 9 || resolveEquipSlot(record, character));
+    })) fail('このアイテムは装備できません');
+    return prepare(product, record, loader, isCurrent, revision);
+  }
   return {
+    canList(row) {
+      if (ledger.length >= 84 || ledger.some(r => r.url === row.source.href) ||
+          !Number.isSafeInteger(ledger.reduce((sum,r) => sum + r.gold,0) + row.gold)) return false;
+      return row.crest ? costume().shopSlot(row.itemId) >= 0 :
+        !inventory?.findEmptySlot || inventory.findEmptySlot() != null;
+    },
+    inspect,
     prepare,
     snapshot: () => JSON.parse(JSON.stringify(ledger)),
     reset(rows = []) {
@@ -321,7 +368,8 @@ export function createShop({ inventory, restore, recalculate, changed, sourceOpt
       const next = rows.map(row => {
         const source = parseShopUrl(row.url);
         if (!Number.isSafeInteger(row.gold) || row.gold < 0 || !Number.isInteger(row.slot) || row.slot < 0 || row.slot >= 84 || typeof row.name !== 'string' || row.name.length > 300) fail('購入履歴が不正です');
-        return { url: source.href, gold: row.gold, name: row.name, slot: row.slot, server: source.server, date: source.date };
+        if (row.kind === 'crest' && row.slot >= 7) fail('クレスト枠が不正です');
+        return { ...(row.kind === 'crest' ? {kind:'crest'} : {}), url: source.href, gold: row.gold, name: row.name, slot: row.slot, server: source.server, date: source.date };
       });
       if (new Set(next.map(r => r.url)).size !== next.length) fail('購入履歴が重複しています');
       generation++; ledger = next;
@@ -365,14 +413,24 @@ export function createShop({ inventory, restore, recalculate, changed, sourceOpt
       const gold = validateShopDetail(product.detail,source);
       if (ledger.some(r => r.url === source.href)) fail('この商品は購入済みです');
       if (!Number.isSafeInteger(ledger.reduce((n,r) => n + r.gold,0) + gold)) fail('合計金額が大きすぎます');
-      busy = true; const revision = generation; let inv, purchase;
+      busy = true; const revision = generation; let inv, purchase, undo;
       try {
-        if (record && !Object.values(loader.master.jobs).some(([job, , gender]) => {
-          const character = { job, gender };
-          return isJobAllowed(record, character) && (resolveItemPart(record) === 9 || resolveEquipSlot(record, character));
-        })) fail('このアイテムは装備できません');
-        inv = await prepare(product, record, loader, isCurrent, revision);
+        const candidate = await inspect(product, record, loader, isCurrent, revision);
         if (revision !== generation || !isCurrent()) fail('購入を中断しました');
+        if (candidate.crestId) {
+          const {crestId} = candidate;
+          const target = costume().shopSlot(crestId);
+          if (target < 0) fail('装備中のコスチュームに空き枠がありません');
+          undo = costume().insertShopCrest(crestId, target);
+          await recalculate();
+          if (revision !== generation || !isCurrent() || costume().getState().crests[target] !== crestId)
+            fail('構成が変更されたため購入を中断しました');
+          purchase = { url: source.href, name: product.detail.display_name, gold, slot: target, kind: 'crest', server: source.server, date: source.date };
+          ledger.push(purchase);
+          changed();
+          return candidate;
+        }
+        inv = candidate;
         if (!inventory.add(inv)) fail('インベントリに空きがありません');
         inv.equippedSlot = null;
         await recalculate();
@@ -382,6 +440,7 @@ export function createShop({ inventory, restore, recalculate, changed, sourceOpt
         changed(); return inv;
       } catch (error) {
         if (purchase) ledger = ledger.filter(row => row !== purchase);
+        if (undo && revision === generation) { undo(); await recalculate(); }
         if (inv && inventory.get(inv.slotIndex) === inv) { inventory.remove(inv.slotIndex); await recalculate(); }
         throw error;
       } finally { busy = false; }

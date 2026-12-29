@@ -33,6 +33,25 @@ export function nativeItemBaseStat(itemId, opId) {
   return NATIVE_BASE_STATS[opId];
 }
 
+
+export const NX_OPTION_STATS = {
+  94: {stats:['statusResist','statDownResist','curseResist']},
+  178: {id:'walkCp'},
+  179: {id:'hpPotionAmountPercent'},
+  180: {id:'cpPotionAmountPercent'},
+  181: {id:'foodHealPercent'},
+  246: {id:'petPhysAtk'},
+  247: {id:'petMagicAtk'},
+  250: {id:'petAtkSpeed'},
+  251: {id:'petMoveSpeed'},
+  267: {id:'petAllStat'},
+  283: {id:'dxUniqueDrop'},
+  317: {id:'vsHumanoidMagicBonus'},
+  335: {id:'pvpDamage'},
+  336: {id:'pvpDefense'},
+  724: {id:'finalAttackPercent'},
+};
+
 export const NATIVE_OPTION_STATS = {
   160: { id: 'potionHeal' },
   288: { id: 'magicCritRate' },

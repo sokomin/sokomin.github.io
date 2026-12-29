@@ -162,7 +162,27 @@ export function createDamageCalculator({
     'dmg-in-scrollAttack': 'damage-scroll-attack',
     'dmg-in-scrollAngerPct': 'damage-scroll-anger-rate',
   };
-  const supportedScrollEffects = new Set(['yuumou', 'sen', 'junsui', 'rei', 'yuuki', 'junkan', 'oga_no_soudou']);
+  const supportedScrollEffects = new Set(['yuumou', 'sen', 'junsui', 'rei', 'yuuki', 'junkan',
+    'oga_no_soudou','ikkakujuu_no_shippo','honnou','yokubou','familia_no_houon','hanten','sora',
+    'sorcerer_no_higi','college_yuuga','college_mouretsu']);
+
+  function equipmentSkillBonus(skill) {
+    const difficulty = Number(skill?.difficulty);
+    let bonus = Number(lastSkillBonus) || 0;
+    if (difficulty >= 1 && difficulty <= 5) {
+      for (let limit = Math.ceil(difficulty); limit <= 5; limit++) {
+        bonus += Number(lastEquipped?.['skillLvDifficulty'+limit]) || 0;
+      }
+    }
+    return bonus;
+  }
+
+  function skillCpCost(cp) {
+    if (!(cp > 0) || !$('damage-auto-sync')?.checked) return cp;
+    const reduction = Number(lastEquipped?.skillCpReduction) || 0;
+    return reduction ? cp * Math.max(0,100-reduction) / 100 : cp;
+  }
+
 
   async function fetchSkillDb(jobId) {
     const prefix = JOB_SKILL_DB[Number(jobId)];
@@ -682,9 +702,9 @@ export function createDamageCalculator({
       lines.push(`<div class="dsi-row"><span class="dsi-key">発動確率</span><span class="dsi-val">${fmt(levelRow.activationRatePct)}%</span></div>`);
     }
     if (levelRow && typeof levelRow.consumeCp === 'number') {
-      lines.push(`<div class="dsi-row"><span class="dsi-key">消費CP</span><span class="dsi-val">${fmt(levelRow.consumeCp)}</span></div>`);
+      lines.push(`<div class="dsi-row"><span class="dsi-key">消費CP</span><span class="dsi-val">${fmt(skillCpCost(levelRow.consumeCp))}</span></div>`);
     }
-    const effectiveLv = readDamageSkillLevel() + (Number(lastSkillBonus) || 0);
+    const effectiveLv = readDamageSkillLevel() + equipmentSkillBonus(skill);
     const standalone = standaloneRate(skill);
     if (standalone) {
       const { label, formula } = standalone;
@@ -849,9 +869,26 @@ export function createDamageCalculator({
       return input.value === '' ? null : input.valueAsNumber;
     });
     const [enemyHpPct, enemyMaxHp, selfAttack] = values;
-    const conditions = { enemyHpPct, enemyMaxHp, selfAttack, consumeCp: r?.lvRow?.consumeCp };
+    const conditions = { enemyHpPct, enemyMaxHp, selfAttack, consumeCp: skillCpCost(r?.lvRow?.consumeCp) };
     const add = (label, { onProc, expected }) => rows.push([label, onProc, expected]);
+    if (lastEquipped.fixedFireDamage) add('火属性の固定ダメージ', {onProc:lastEquipped.fixedFireDamage});
+    if (lastEquipped.skillCpReduction && r.lvRow?.consumeCp > 0) {
+      add('消費CP減少量（1使用）',{onProc:r.lvRow.consumeCp - conditions.consumeCp});
+    }
     for (const [id, name] of effects) {
+      if (id === 'ikkakujuu_no_shippo' && magic?.unicornExpected != null) {
+        const [one,two] = scrollOgreEffect(magic.expected,magic.unicornExpected);
+        add(name+' 次の各1回',one);
+        add(name+' 次の2回合計',two);
+      }
+      if (id === 'honnou') add(name+' 致命打時のシールド',{onProc:scrollSelfMaxHp * 0.1});
+      if (id === 'yokubou') add(name+' 被ダメージ減少（%）',{onProc:10,expected:5});
+      if (['familia_no_houon','hanten','sora'].includes(id)) {
+        const familia = id === 'familia_no_houon';
+        add(name+' 討伐時の自身のHP回復量',{onProc:scrollSelfMaxHp * (familia ? 7 : 10) / 100});
+        add(name+' 討伐時の同伴者HP回復（%）',{onProc:familia ? 7 : 10});
+        add(name+' 討伐後5分の同伴者物理・魔法攻撃力（%）',{onProc:familia ? 20 : 40});
+      }
       if (id === 'junkan') add(`${name} CP獲得（1使用）`, scrollHitEffect(id, null, conditions));
       if (id === 'oga_no_soudou' && physical) {
         const { inputs, skillPct, attackCount, transFinalMultiplier = 1 } = physical;
@@ -1028,7 +1065,7 @@ export function createDamageCalculator({
           damage('double', pct, 1), damage('strong', pct, 1)) * waveTargets;
       }
       skills.push({
-        id, name: skill.name, timing, consumeCp: row.consumeCp, gainCp: row.gainCp,
+        id, name: skill.name, timing, consumeCp: skillCpCost(row.consumeCp), gainCp: row.gainCp,
         remainingCtReduction: dragonTalonPct ? reduction : 0, triggersReduction: dragonTalonPct > 0,
         mainHits: skill.zone ? null : (hits ?? 1), mainExpected, waveTargets, waveExpected,
         staySec: skill.zone ? staySec : 0,
@@ -1284,7 +1321,15 @@ export function createDamageCalculator({
     const pCrit = clamp01(inputsAdj.critRate / 100) * (1 - pStrong);
     const pNormal = Math.max(0, 1 - pStrong - pCrit);
     const expectedOnHit = pNormal * normal + pCrit * crit + pStrong * strong;
+    let unicornExpected;
+    if (activeScrollEffects.has('ikkakujuu_no_shippo') && !musketSpec && $('damage-auto-sync')?.checked) {
+      const buff = {...inputsAdj, magicDmgPct:Math.min(inputs.magicDmgPct + thirstBonus + 35,magicEnhanceCap) + attrPct};
+      const hit = kind => magicDamageFor(kind,buff,base,attackCount);
+      const other = lastEquipped?.disableMagicCrit ? 'normal' : 'crit';
+      unicornExpected = (pStrong * hit('strong') + (1-pStrong) * hit(other)) * hitChance / 100;
+    }
     return {
+      ...(unicornExpected != null ? {unicornExpected} : {}),
       hitChance, thirstBonus, expectedOnHit,
       normal, crit, double: null, strong,
       expected: expectedOnHit * hitChance / 100,
@@ -1308,7 +1353,7 @@ export function createDamageCalculator({
     return [46,142,308,1263,399].includes(skill?.id) ? null : debuffById.get(skill?.id);
   }
   function effectiveDebuffLevel(skill) {
-    return readDamageSkillLevel() + (Number(lastSkillBonus) || 0)
+    return readDamageSkillLevel() + equipmentSkillBonus(skill)
       - (excludesGrace(skill) ? lastEquipped?.grace?.skill || 0 : 0);
   }
   function readAilments(skill=getSelectedSkill(), lv=effectiveDebuffLevel(skill), attr=targetAttribute(skill), pvp=false) {
@@ -1443,7 +1488,7 @@ export function createDamageCalculator({
     const hasDistanceCondition = jobEffect?.damageRangeM != null;
     ranzanSettings.hidden = !hasDistanceCondition;
     const baseLv = readDamageSkillLevel();
-    const skillBonus = (Number(lastSkillBonus) || 0) - (excludesGrace(skill) ? lastEquipped?.grace?.skill || 0 : 0);
+    const skillBonus = equipmentSkillBonus(skill) - (excludesGrace(skill) ? lastEquipped?.grace?.skill || 0 : 0);
     const effectiveLv = baseLv + skillBonus;
     const bonusLabel = $('damage-skill-lv-bonus');
     if (bonusLabel) {
@@ -2096,7 +2141,8 @@ export function createDamageCalculator({
     const eq = finalStats.equipped || {};
     
     lastEquipped = eq;
-    activeScrollEffects = new Map(scrolls.filter(({ def, count }) => count >= 5 && supportedScrollEffects.has(def.id))
+    activeScrollEffects = new Map(scrolls.filter(({ def, count }) =>
+      supportedScrollEffects.has(def.id) && count >= (def.id.startsWith('college_') ? 4 : 5))
       .map(({ def }) => [def.id, def.name]));
     scrollSelfMaxHp = abilities.hpMax;
     lastSkillBonus = Number(eq.skillLv) || 0;
@@ -2212,9 +2258,9 @@ export function createDamageCalculator({
     syncElementWeaken(skill);
     const baseLv = readDamageSkillLevel();
     if (skill) {
-      syncMusketWeaponMagicDefaults(skill, baseLv + (Number(lastSkillBonus) || 0), true);
+      syncMusketWeaponMagicDefaults(skill, baseLv + equipmentSkillBonus(skill), true);
     }
-    const lvRow = skill ? interpolateAtLv(skill, baseLv + (Number(lastSkillBonus) || 0)) : null;
+    const lvRow = skill ? interpolateAtLv(skill, baseLv + equipmentSkillBonus(skill)) : null;
     renderSkillInfo(skill, lvRow);
     recalc();
     scheduleAutosave();

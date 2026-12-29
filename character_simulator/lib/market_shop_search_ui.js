@@ -50,7 +50,7 @@ export function mountMarketShop({ root, compare, shop, getRecord, loader, win = 
     importing=true;button.disabled=true;error('');render();
     const ticket=revision;
     try {
-      const product=await shop.read(row.source.href);
+      const product=row.product ?? await shop.read(row.source.href);
       const record=await getRecord(product.detail.item_id);
       if(ticket!==revision)return;
       const gold=product.detail.price.amount*(product.detail.price.currency==='ingot'?100000000:1);
@@ -71,7 +71,7 @@ export function mountMarketShop({ root, compare, shop, getRecord, loader, win = 
     if (reset) for (const row of rows) delete row.stats;
     const all = el('order').value !== 'date';
     const pending = (all ? rows : rows.slice(page*PAGE,(page+1)*PAGE))
-      .filter(row => row.stats === undefined && row.gold != null);
+      .filter(row => !row.crest && row.stats === undefined && row.gold != null);
     let index = 0, completed = 0;
     const progress = () => {
       el('progress').textContent = completed < pending.length ? '比較中 ' + completed + '/' + pending.length : '';
@@ -83,7 +83,7 @@ export function mountMarketShop({ root, compare, shop, getRecord, loader, win = 
         const row = pending[index++];
         let stats = null;
         try {
-          const product = await shop.read(row.source.href);
+          const product = row.product ?? await shop.read(row.source.href);
           if (!live()) return;
           const d = product.detail;
           if (d.item_id !== row.itemId || d.quantity !== row.quantity ||
@@ -109,6 +109,10 @@ export function mountMarketShop({ root, compare, shop, getRecord, loader, win = 
   function render(){
     el('results').replaceChildren();
     const purchased=new Set(shop.snapshot().map(r=>r.url));
+    if (shop.canList) {
+      rows = rows.filter(row => purchased.has(row.source.href) || shop.canList(row));
+      page = Math.min(page, Math.max(0, Math.ceil(rows.length / PAGE) - 1));
+    }
     const stat = compare && el('stat').value;
     const display = compare && !el('progress').textContent ? orderOffers(rows,el('order').value,stat) : rows;
     for(const row of display.slice(page*PAGE,(page+1)*PAGE)){
@@ -118,14 +122,14 @@ export function mountMarketShop({ root, compare, shop, getRecord, loader, win = 
       if (compare) {
         const info = doc.createElement('div');
         const gain = row.stats?.[stat], value = shopValue(row,stat);
-        info.textContent = row.gold != null && row.stats === undefined ? '比較中' :
+        info.textContent = row.crest || (row.gold != null && row.stats === undefined ? '比較中' :
           !Number.isFinite(gain) ? '比較不可' :
           el('stat').selectedOptions[0].textContent + ' ' + (gain > 0 ? '+' : '') + gain +
-          ' ／ 1本あたり ' + (value == null ? '―' : Number(value.toPrecision(5)));
+          ' ／ 1本あたり ' + (value == null ? '―' : Number(value.toPrecision(5))));
         name.append(info);
       }
       date.textContent=row.source.date.replace(/(....)(..)(..)/,'$1/$2/$3');
-      const button=doc.createElement('button');button.type='button';button.textContent=purchased.has(row.source.href)?'追加済み':'追加';button.disabled=row.gold==null||importing||purchased.has(row.source.href);
+      const button=doc.createElement('button');button.type='button';button.textContent=purchased.has(row.source.href)?'追加済み':row.crest?'空き枠に装着':'追加';button.disabled=row.gold==null||importing||purchased.has(row.source.href);
       button.addEventListener('click',()=>take(row,button));action.append(button);tr.append(name,price,date,action);el('results').append(tr);
     }
     el('count').textContent=rows.length?`${page*PAGE+1}–${Math.min(rows.length,(page+1)*PAGE)} / ${rows.length}件`:'';
@@ -145,6 +149,46 @@ export function mountMarketShop({ root, compare, shop, getRecord, loader, win = 
     invalidate();el('year').disabled=el('server').value!=='g';
     if(id!=='query')dateOptions();
   });
+  async function listAvailable(items, ticket) {
+    if (!shop.inspect) { rows = items; return; }
+    const live = () => ticket === revision;
+    const purchased = new Set(shop.snapshot().map(row => row.url));
+    let next = 0, complete = 0, unavailable = 0, needsSlot = false;
+    const accepted = new Set();
+    async function worker() {
+      while (live() && next < items.length) {
+        const row = items[next++];
+        try {
+          if (row.gold == null || purchased.has(row.source.href)) continue;
+          let product;
+          try { product = await shop.read(row.source.href); }
+          catch { unavailable++; continue; }
+          if (!live()) return;
+          const d = product.detail;
+          if (d.item_id !== row.itemId || d.quantity !== row.quantity ||
+              d.price.amount * (d.price.currency === 'ingot' ? 1e8 : 1) !== row.gold) continue;
+          const record = await getRecord(row.itemId);
+          const candidate = await shop.inspect(product, record, loader, live);
+          if (candidate.crestId) row.crest = d.groups[0].lines[1].text;
+          row.product = product;
+          if (shop.canList(row)) accepted.add(row);
+        } catch (e) {
+          if (e?.code === 'CREST_SLOT') needsSlot = true;
+        } finally {
+          if (live() && ++complete % PAGE === 0) {
+            error('商品確認中 ' + complete + '/' + items.length);
+            rows = items.filter(item => accepted.has(item));
+            render();
+          }
+        }
+      }
+    }
+    await Promise.all([worker(),worker(),worker(),worker()]);
+    if (!live()) return;
+    rows = items.filter(item => accepted.has(item));
+    error(unavailable ? '詳細を取得できない商品がありました' :
+      rows.length ? '' : needsSlot ? 'コスチュームを装備し、対応する色の空き枠を用意してください' : items.length ? '追加できる商品がありません' : '該当する商品がありません');
+  }
   async function run(){
     stopSearch();
     controller = new AbortController();
@@ -152,8 +196,8 @@ export function mountMarketShop({ root, compare, shop, getRecord, loader, win = 
     try{
       const result=await search.search({query:el('query').value,server:el('server').value,year:el('year').value,date:el('date').value,signal:controller.signal});
       if(ticket!==revision)return;
-      rows=result.items;dateOptions(result.dates);
-      el('date').value=result.date;error(rows.length?'':'該当する商品がありません');update();
+      await listAvailable(result.items,ticket);if(ticket!==revision)return;dateOptions(result.dates);
+      el('date').value=result.date;update();
     }catch(e){if(ticket===revision)error(e.message);}
     finally{if(ticket===revision)stopSearch();}
   }
@@ -170,7 +214,7 @@ export function mountMarketShop({ root, compare, shop, getRecord, loader, win = 
       const source=parseShopUrl(decodeURIComponent(win.location.hash.slice('#market-shop='.length)));
       doc.querySelector('[data-tab-btn="shop"]').click();
       const product=await shop.read(source.href);if(ticket!==revision)return;
-      rows=[{source,name:product.detail.display_name,itemId:product.detail.item_id,gold:product.detail.price.amount*(product.detail.price.currency==='ingot'?100000000:1),quantity:product.detail.quantity}];page=0;update();
+      await listAvailable([{source,name:product.detail.display_name,itemId:product.detail.item_id,gold:product.detail.price.amount*(product.detail.price.currency==='ingot'?100000000:1),quantity:product.detail.quantity}],ticket);if(ticket!==revision)return;page=0;update();
     }catch(e){if(ticket===revision)error(e.message);}
   };
   win.addEventListener('hashchange',launch);refresh();launch();

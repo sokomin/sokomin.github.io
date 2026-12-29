@@ -73,8 +73,13 @@ export function computeAbilities(character, finalStats, equippedItems, loader) {
 
   
   let itemDefSum = 0;
+  let movementCpReduction = 0;
   for (const { inv, item } of (equippedItems || [])) {
     if (!inv || inv.canEquip === false || !inv.equippedSlot) continue;
+    
+    if (inv.bfop?.bfId === 'cp_move_red' && !inv.bfop._suppressed) {
+      movementCpReduction += numOrZero(inv.bfop.value);
+    }
     if (inv.equippedSlot === 'weapon') continue;
     if (item && item.combat && Number.isFinite(item.combat.def)) {
       itemDefSum += Number(item.combat.def) || 0;
@@ -86,6 +91,7 @@ export function computeAbilities(character, finalStats, equippedItems, loader) {
 
   return {
     hpMax,
+    ...(movementCpReduction ? {movementCpReduction} : {}),
     hpMaxRaw,
     hpCap: numOrZero(eq.setHpFixed) > 0 ? null : hpCap,
     cpMax,

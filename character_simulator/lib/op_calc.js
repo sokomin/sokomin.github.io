@@ -2,7 +2,7 @@
 
 import { Op, OpPrefix, iterateAllOps, getLoader } from './item_api.js';
 import { resolveItemPart } from './slot_resolver.js';
-import { nativeItemBaseStat, NATIVE_OPTION_STATS, NATIVE_STAT_DEPENDENT } from './native_option_defs.js';
+import { nativeItemBaseStat, NATIVE_OPTION_STATS, NATIVE_STAT_DEPENDENT, NX_OPTION_STATS } from './native_option_defs.js';
 import { recordSharedAbsorption } from './absorption.js';
 import { npcEffect } from './npcop_enhancement.js';
 
@@ -102,6 +102,17 @@ export function calcOpValue(opOrSlot, inv, source, LvTemp, character) {
     if (source === 'item.nxoption' && opOrSlot.source === 'nonstandard.refine' &&
         opOrSlot.pos === 3 && opOrSlot.opId == null && opOrSlot.statId === 'finalDamagePercent') {
       return result(NATIVE_OPTION_STATS[175], numOrZero(opOrSlot.value));
+    }
+    if (source === 'item.nxoption') {
+      if (id === 103) return calcOpValue({familyId:103, jobIdx:vals[1], value:vals[0]},inv,source,LvTemp,character);
+      if (id === 128) return result({id:'skillLvDifficulty' + Number(vals[0])}, numOrZero(vals[1]));
+      if (id === 284) return result({id:'magicHpDrainPercent'}, numOrZero(vals[0]) * numOrZero(vals[1]) / 100);
+      if (id >= 165 && id <= 170) {
+        const key = 'attr' + ['Fire','Water','Wind','Earth','Light','Dark'][id-165] + 'Damage';
+        return {...result({},0), axisResults:['Min','Max'].map((suffix,i) =>
+          ({statId:key+suffix, value:numOrZero(vals[i]), layer:'sum'}))};
+      }
+      if (NX_OPTION_STATS[id]) return result(NX_OPTION_STATS[id],numOrZero(vals[0]));
     }
     
     if ([342, 922, 703, 704, 705, 706, 983, 1045, 1060, 1061].includes(id)) {

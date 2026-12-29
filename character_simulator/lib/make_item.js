@@ -218,6 +218,13 @@ export function computeReqStatOverride(itemRecord, inv) {
 
   if (!fixedCapRule) return result;
 
+  let nxReduction = 0;
+  if (itemRecord.opSlots?.some(slot => slot?.opId === 364)) {
+    for (const {op,source} of iterateAllOps(inv,itemRecord)) {
+      if (source === 'item.nxoption' && op.opId === 364) nxReduction += numOrZero(op.vals?.[0]);
+    }
+  }
+
   for (let i = 0; i < STAT_KEYS.length; i++) {
     const statId = STAT_KEYS[i];
     const reqST  = reqSt[statId];
@@ -259,6 +266,10 @@ export function computeReqStatOverride(itemRecord, inv) {
     
     if (fixST != null && fixST > 0 && fixST < reqSTTemp) {
       result[statId] = fixST;
+    }
+    if (nxReduction > 0) {
+      const reduced = Math.max(0, reqSTTemp - nxReduction);
+      result[statId] = Math.min(result[statId] ?? reqSTTemp, reduced);
     }
   }
 
