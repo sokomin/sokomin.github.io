@@ -44,7 +44,7 @@ const displayPhysical = {
   101:[50,400], 1245:[2955,600], 1246:[1965,400],
   200:[0,250], 204:[0,300], 205:[0,400], 206:[0,0], 208:[0,250], 210:[0,0], 212:[10,200], 213:[0,800],
   215:[100,200], 216:[0,200], 217:[0,400], 218:[0,300], 220:[0,100],
-  1876:[490,100], 1878:[980,200], 1882:[1960,400], 1883:[1470,300], 1884:[1080,200],
+  1876:[490,100], 1877:[1000,0], 1878:[980,200], 1882:[1960,400], 1883:[1470,300], 1884:[1080,200],
   225:[0,200], 226:[0,0], 227:[50,400], 228:[500,800], 229:[1000,800], 230:[0,400],
   233:[0,400], 236:[0,100], 237:[100,200], 239:[750,200], 240:[75,700], 245:[0,800], 246:[0,1200],
   1888:[2010,400], 1889:[3920,800], 1890:[1225,250], 1894:[4180,700], 1895:[1730,200], 1896:[1960,400],
@@ -204,7 +204,11 @@ const displayMagic = {
   1892:pairedSpell(spell('fire',2810,50,2400), spell('water',1550,30,400)),
   256:spell('wind',25,10,150), 259:spell('wind',110,65,200), 1927:spell('wind',4410,80,900),
   285:spell('water',168,32,700), 289:spell('wind',675,15,4000), 291:spell('earth',530,30,300),
-  1942:spell('wind',1410,15,4000), 1944:spell('water',1736,32,700),
+  1941:{ ...knightWind(3840,55,5000,50), summon:'ウィンディ', singlePrecision:true },
+  1942:spell('wind',1410,15,4000),
+  1943:{ ...spell('water',4428,81,1000), summon:'スウェルファー', singlePrecision:true },
+  1944:spell('water',1736,32,700),
+  1945:{ ...spell('earth',4742,88,1500), summon:'ヘッジャー', singlePrecision:true },
   357:spell('dark',65,50,150), 365:spell('dark',25,20,50), 366:spell('dark',125,60,250),
   368:spell('dark',30,20,100), 369:spell('dark',325,70,250),
   1904:spell('dark',1005,20,50), 1905:spell('dark',3065,60,250),
@@ -1078,7 +1082,7 @@ export function createDamageCalculator({
     if (id === 19) return { extra:1 };
     if (id === 21) return { repeat:3 };
     if (id === 1180) return { repeat:4 };
-    if (id === 102) return { extra:2 };
+    if (id === 102 || id === 1945) return { extra:2 };
     if (id === 103) return { repeat:3 };
     if (id === 127) return { extra:3 };
     if (id === 130) return { extra:4 };
@@ -1147,7 +1151,8 @@ export function createDamageCalculator({
     const bonus = effectiveDebuffLevel(skill) - readDamageSkillLevel();
     const fields = [['level', '表記SLv', skill.isAwake ? 1 + bonus : readDamageSkillLevel() + bonus]];
     if (phys || magic?.permille) {
-      fields.push(['min', '武器最小', weapon.weaponMin], ['max', '武器最大', weapon.weaponMax],
+      fields.push(['min', id === 1877 ? '弓最小（矢を除く）' : '武器最小', weapon.weaponMin],
+        ['max', id === 1877 ? '弓最大（矢を除く）' : '武器最大', weapon.weaponMax],
         ['physical', '物理増加%', phys ? p.physDmgPct + barrelAttackPct(currentJobId) : m.weaponDmgPct]);
     }
     if (phys) fields.push(['strength', '力', p.str]);
@@ -1161,7 +1166,7 @@ export function createDamageCalculator({
       const element = usesMixedDamage(skill) && magic.attr === 'wind'
         ? mixedWindEnhance()
         : Number(lastEquipped?.['attr' + capitalize(magic.attr)]) || 0;
-      fields.push(['knowledge', '知識', m.int]);
+      fields.push(magic.summon ? ['knowledge', magic.summon + 'の知識', 0] : ['knowledge', '知識', m.int]);
       const capped = magic.bottle || id === 302 || [2,3,13].includes(currentJobId);
       const common = capped ? Math.min(m.magicDmgPct, 400 + (Number(lastEquipped?.magicEnhanceCapBonus) || 0)) : m.magicDmgPct;
       if (!magic.granted) fields.push(['enhance', attrLabel(magic.attr) + '＋魔法強化%',
@@ -1193,10 +1198,11 @@ export function createDamageCalculator({
       const range = pair => (pair[0] === pair[1] ? [pair[0]] : pair)
         .map(n => n.toLocaleString('ja-JP', {minimumFractionDigits:2, maximumFractionDigits:2})).join('～');
       const {repeat, extra} = tooltipHits(skill, values.level);
-      const caption = id === 1916 ? '情報' : magic?.granted || magic?.onHit ? '付加効果' : '攻撃関連';
+      const caption = id === 1916 || id === 1877 ? '情報' : magic?.granted || magic?.onHit ? '付加効果' : '攻撃関連';
       const onHit = magic?.onHit ? row('打撃時 ' + Math.floor((id === 769 ? 44.5 : 20) + values.level/2) + '%',
         range(result.magic) + '<span class="dsi-proc">の<span>火炎ダメージ</span>追加</span>') : '';
       return '<div class="dsi-caption">〈' + caption + '〉<span>表記ダメ</span><span>推定値・SLv' + values.level + '</span></div>' +
+        (magic?.summon ? row(magic.summon, values.knowledge ? '知識 ' + values.knowledge.toLocaleString('ja-JP') : '未召喚') : '') +
         (phys ? damageLine('physical', result.physical ? range(result.physical) : '武器攻撃力を入力', result.physical && repeat) : '') +
         (id === 102 ? row('追加打撃', extra + '回') : '') +
         (onHit || (magic ? damageLine(magic.attr, result.magic ? range(result.magic) : '武器攻撃力を入力', result.magic && repeat, id) : '')) +
@@ -1205,7 +1211,7 @@ export function createDamageCalculator({
         (result.secondMagic ? damageLine(magic.second, range(result.secondMagic), repeat) : '') +
         (id === 244 ? row('攻撃回数', Math.min(45, Math.round(2 + 0.8*values.level))) : '') +
         (extra > 0 ? row(id === 462 ? 'ビット付着時の追加打撃' : '追加打撃', extra + '回') : '') +
-        (phys && !skillFlat[id] && id !== 189 && id !== 430 && id !== 489 && id !== 496 ? row('物理倍率', '(' + (result.percent >= 0 ? '+' : '') + result.percent + '%)') : '');
+        (phys && !skillFlat[id] && id !== 189 && id !== 430 && id !== 489 && id !== 496 && id !== 1877 ? row('物理倍率', '(' + (result.percent >= 0 ? '+' : '') + result.percent + '%)') : '');
     }
 
     
