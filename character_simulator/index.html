@@ -58,6 +58,7 @@
   {
     "@context": "https://schema.org",
     "@type": "WebApplication",
+    "softwareVersion": "1.0.0",
     "name": "キャラクターシミュレーター",
     "url": "https://sokomin.github.io/character_simulator/",
     "description": "レッドストーン（RED STONE）の無料キャラクターシミュレーターです。職業とレベルを選び、装備やオプションを入れ替えてステータスとダメージを比較できます。構成は保存してURLやJSONで共有できます。",
@@ -155,7 +156,7 @@
     "./lib/pvp_duel.js": "./lib/pvp_duel.js?v=d23e71664590",
     "./lib/pvp_profile.js": "./lib/pvp_profile.js?v=5feee32de873",
     "./lib/req_lv.js": "./lib/req_lv.js?v=e3738fb0f039",
-    "./lib/secret_map.js": "./lib/secret_map.js?v=c55d2a5be39a",
+    "./lib/secret_map.js": "./lib/secret_map.js?v=a67530c8885b",
     "./lib/set_bonus.js": "./lib/set_bonus.js?v=c214f9f350ff",
     "./lib/set_op_bonus.js": "./lib/set_op_bonus.js?v=adad55ac46a7",
     "./lib/share.js": "./lib/share.js?v=799a1b65070e",
@@ -225,7 +226,7 @@
   <link rel="modulepreload" href="./lib/set_op_bonus.js?v=adad55ac46a7" fetchpriority="low">
   <link rel="modulepreload" href="./lib/map_monster.js?v=d509c1b3c64d" fetchpriority="low">
   <link rel="modulepreload" href="./lib/map_monster_modifiers.js?v=f3af883eb8f7" fetchpriority="low">
-  <link rel="modulepreload" href="./lib/secret_map.js?v=c55d2a5be39a" fetchpriority="low">
+  <link rel="modulepreload" href="./lib/secret_map.js?v=a67530c8885b" fetchpriority="low">
   <link rel="modulepreload" href="./lib/hunt95.js?v=1946bcb08e47" fetchpriority="low">
   <link rel="modulepreload" href="./lib/solo95.js?v=7b0eda19e251" fetchpriority="low">
   <link rel="modulepreload" href="./lib/monster_level_calc.js?v=b3a6fc7479c1" fetchpriority="low">
@@ -3252,6 +3253,7 @@
                   </td>
                 </tr>
               </tbody></table>
+              <small>バージョン 1.0.0</small>
             </div>
             </div>
           </div>
@@ -6355,7 +6357,7 @@ function getCurrentMapMonsterModifier() {
   if (mapMonsterState.source === 'gvg') return null;
   if (mapMonsterState.source === 'secret') {
     const map = getSecretMapMeta(mapMonsterState.secretMapId);
-    return map ? getSecretMonsterModifier(map.key, mapMonsterState.selectedMobid) : null;
+    return map ? getSecretMonsterModifier(map.key, mapMonsterState.selectedMobid, mapMonsterState.detailLv) : null;
   }
   if (mapMonsterState.source === 'collapsed') {
     if (mapMonsterState.mapId == null || !getCollapsedMirrorMapType(mapMonsterState.mapId)) return null;
@@ -10338,7 +10340,7 @@ function refreshMonsterOptions() {
   select.replaceChildren(...choices.map(({row, index, name}) => {
     const lv = row.talos ? ' [Lv' + row.lvMin + ']' : collapsed ? ' [崩壊時 Lv1250-1600]' : secret
       ? (row.lvMin ? ` [初期Lv${row.lvMin}]` : '') : mapLevelLabel(row.lvMin, row.lvMax);
-    return new Option(name + (row.bossEstimate ? '（試算）' : '') + lv, String(index));
+    return new Option(name + (row.bossEstimate || row.subjugationTrial ? '（試算）' : '') + lv, String(index));
   }));
   if (!choices.length) {
     select.add(new Option(mobs.length ? '該当なし' : secret ? '取得可能なモンスター情報なし' : '出現モンスターなし', ''));
@@ -10435,7 +10437,7 @@ function renderMonsterDetailFromRow(row) {
   const leveled     = applyMonsterLevel(raw, lvCurrent, 0);
   const subAdjusted = applyMapSubInfoToMonster(leveled, meta?.subInfo);
   const modifier    = secretMeta
-    ? getSecretMonsterModifier(secretMeta.key, raw.id)
+    ? getSecretMonsterModifier(secretMeta.key, raw.id, lvCurrent)
     : getMapMonsterModifier(mapMonsterState.mapId);
   const final = row.talos ?? (isCollapsed
     ? applyCollapsedMirrorMonsterStats(subAdjusted, mapMonsterState.mapId, lvCurrent)
@@ -10459,7 +10461,7 @@ function renderMonsterDetailFromRow(row) {
   html += '<div class="mapmon-detail">';
   html += '  <div class="mapmon-mob-img"><img src="' + esc(imgUrl) + '" onerror="this.style.display=\'none\'"></div>';
   html += '  <div class="mapmon-mob-meta">';
-  html += '    <div class="mapmon-mob-name">' + esc((row.mapMobName || raw.name) + (row.bossEstimate ? '（試算）' : '')) + '</div>';
+  html += '    <div class="mapmon-mob-name">' + esc((row.mapMobName || raw.name) + (row.bossEstimate || row.subjugationTrial ? '（試算）' : '')) + '</div>';
   if (!row.talos && raw.name && raw.name !== row.mapMobName) {
     html += '    <div class="mapmon-mob-name-db">(' + esc(raw.name) + ')</div>';
   }
@@ -10486,7 +10488,14 @@ function renderMonsterDetailFromRow(row) {
   if (!isCollapsed && ((row.lvMax && lvCurrent > row.lvMax) || (row.lvMin && lvCurrent < row.lvMin))) {
     html += '<div role="status" style="color:#ffcc70">適正Lvの範囲外です</div>';
   }
-  html += buildMonsterStatTable(row, final, lvCurrent);
+  const trial = row.subjugationTrial && modifier.enemies?.[raw.id];
+  if (row.subjugationTrial) {
+    html += '<div class="mapmon-mob-spec">' + (trial
+      ? 'デストロイングアンデッドの実測に基づく試算（感電なし）。画面のダメージ1に対してHPが' + trial.factor + '減少。討伐に必要な画面のダメージ累計は約'
+        + Math.ceil(trial.hp / trial.factor).toLocaleString('ja-JP') + '。'
+      : '討伐の試算はLv' + row.lvMin + 'で適用します。') + '</div>';
+  }
+  html += buildMonsterStatTable(row, final, lvCurrent, trial);
   detail.innerHTML = html;
 
   const target = Object.freeze({
@@ -10495,7 +10504,7 @@ function renderMonsterDetailFromRow(row) {
     source: mapMonsterState.source, mapId: secretMeta?.key ?? mapMonsterState.mapId,
     placement: mobRowKey(row), monsterId: raw.id, level: lvCurrent,
     label: (meta?.name || $('mapmon-map-list').selectedOptions[0]?.textContent || '') + ' ／ '
-      + (row.mapMobName || raw.name) + (row.bossEstimate ? '（試算）' : '') + ' Lv' + lvCurrent,
+      + (row.mapMobName || raw.name) + (row.bossEstimate || row.subjugationTrial ? '（試算）' : '') + ' Lv' + lvCurrent,
   });
   huntEnemy = ['mapdb','collapsed','secret'].includes(target.source) && !row.bossEstimate && !row.talos
     ? {...target,hp:raw.defaultHp>0 || isCollapsed ? final.defaultHp : null,cut:final.damageCutPct ?? getCurrentMapDamageCutPct(),phase:raw.species===5}
@@ -10526,20 +10535,21 @@ function renderMonsterDetailFromRow(row) {
         ? Math.max(1250, Math.min(1600, Number.isFinite(v) ? v : 1250))
         : ((Number.isFinite(v) && v >= 1) ? Math.min(9999, v) : null);
       renderMonsterDetailFromRow(row);
-      if (isCollapsed) recalcAll().catch((e) => console.warn('[MapMonster] recalc failed:', e));
+      if (isCollapsed || row.subjugationTrial) recalcAll().catch((e) => console.warn('[MapMonster] recalc failed:', e));
       scheduleAutosave();
     });
   }
 }
 
-function buildMonsterStatTable(row, mod, lvCurrent) {
+function buildMonsterStatTable(row, mod, lvCurrent, trial) {
 
   const rows = row.talos ? [
     ['敵ダメージカット%', mod.damageCutPct],
     ['防御力', mod.def],
   ] : [
     ['HP',                mod.defaultHp],
-    ...(mod.damageCutPct < 0 ? [['与ダメージ倍率', (1 - mod.damageCutPct / 100) + '倍']]
+    ...(trial ? [['HP減少倍率（試算）', trial.factor + '倍']]
+      : mod.damageCutPct < 0 ? [['与ダメージ倍率', (1 - mod.damageCutPct / 100) + '倍']]
       : [['敵ダメージカット%', mod.damageCutPct || 0]]),
     ['ATK 最小',           mod.atcMin],
     ['ATK 最大',           mod.atcMax],

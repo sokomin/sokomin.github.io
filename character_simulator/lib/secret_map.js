@@ -16,6 +16,16 @@ const phaseBosses = new Map([
   ]],
 ]);
 
+// 討伐の試算。HPと感電なしのHP減少倍率を同じ単位で扱う。
+const subjugation = new Map([
+  ['ArenaBoss4|000', { monsterId: 1940, name: 'アスタロト（デイリー）', lvMin: 800, hp: 800000000, factor: 50 }],
+  ['ArenaBoss1|000', { monsterId: 1941, name: 'シュラグ（デイリー）', lvMin: 900, hp: 600000000, factor: 40 }],
+  ['ArenaBoss7|000', { monsterId: 1942, name: 'ファルコン（デイリー）', lvMin: 1000, hp: 800000000, factor: 40 }],
+  ['ArenaBoss3|000', { monsterId: 1943, name: 'ゲリオ（デイリー）', lvMin: 1100, hp: 1000000000, factor: 30 }],
+  ['Selkepia|000', { monsterId: 2384, name: 'セルケピア（デイリー）', lvMin: 1250, hp: 850000000, factor: 30 }],
+  ['Selkepia2|000', { monsterId: 2388, name: 'セルケピア（週間）', lvMin: 1250, hp: 2000000000, factor: 0.1 }],
+]);
+
 const klippeMap = {
   id: 'secret:Tomb_of_Klippe|000', key: 'Tomb_of_Klippe|000', secretId: 10203,
   name: 'クリペの墓', rmdIndex: '000', levelMin: 1250, levelMax: 1250, monsters: [],
@@ -64,8 +74,12 @@ export function getSecretMapMeta(id) {
   return secretMapById.get(String(id)) || null;
 }
 
-export function getSecretMonsterModifier(secretKey, monsterId) {
+export function getSecretMonsterModifier(secretKey, monsterId, level) {
   const base = getSecretMapMonsterModifier(secretKey);
+  const trial = subjugation.get(secretKey);
+  if (trial && trial.monsterId === monsterId && (level == null || level === trial.lvMin)) {
+    return { ...base, enemies: { [monsterId]: trial }, damageCutPct: 100 - 100 * trial.factor };
+  }
   const boss = phaseBosses.get(secretKey)?.find((row) => row.monsterId === monsterId);
   if (!boss) return base;
   return { ...base, hpMul: boss.hpMul ?? base.hpMul, damageCutPct: boss.damageCutPct };
@@ -76,14 +90,16 @@ export function getMonstersForSecretMap(id) {
   if (!map) return [];
   if (map.key === 'Festival_of_Glory|000') return getMonstersForMap(1143);
   const result = [];
-  const bosses = phaseBosses.get(map.key) ?? [];
+  const trial = subjugation.get(map.key);
+  const bosses = trial ? [trial] : phaseBosses.get(map.key) ?? [];
   const missingBosses = bosses.filter((boss) => !map.monsters.some((row) => row.monsterId === boss.monsterId));
   for (const row of [...map.monsters, ...missingBosses]) {
     const monster = getMonsterById(row.monsterId);
     if (!monster) continue;
     result.push({
-      mapMobName: row.name || monster.name,
-      ...(bosses.some((boss) => boss.monsterId === row.monsterId) ? { bossEstimate: true } : {}),
+      mapMobName: trial?.monsterId === row.monsterId ? trial.name : row.name || monster.name,
+      ...(trial?.monsterId === row.monsterId ? { subjugationTrial: true } : {}),
+      ...(phaseBosses.get(map.key)?.some((boss) => boss.monsterId === row.monsterId) ? { bossEstimate: true } : {}),
       lvMin: Number(row.lvMin) || Number(map.levelMin) || 1,
       lvMax: Number(row.lvMax) || Number(row.lvMin) || Number(map.levelMin) || 1,
       width: 0,
