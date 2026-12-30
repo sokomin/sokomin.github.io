@@ -5,6 +5,12 @@
     <meta charset="utf-8" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=960">
+    <title>ミニペット シミュレーター　赤石の民衆</title>
+    <meta name="description" content="ミニペットのスキル振り / 2次進化合成 (変異促進剤シルバー〜ULT 対応) / 突然変異スキル変換 を試せるシミュレーター" />
+    <meta http-equiv="Content-Style-Type" content="text/css" />
+    <meta http-equiv="Content-Script-Type" content="text/javascript" />
+    <meta name="keywords" content="RED STONE,レッドストーン,赤石の民衆,ミニペット,シミュレーター,合成,突然変異,変異促進剤,スキル変換" />
+    <link rel="alternate" type="application/rss+xml" title="RSS" href="/rss.xml" />
     <link rel="stylesheet"
         href="https://fonts.googleapis.com/css?family=Roboto:regular,bold,italic,thin,light,bolditalic,black,medium&amp;lang=en" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons" />
@@ -196,12 +202,6 @@
 </head>
 
 <body>
-    <title>ミニペット シミュレーター　赤石の民衆</title>
-    <meta name="description" content="ミニペットのスキル振り / 2次進化合成 (変異促進剤シルバー〜ULT 対応) / 突然変異スキル変換 を試せるシミュレーター" />
-    <meta http-equiv="Content-Style-Type" content="text/css" />
-    <meta http-equiv="Content-Script-Type" content="text/javascript" />
-    <meta name="keywords" content="RED STONE,レッドストーン,赤石の民衆,ミニペット,シミュレーター,合成,突然変異,変異促進剤,スキル変換" />
-    <link rel="alternate" type="application/rss+xml" title="RSS" href="/rss.xml" />
 
     <div class="mdl-layout mdl-js-layout mdl-layout--fixed-header">
         <a name="container"></a>
@@ -362,6 +362,15 @@
                 </div>
 
                 <div class="mps-section">
+                    <h3>4. 合成スキルの効果</h3>
+                    <label for="composition-skill">スキル名</label>
+                    <select id="composition-skill" style="max-width:100%" disabled>
+                        <option value="">スキルを選択</option>
+                    </select>
+                    <div id="composition-effects" role="status" style="margin-top:8px"></div>
+                </div>
+
+                <div class="mps-section">
                     <h3>ログ</h3>
                     <div id="log" class="mps-log"></div>
                     <button id="btn-log-clear" class="mps-button secondary" style="margin-top:6px;">クリア</button>
@@ -392,6 +401,39 @@
         }).catch(err => {
             document.getElementById('log').textContent = '[ERROR] データロード失敗: ' + err.message;
         });
+
+        const skillSelect = document.getElementById('composition-skill');
+        const effects = document.getElementById('composition-effects');
+        async function loadCompositionSkills() {
+            try {
+                const response = await fetch('./js/minipet/data/composition_skills.json', {cache: 'no-cache'});
+                if (!response.ok) throw new Error();
+                const {skills} = await response.json();
+                const choices = skills.filter(skill => skill.effects.length);
+                if (!choices.length) throw new Error();
+                skillSelect.append(...choices.map(skill => new Option(skill.name, skill.name)));
+                skillSelect.disabled = false;
+                skillSelect.onchange = () => {
+                    const skill = choices.find(item => item.name === skillSelect.value);
+                    effects.replaceChildren(...(skill?.effects || []).map(effect => {
+                        const line = document.createElement('div');
+                        line.textContent = effect.label;
+                        return line;
+                    }));
+                };
+                skillSelect.onchange();
+            } catch {
+                const retry = document.createElement('button');
+                retry.type = 'button';
+                retry.textContent = '再読み込み';
+                retry.onclick = () => {
+                    retry.disabled = true;
+                    loadCompositionSkills();
+                };
+                effects.replaceChildren('合成スキルを読み込めませんでした。', retry);
+            }
+        }
+        loadCompositionSkills();
     </script>
 
 </body>

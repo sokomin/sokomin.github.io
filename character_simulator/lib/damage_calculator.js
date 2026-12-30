@@ -184,6 +184,7 @@ const displayMagic = {
   65:spell('earth',30,3),
   1221:spell('fire',4170,70,3000), 1222:spell('fire',1150,50,600),
   1223:spell('fire',4170,80,1200), 1227:spell('water',2550,50,250),
+  1225:{attr:'water', pure:true, singlePrecision:true, range:n => [344+5.7*n,344+6.3*n]},
   1226:{attr:'water', second:'earth', pure:true, range:n => [186+3*n,284+5*n]},
   1230:{attr:'wind', pure:true, range:n => [59+n,157+3*n]},
   1231:{attr:'wind', pure:true, range:n => [186+3*n,284+5*n]},
@@ -211,13 +212,17 @@ const displayMagic = {
   382:spell('dark',100,20), 384:spell('dark',350,30), 385:spell('earth',150,50),
   389:spell('earth',695,70,150), 1919:spell('earth',4125,70,150),
   1920:spell('earth',2600,50),
+  1914:{attr:'fire', pure:true, range:n => [49+n,49+2*n]},
+  1916:spell('dark',4420,80),
   102:  { attr:'light', range:n => [18+4*n, 20+4*n] },
+  1245: { attr:'light', range:n => [214+4*n, 216+4*n] },
   105:lightSpell(null,10,30),
   120:spell('light',700,100,3000), 1249:spell('light',1950,50,10000),
   103:  { attr:'light', range:n => [13+6*n, 37+6*n] },
   121:  { attr:'light', range:n => [2*n, 2*n+2] },
   1254: { attr:'light', range:n => [292+8*n, 352+8*n], pure:true },
   128:  { attr:'light', range:n => [1+0.3*n, 3+0.3*n] },
+  1259: { attr:'light', range:n => [15.7+0.3*n, 17.7+0.3*n] },
   129:  { attr:'light', pure:true, range:n => [20+2*n, 20+5*n] },
   130:lightSpell(null,130,17), 141:lightSpell(null,10,7),
   144:lightSpell(null,10,60), 145:lightSpell(null,10,70),
@@ -241,6 +246,10 @@ const displayMagic = {
   1325:spell('fire',40,10,80), 1328:spell('fire',270,80,1000),
   880:spell('fire',4270,80,1000), 884:spell('water',2100,60,1000),
   885:spell('water',1750,15,1000), 886:spell('water',2500,30,2000),
+  1297:spell('water',1830,50,300), 1298:spell('water',1550,30,500),
+  1299:spell('water',3950,80,500),
+  2079:pairedSpell({attr:'fire', pure:true, range:n => [54+n,103+2*n]}, lightSpell(null,790,15,780)),
+  2080:pairedSpell({attr:'fire', pure:true, range:n => [113+2*n,162+3*n]}, lightSpell(null,1330,25,1320)),
 };
 
 export function skillDisplayDamage(id, { level, min, max, strength, physical, knowledge, enhance, secondEnhance, weaponBonus = 0, meleeMin = 0, meleeMax = 0, characterLevel, lightPassiveLevel = 0, purificationLevel = 0 }, intBonus) {
@@ -283,6 +292,10 @@ export function skillDisplayDamage(id, { level, min, max, strength, physical, kn
       ? Math.min(160, 150 + 2*Math.ceil((knowledge-7126)/400))
       : Math.round(intBonus * 100);
     const bonus = magic.pure ? tooltipBonus : 100;
+    if (id === 1916) {
+      result.magic = base.map(value => Math.floor(value * (20000+knowledge*bonus) * (100+enhance) / 2000000) * 5 / 100);
+      return result;
+    }
     if (id === 424) result.burnPerSecond = Math.floor((52+5*level) * (20000+knowledge*bonus) / 20000);
     const scale = value => {
       if (divine || bowOrSpear || witch || magic.permille || musket || alchemist || magic.passive || magic.singlePrecision) {
@@ -1044,12 +1057,12 @@ export function createDamageCalculator({
   
   let displayWeapon;
   let displayOverrides;
-  function damageLine(attr, value, hits = 1) {
+  function damageLine(attr, value, hits = 1, skillId) {
     const label = attr === 'physical' ? '物理' : attrLabel(attr || 'magic');
     const repeat = Number.isInteger(hits) && hits > 1
       ? '<span class="dsi-repeat">×<b>' + hits + '</b></span>' : '';
-    const gem = attr === 'light' && [3,6,7,13,18,24].includes(currentJobId) ? 'dsi-gem dsi-light' :
-      attr === 'dark' && [1,20].includes(currentJobId) ? 'dsi-gem dsi-sorceress' : 'dsi-gem';
+    const gem = attr === 'light' && [3,6,7,13,18,24,25].includes(currentJobId) ? 'dsi-gem dsi-light' :
+      attr === 'dark' && (skillId === 1916 || [1,20].includes(currentJobId)) ? 'dsi-gem dsi-sorceress' : 'dsi-gem';
     return '<div class="dsi-hit"><span class="dsi-type"><span aria-hidden="true" class="' + gem + '" data-element="' +
       esc(attr || 'magic') + '">◆</span>' + esc(label) + 'ダメージ</span>' +
       '<span class="dsi-val">' + esc(value) + repeat + '</span></div>';
@@ -1180,13 +1193,13 @@ export function createDamageCalculator({
       const range = pair => (pair[0] === pair[1] ? [pair[0]] : pair)
         .map(n => n.toLocaleString('ja-JP', {minimumFractionDigits:2, maximumFractionDigits:2})).join('～');
       const {repeat, extra} = tooltipHits(skill, values.level);
-      const caption = magic?.granted || magic?.onHit ? '付加効果' : '攻撃関連';
+      const caption = id === 1916 ? '情報' : magic?.granted || magic?.onHit ? '付加効果' : '攻撃関連';
       const onHit = magic?.onHit ? row('打撃時 ' + Math.floor((id === 769 ? 44.5 : 20) + values.level/2) + '%',
         range(result.magic) + '<span class="dsi-proc">の<span>火炎ダメージ</span>追加</span>') : '';
       return '<div class="dsi-caption">〈' + caption + '〉<span>表記ダメ</span><span>推定値・SLv' + values.level + '</span></div>' +
         (phys ? damageLine('physical', result.physical ? range(result.physical) : '武器攻撃力を入力', result.physical && repeat) : '') +
         (id === 102 ? row('追加打撃', extra + '回') : '') +
-        (onHit || (magic ? damageLine(magic.attr, result.magic ? range(result.magic) : '武器攻撃力を入力', result.magic && repeat) : '')) +
+        (onHit || (magic ? damageLine(magic.attr, result.magic ? range(result.magic) : '武器攻撃力を入力', result.magic && repeat, id) : '')) +
         (result.burnPerSecond != null ? row('炎ダメージ/秒', result.burnPerSecond.toLocaleString('ja-JP')) : '') +
         (result.secondMagic && extra > 0 ? row('追加打撃', extra + '回') : '') +
         (result.secondMagic ? damageLine(magic.second, range(result.secondMagic), repeat) : '') +
@@ -1257,7 +1270,7 @@ export function createDamageCalculator({
       const element = targetAttribute(skill);
       const range = [fmt(levelRow.magicDmgMin)];
       if (Number.isFinite(levelRow.magicDmgMax) && levelRow.magicDmgMax !== levelRow.magicDmgMin) range.push(fmt(levelRow.magicDmgMax));
-      lines.push(damageLine(element, range.join('～')));
+      lines.push(damageLine(element, range.join('～'), 1, skill.id));
     }
     const musketSpec = musketSpecForSkill(skill);
     if (musketSpec) {
