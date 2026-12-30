@@ -73,7 +73,7 @@ const STATUES = [
   { id: 'kemen', name: 'ケーメンの冠', parts: [
     ['中央の宝石', '大地ダメージ吸収 +Lv%', 'attrEarthAbsorb', 'linear', 1],
     ['本体', '大地属性抵抗 +Lv%', 'attrEarthResist', 'linear', 1],
-    ['枠飾り', '物理・魔法ダメージ増加 +Lv%', ['physDamagePercent', 'attrMagic'], 'linear', 1],
+    ['枠飾り', '物理・魔法抵抗 +Lv%', ['physResist', 'attrMagicResist'], 'linear', 1],
     ['冠の装飾', 'ギルドペット・ダッシュブレード数増加', null],
     ['冠の台', '能力値低下抵抗 +[Lv × 2]%', 'statDownResist', 'linear', 2],
   ] },

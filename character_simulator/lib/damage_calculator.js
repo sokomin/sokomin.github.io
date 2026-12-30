@@ -480,7 +480,7 @@ export function createDamageCalculator({
     'dmg-in-scrollAttack': 'damage-scroll-attack',
     'dmg-in-scrollAngerPct': 'damage-scroll-anger-rate',
   };
-  const supportedScrollEffects = new Set(['yuumou', 'sen', 'junsui', 'rei', 'yuuki', 'junkan',
+  const supportedScrollEffects = new Set(['yuumou', 'sen', 'ikari', 'junsui', 'rei', 'yuuki', 'junkan',
     'oga_no_soudou','ikkakujuu_no_shippo','honnou','yokubou','familia_no_houon','hanten','sora',
     'sorcerer_no_higi','college_yuuga','college_mouretsu']);
 
@@ -563,11 +563,11 @@ export function createDamageCalculator({
     895: ['発射時の弾数とCP', '発射前の装填数'],
     84: ['体力比例と回復', '基準HP', '回復対象のダメージ'],
     105: ['シールドフラッシュの感電', '感電中の対象ダメージ'],
-    1328: ['段階別の下限と上限', '段階補正前の炎ダメージ'],
-    880: ['段階別の下限と上限', '段階補正前の炎ダメージ'],
+    1328: ['スパートフレアの段階補正', '比較用の炎ダメージ（補正前）'],
+    880: ['インフロードフレアーの段階補正', '比較用の炎ダメージ（補正前）'],
     884: ['水属性疾病ダメージ', '疾病段階（0～10）', '射程外の秒数'],
     885: ['水属性疾病ダメージ（単体・倍化時）', '倍化直前の段階（0～10）'],
-    130: ['反動の上限', '与えた光ダメージ', '自分の最大HP'],
+    130: ['初撃による反動', '初撃の光実ダメ（1打分）', '自分の最大HP'],
     321: ['武器変身中の属性攻撃力（PvE）'],
     496: ['スパイラルホーン発動時', '敵の基準HP'],
     856: ['ヘリカルホーン発動時', '敵の基準HP'],
@@ -577,6 +577,7 @@ export function createDamageCalculator({
     1205: ['体力比例ダメージ', '基準HP'],
     1916: ['契約中の倍率比較', '倍率を掛ける前の闇ダメージ'],
   };
+  const usesDistanceStage = id => id === 1328 || id === 880;
   const specialOnly = id => [209, 321, 490, 496, 856].includes(id);
   const resistanceLabels = ['火', '水', '風', '大地', '光', '闇'];
   const usesDisease = id => id === 884 || id === 885;
@@ -662,9 +663,12 @@ export function createDamageCalculator({
         return [['体力比例率', rate + '%'], ['比例分（1回）', pct(0, rate)], ['同じHPで3回分', pct(0, rate * 3)]];
       }
       case 130: {
-        const cost = pct(0, 0.2);
+        const first = value(0);
+        const cost = first == null ? null : first / 500;
+        const recoil = first == null ? null : Math.floor(first / 5) / 100;
         const cap = value(1) >= 1 ? pct(1, 2) : null;
-        return [['反動（0.2%）', cost], ['最大HPの2%', cap], ['上限適用後', cost == null || cap == null ? null : Math.min(cost, cap)]];
+        return [['初撃の0.2%（端数処理前）', cost], ['最大HPの2%', cap],
+          ['反動の被ダメ（目安）', recoil == null || cap == null ? null : Math.min(recoil, cap)]];
       }
       case 1176: {
         const rate = Math.min(100, (300 + lv) / 5);
@@ -713,13 +717,18 @@ export function createDamageCalculator({
         const initial = id === 884 && i === 1 ? 'value="0"' : '';
         return `<label>${label}<input id="special-value-${i}" type="number" min="${min}" ${limit} ${initial} placeholder="入力"></label>`;
       });
+      if (usesDistanceStage(id)) inputs.unshift(
+        '<label>着弾地点から敵までの距離に応じた段階<select id="flare-stage"><option value="100">補正なし（100%）</option><option value="85">下限（85%）</option><option value="125">上限（125%）</option><option value="custom">倍率を指定</option></select></label>',
+        '<label>指定倍率（%）<input id="flare-rate" type="number" min="85" max="125" step="any" placeholder="85～125" disabled></label>',
+        '<small>選んだ倍率を限界突破の直前に適用します。</small>'
+      );
       if (id === 209) inputs.push('<label>起点となる攻撃<select id="special-origin"><option value="hit">他の単発技が命中</option><option value="miss">単発技がミス</option><option value="multi">多段技</option></select></label>');
       if (id === 490) inputs.push('<label>戦闘形式<select id="special-origin"><option value="pve">PvE</option><option value="pvp">PvP</option></select></label>');
       if (id === 895) inputs.push('<label>リロード最大時の条件<select id="special-origin"><option value="peace">ピースメーカーあり（常時特殊弾）</option><option value="normal">ピースメーカーなし</option></select></label>');
       if (id === 105) inputs.push('<label>発動条件<select id="special-origin"><option value="block">ON・盾ブロック成功</option><option value="miss">ON・ブロック失敗</option><option value="off">OFF</option></select></label>');
       if (id === 496 || id === 856) inputs.push('<label>敵の等級<select id="special-grade"><option value="normal">セミボス未満</option><option value="boss">セミボス以上</option></select></label>');
       if (id === 856) inputs.push('<label>起点スキル<select id="special-origin"><option value="">通常</option><option value="854">トレースアクロス</option><option value="855">ファイナライジングプレッシャー</option></select></label>');
-      panel.innerHTML = `<h4>${fields[0]}</h4>${inputs.join('')}<div id="special-results" aria-live="polite"></div><small>${id === 490 ? '移動スキル' : id === 895 ? '装填数は打撃数と別です。' : '予測ダメージとは別集計（小数第6位まで）。'}</small>`;
+      panel.innerHTML = `<h4>${fields[0]}</h4>${inputs.join('')}<div id="special-results" aria-live="polite"></div><small>${id === 490 ? '移動スキル' : id === 895 ? '装填数は打撃数と別です。' : usesDistanceStage(id) ? '比較用の入力値は予測ダメージに加算されません。' : '予測ダメージとは別集計（小数第6位まで）。'}</small>`;
     }
     const update = () => {
       const values = labels.map((_, i) => $('special-value-' + i).value);
@@ -741,7 +750,14 @@ export function createDamageCalculator({
         return `<div><span>${key}</span><strong>${result}</strong></div>`;
       }).join('');
     };
-    panel.oninput = update;
+    panel.oninput = event => {
+      if (usesDistanceStage(id) && ['flare-stage', 'flare-rate'].includes(event.target.id)) {
+        $('flare-rate').disabled = $('flare-stage').value !== 'custom';
+        recalc();
+      } else {
+        update();
+      }
+    };
     update();
   }
 
@@ -1384,10 +1400,13 @@ export function createDamageCalculator({
     }
   }
 
-  function scrollHitEffect(id, component, { enemyHpPct, enemyMaxHp, selfAttack, consumeCp }) {
+  function scrollHitEffect(id, component, { enemyHpPct, enemyMaxHp, selfAttack, selfMaxHp, angerPct, consumeCp }) {
     if (id === 'junkan') {
       const onProc = Number.isFinite(consumeCp) ? Math.max(0, consumeCp) / 2 : null;
       return { onProc, expected: onProc == null ? null : onProc * 0.4 };
+    }
+    if (id === 'ikari') {
+      return { onProc: selfMaxHp, expected: angerPct == null ? null : selfMaxHp * clamp01(angerPct / 100) };
     }
 
     const { normal, crit, double, strong, inputs, attackCount } = component;
@@ -1427,7 +1446,8 @@ export function createDamageCalculator({
     const magic = r?.wind ?? (r?.mode === 'magic' ? r : null);
     const bravery = effects.has('yuumou') || effects.has('sen');
     const purity = effects.has('junsui') && physical;
-    const fields = [bravery, purity, purity];
+    const anger = effects.has('ikari');
+    const fields = [bravery, purity, purity, anger];
     const rows = [];
     let invalid = false;
     const values = Object.entries(scrollInputRows).map(([inputId, rowId], index) => {
@@ -1441,8 +1461,8 @@ export function createDamageCalculator({
       }
       return input.value === '' ? null : input.valueAsNumber;
     });
-    const [enemyHpPct, enemyMaxHp, selfAttack] = values;
-    const conditions = { enemyHpPct, enemyMaxHp, selfAttack, consumeCp: skillCpCost(r?.lvRow?.consumeCp) };
+    const [enemyHpPct, enemyMaxHp, selfAttack, angerPct] = values;
+    const conditions = { enemyHpPct, enemyMaxHp, selfAttack, angerPct, selfMaxHp: scrollSelfMaxHp, consumeCp: skillCpCost(r?.lvRow?.consumeCp) };
     const add = (label, { onProc, expected }) => rows.push([label, onProc, expected]);
     if (lastEquipped.fixedFireDamage) add('火属性の固定ダメージ', {onProc:lastEquipped.fixedFireDamage});
     if (lastEquipped.skillCpReduction && r.lvRow?.consumeCp > 0) {
@@ -1464,6 +1484,7 @@ export function createDamageCalculator({
         add(name+' 討伐後5分の同伴者物理・魔法攻撃力（%）',{onProc:familia ? 20 : 40});
       }
       if (id === 'junkan') add(`${name} CP獲得（1使用）`, scrollHitEffect(id, null, conditions));
+      if (id === 'ikari') add(`${name} 追撃（発動率指定）`, scrollHitEffect(id, null, conditions));
       if (id === 'oga_no_soudou' && physical) {
         const { inputs, skillPct, attackCount, transFinalMultiplier = 1 } = physical;
         const buffed = { ...inputs, physDmgPct: inputs.physDmgPct + 100, critRate: physical.crit == null ? 0 : 100 };
@@ -1798,6 +1819,8 @@ export function createDamageCalculator({
     base *= Math.max(0, (100 - inputs.enemyResist + inputs.enemyWeaken)) / 100;
     base *= (1 + inputs.finalDmg / 100);
     base *= Math.max(0, 1 - inputs.mobCut / 100);
+    if (inputs.flareRate != null) base *= inputs.flareRate / 100;
+
 
     
     if (hitType === 'crit') base *= magicHitMultiplier(hitType, inputs);
@@ -1885,6 +1908,14 @@ export function createDamageCalculator({
     const magicEnhanceCap = 400 + (Number(lastEquipped?.magicEnhanceCapBonus) || 0);
     const baseMagicDmgPct = Math.min(inputs.magicDmgPct + thirstBonus, magicEnhanceCap);
     const inputsAdj = { ...inputs, magicDmgPct: baseMagicDmgPct + attrPct };
+    if (usesDistanceStage(skill.id)) {
+      const stage = $('flare-stage')?.value ?? '100';
+      const rate = Number(stage === 'custom' ? $('flare-rate')?.value : stage);
+      if (!Number.isFinite(rate) || rate < 85 || rate > 125) {
+        throw new RangeError('段階倍率は85～125%で入力してください。');
+      }
+      inputsAdj.flareRate = rate;
+    }
     if (mixedDamage && $('damage-auto-sync')?.checked) {
       inputsAdj.enemyWeaken += splitWeakening(lastEquipped, 'Wind').total;
     }
@@ -2578,6 +2609,7 @@ export function createDamageCalculator({
         ['最終ダメ% 倍率', (1 + inp.finalDmg / 100).toFixed(3) + ' 倍'],
         ['ブラッドレコード最終ダメ% 倍率 (外側)', (1 + (inp.bloodFieldDmg || 0) / 100).toFixed(3) + ' 倍'],
         ['Mobカット 倍率', (1 - inp.mobCut / 100).toFixed(3) + ' 倍'],
+        ...(inp.flareRate == null ? [] : [['段階補正（限界突破前）', inp.flareRate + '%']]),
         ['魔法ダメ制限 (ベース)', fmtInt(inp.capBase || 20000)],
         ['魔法限界突破固定値', fmtInt(inp.limitFlat)],
         magicLimitBreakRow(inp.limitPct),
