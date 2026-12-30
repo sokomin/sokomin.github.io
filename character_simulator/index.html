@@ -15,7 +15,7 @@
   <link rel="preload" as="style" href="https://sokomin.github.io/material.indigo-pink.min.css">
   <link rel="preload" as="style" href="../styles.css">
   <link rel="preload" as="style" href="./site-layout.css">
-  <link rel="preload" as="style" href="./simulator.css?v=fea1f7dca315">
+  <link rel="preload" as="style" href="./simulator.css?v=28acd9482307">
   <script>
     (() => {
       if (location.pathname === '/character_simulator/index.html') {
@@ -259,7 +259,7 @@
   <link rel="stylesheet" href="./site-layout.css">
   <script defer src="https://sokomin.github.io/material.min.js"></script>
 
-  <link rel="stylesheet" href="./simulator.css?v=fea1f7dca315">
+  <link rel="stylesheet" href="./simulator.css?v=28acd9482307">
 </head>
 <body>
 <div id="initial-spinner" role="status" aria-label="読み込み中"></div>
@@ -422,31 +422,6 @@
               </div>
               <div id="ch-lv-message" role="status"></div>
               <div id="ch-equipment-message" role="status"></div>
-              <div class="sim-character-line">
-                <span class="sim-character-label">恩寵</span>
-                <select class="sim-character-select" id="ch-grace" aria-label="恩寵">
-                  <option value="-1">なし</option><option value="0">燃え上がる火の恩寵</option>
-                  <option value="1">揺れる水の恩寵</option><option value="2">吹き抜ける風の恩寵</option>
-                  <option value="3">鼓動する大地の恩寵</option><option value="4">輝かしい光の恩寵</option>
-                  <option value="5">静かなる闇の恩寵</option>
-                </select>
-              </div>
-              <div id="grace-panel" hidden>
-                <label><input type="checkbox" id="grace-plus">強化</label>
-                <label>共通効果 <select id="grace-common"><option value="">未発動</option><option value="sp">SP獲得</option><option value="kill" disabled>討伐成功 (5%)</option><option value="stone">魔石</option></select></label>
-                <div><label><input type="checkbox" id="grace-attack">打撃時発動</label>
-                <label><input type="checkbox" id="grace-hit">被弾時発動</label></div>
-                <output aria-live="polite"></output>
-                <details><summary>発動条件・ダメージ</summary>
-                  <label>敵Lv <input id="grace-enemy" type="number" min="1" placeholder="同Lv"></label>
-                  <label><input type="checkbox" id="grace-blocked">Gv・特殊フィールド・サバイバル攻撃後</label>
-                  <label><input type="checkbox" id="grace-excluded">対象外スキル</label>
-                  <label>敵の恩寵属性抵抗% <input type="number" id="grace-resistance" placeholder="自動" step="any"></label>
-                  <div>個別試算</div>
-                  <label>元ダメージ（白・魔法の高い方）<input type="number" min="0" id="grace-base"></label>
-                  <label>被ダメージ <input type="number" min="0" id="grace-taken"></label>
-                </details>
-              </div>
             </div>
           </section>
 
@@ -1300,7 +1275,6 @@
                     </div>
                   </div>
                   
-                  <small>試着　Tキー・右クリック・長押し</small>
                   <div id="inv-grid" class="inventory-grid"></div>
                   
                 </div>
@@ -1324,10 +1298,9 @@
                     <button id="btn-preset-equip" title="梅セットを配布し、現在の装備を外して要求を満たす装備を装着。元の装備はインベントリに残ります">⚔ 配布＋装着</button>
                     <label hidden><input type="checkbox" id="preset-enhance"> 強化する</label>
                     <button id="btn-preset-save" title="現在のインベントリ全件を選択プリセットに上書き保存">💾 上書き保存</button>
-                    <button id="btn-preset-delete" style="background:linear-gradient(#a02020,#5e0808)" title="選択プリセットを削除">🗑</button>
+                    <button id="btn-preset-delete" title="選択プリセットを削除">削除</button>
                     <span id="preset-status" role="status" aria-live="polite" style="margin-left:auto; font-size:11px; color:#a08858"></span>
                   </div>
-                  <div id="preset-description" style="font-size:11px; margin-top:6px; color:#a08858;"></div>
                   <div class="full-build-controls">
                     <select id="full-build-select" aria-label="フルビルド">
                       <option value="archer-physical" data-job="2">アーチャー／シャープシューター（物理強打）</option>
@@ -2701,6 +2674,31 @@
                 <div id="damage-special" hidden></div>
                 <div id="damage-skill-info" class="damage-skill-info">
                   <div class="damage-empty">スキルを選択してください。</div>
+                </div>
+                <div class="sim-character-line">
+                  <label class="sim-character-label" for="ch-grace">恩寵</label>
+                  <select class="sim-character-select" id="ch-grace" aria-label="恩寵">
+                    <option value="-1">なし</option><option value="0">燃え上がる火の恩寵</option>
+                    <option value="1">揺れる水の恩寵</option><option value="2">吹き抜ける風の恩寵</option>
+                    <option value="3">鼓動する大地の恩寵</option><option value="4">輝かしい光の恩寵</option>
+                    <option value="5">静かなる闇の恩寵</option>
+                  </select>
+                </div>
+                <div id="grace-panel" hidden>
+                  <label><input type="checkbox" id="grace-plus">強化</label>
+                  <label>共通効果 <select id="grace-common"><option value="">未発動</option><option value="sp">SP獲得</option><option value="kill" disabled>討伐成功 (5%)</option><option value="stone">魔石</option></select></label>
+                  <div><label><input type="checkbox" id="grace-attack">打撃時発動</label>
+                  <label><input type="checkbox" id="grace-hit">被弾時発動</label></div>
+                  <output aria-live="polite"></output>
+                  <details><summary>発動条件・ダメージ</summary>
+                    <label>敵Lv <input id="grace-enemy" type="number" min="1" placeholder="同Lv"></label>
+                    <label><input type="checkbox" id="grace-blocked">Gv・特殊フィールド・サバイバル攻撃後</label>
+                    <label><input type="checkbox" id="grace-excluded">対象外スキル</label>
+                    <label>敵の恩寵属性抵抗% <input type="number" id="grace-resistance" placeholder="自動" step="any"></label>
+                    <div>個別試算</div>
+                    <label>元ダメージ（白・魔法の高い方）<input type="number" min="0" id="grace-base"></label>
+                    <label>被ダメージ <input type="number" min="0" id="grace-taken"></label>
+                  </details>
                 </div>
               </div>
 
@@ -5825,8 +5823,8 @@ async function unequipInvItem(inv) {
 }
 
 function renderEquipmentCost() {
-  const { total, missing } = equipmentCost(inventory.items());
-  $('equipment-cost').textContent = '装備費 ' + total + ' インゴット（未入力 ' + missing + '点）';
+  const { total } = equipmentCost(inventory.items());
+  $('equipment-cost').textContent = '装備費 ' + total + ' インゴット';
 }
 
 async function renderEquipSlots() {
@@ -7373,7 +7371,7 @@ async function recalcAllNow({ trialTeam, trialStat, trialValues = false, strict 
   const elPts = $('st-points');
   if (elPts) {
     elPts.textContent = `${pts} / ${budget.total}`;
-    $('stat-overflow').textContent = pts > budget.total ? `配分上限を${pts - budget.total}ポイント超過（試算）` : '';
+    $('stat-overflow').textContent = pts > budget.total ? `配分上限を${pts - budget.total}ポイント超過` : '';
     elPts.classList.toggle('is-over',  pts > budget.total);
     elPts.classList.toggle('is-under', pts < budget.total);
     const autoLine = budget.autoStatLabel
@@ -9662,7 +9660,7 @@ function badgeEffectLabel(item) {
   for (const {opId, vals} of item.opSlots || []) {
     if (!labels[opId] || !Number.isFinite(vals?.[0])) continue;
     const unit = [109,104,172,703,705].includes(opId) ? '' : '%';
-    const group = [303,335,336,472,473,703,705].includes(opId) ? other : parts;
+    const group = [303,335,336].includes(opId) ? other : parts;
     group.push(labels[opId] + ' +' + vals[0].toLocaleString('ja-JP') + unit);
   }
   if (other.length) parts.push('主要値外（' + other.join('・') + '）');
@@ -16311,11 +16309,6 @@ function refreshPresetControls() {
   $('preset-enhance').disabled = presetBusy;
   save.title = locked ? '固定プリセットは上書きできません' : '現在のインベントリ全件を選択プリセットに上書き保存';
   del.title = locked ? '固定プリセットは削除できません' : '選択プリセットを削除';
-  $('preset-description').textContent = jobSet
-    ? data.jobName + '：' + data.label + '。19枠の比較用装備。「強化する」でOP・Nx化・封印解放・解放変換・図案書・製錬を適用。Lv・素ステータス・スキルは変更しません。'
-    : sel.value === 'kago_a_2147' ? '775ULT防具セットは配布専用です。「装備を配布」後、インベントリから装着してください。'
-    : sel.value === 'tabia' ? 'ソウルガード（3次転生以上）×1、皆既日食（健康比率上昇Lv2×3）×3。装着は手動です。'
-    : '松・竹と旧梅の保存済みセットも利用できます。';
 }
 
 function serializePresetItem(inv) {
