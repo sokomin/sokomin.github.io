@@ -16,7 +16,7 @@ const displayPhysical = {
   425:[0,150], 426:[120,200], 427:[0,300], 428:[0,150], 429:[120,200],
   430:[0,0], 431:[20,200], 432:[50,300], 433:[200,350], 434:[110,350],
   436:[-71,310], 437:[-60,400], 438:[-83,330],
-  1852:[1000,200], 1853:[1448,310], 1855:[1534,330],
+  1852:[1000,200], 1853:[1448,310], 1855:[1534,330], 1856:[0,0],
   1858:[1900,400], 1859:[1825,350], 1860:[1520,300],
   150:[0,250], 152:[0,200], 153:[500,250], 154:[0,600], 158:[200,20],
   167:[500,400], 172:[150,200], 173:[350,500], 174:[50,1000],
@@ -25,7 +25,7 @@ const displayPhysical = {
   182:[0,350], 183:[0,300], 184:[0,300], 185:[200,500], 186:[0,500],
   188:[150,300], 189:[0,0], 193:[0,350], 196:[2000,300], 199:[5000,1000],
   1839:[2015,350], 1840:[1180,200], 1841:[1915,350], 1842:[2250,500],
-  1843:[0,300], 1844:[1470,300], 1845:[8400,1000], 1846:[1670,300],
+  1843:[0,300], 1844:[1470,300], 1845:[84000,1000], 1846:[16700,300],
   300:[0,200], 301:[100,300], 302:[0,300], 303:[300,400], 304:[50,1000],
   310:[0,300], 311:[50,400], 312:[-100,400], 313:[300,800], 314:[400,800],
   316:[0,0], 322:[0,0], 323:[0,0], 1205:[0,0], 1197:[2260,400], 1198:[4950,1000],
@@ -76,9 +76,22 @@ const displayPhysical = {
   1371:[100,200], 1372:[100,300], 1373:[100,400],
   1864:[23500,500], 1865:[15700,300], 1866:[3940,600], 1869:[17000,350],
   2048:[0,200], 2049:[0,200], 2050:[10,400], 2051:[10,300],
+  2053:[0,300], 2076:[1470,300],
   2055:[1000,200], 2056:[1000,400], 2057:[1000,1000], 2063:[0,200],
   2082:[5900,1000], 2083:[1980,200], 2084:[2960,400],
 };
+
+const incendiaryPct = level => 1 + 5 * level;
+const chainHitPct = 150;
+const isVenom = id => id === 430 || id === 1856;
+function venomParts(id, level) {
+  const awake = id === 1856;
+  return {
+    percent: (awake ? 187 : 40) + level * 3,
+    hits: Math.min(15, Math.floor(((awake ? 99 : 50) + level) / 10)),
+    extra: Math.min(100, Math.floor(((awake ? 167 : 20) + level * 3) / 2)),
+  };
+}
 
 
 function spell(attr, center, growth, spread = 0) {
@@ -205,6 +218,8 @@ const displayMagic = {
   1892:pairedSpell(spell('fire',2810,50,2400), spell('water',1550,30,400)),
   256:spell('wind',25,10,150), 259:spell('wind',110,65,200), 1927:spell('wind',4410,80,900),
   285:spell('water',168,32,700), 289:spell('wind',675,15,4000), 291:spell('earth',530,30,300),
+  281:{ ...spell('fire',720,84,2500), summon:'ケルビー', singlePrecision:true },
+  1940:{ ...spell('fire',4920,84,2500), summon:'ケルビー', singlePrecision:true },
   1941:{ ...knightWind(3840,55,5000,50), summon:'ウィンディ', singlePrecision:true },
   1942:spell('wind',1410,15,4000),
   1943:{ ...spell('water',4428,81,1000), summon:'スウェルファー', singlePrecision:true },
@@ -272,7 +287,7 @@ export function skillDisplayDamage(id, { level, min, max, strength, physical, kn
     result.percent = Math.floor((10*coeff[0] + level*coeff[1])/100);
     if (weapon && strength >= 0 && (![21,1309].includes(id) || characterLevel >= 1)) {
       const basePercent = ({183:50, 186:80, 226:50, 1843:197})[id] ?? 100;
-      result.physical = weapon.map((w,index) => {
+      const physicalRange = percent => weapon.map((w,index) => {
         const minBonus = id === 1826 && index === 0 ? 30 : 0;
         const melee = index === 0 ? meleeMin : meleeMax;
         const additive = skillFlat[id];
@@ -280,8 +295,10 @@ export function skillDisplayDamage(id, { level, min, max, strength, physical, kn
           id === 21 ? characterLevel * 200 :
           id === 1309 ? characterLevel * 150 :
           id === 489 ? 1500 + (index === 0 ? 140 : 340)*level : 0;
-        return Math.floor(((w+weaponBonus) * (basePercent+physical+result.percent+minBonus) + flat + 100*melee) * (200+strength) / 200) / 100;
+        return Math.floor(((w+weaponBonus) * (basePercent+physical+percent+minBonus) + flat + 100*melee) * (200+strength) / 200) / 100;
       });
+      result.physical = physicalRange(result.percent);
+      if (id === 2050) result.incendiary = physicalRange(incendiaryPct(level));
     }
   }
   if (magic?.granted) enhance = 0;
@@ -599,8 +616,17 @@ export function createDamageCalculator({
     105: ['シールドフラッシュの感電', '感電中の対象ダメージ'],
     1328: ['スパートフレアの段階補正', '比較用の炎ダメージ（補正前）'],
     880: ['インフロードフレアーの段階補正', '比較用の炎ダメージ（補正前）'],
-    884: ['水属性疾病ダメージ', '疾病段階（0～10）', '射程外の秒数'],
-    885: ['水属性疾病ダメージ（単体・倍化時）', '倍化直前の段階（0～10）'],
+    281: ['インシナレイトの継続ダメージ'],
+    1940: ['エクスペンションインシナレイトの継続ダメージ'],
+    798: ['永劫の苦痛の残り火'],
+    1845: ['烈風激波の感電', '直撃の物理（1段）', '付加魔法（1段）'],
+    1846: ['無双拳の感電', '直撃の物理（1段）', '付加魔法（1段）'],
+    430: ['バイパーハルシネーションの分身', '現在の攻撃力'],
+    1856: ['テュポンスヴェノムの分身', '現在の攻撃力'],
+    1858: ['ラストダンスの追加ダメージ'],
+    886: ['クリーピートリートメントの爆発'],
+    884: ['水属性疾病ダメージ', '付与後の段階（0～10）', '最終付与からの秒数'],
+    885: ['水属性疾病ダメージ（単体）', '使用直前の段階（0～10）'],
     130: ['初撃による反動', '初撃の光実ダメ（1打分）', '自分の最大HP'],
     321: ['武器変身中の属性攻撃力（PvE）'],
     496: ['スパイラルホーン発動時（推定）', '敵の最大HP'],
@@ -617,6 +643,8 @@ export function createDamageCalculator({
   const grindingPierce = lv => Math.min(60, 10 + lv * 5);
   const usesEnemyHp = id => id === 496 || id === 856;
   const usesMaxHp = id => id === 84 || id === 1205 || usesEnemyHp(id);
+  const kelbyFire = id => id === 281 || id === 1940;
+  const emberBase = level => (756 + 35 * level) / 10;
   const usesDisease = id => id === 884 || id === 885;
   const diseaseRate = bonus => 205 + 5 * bonus;
 
@@ -690,7 +718,7 @@ export function createDamageCalculator({
         const doubled = id === 885;
         const seconds = doubled ? 0 : value(1);
         const count = !valid || seconds == null ? null : doubled
-          ? Math.min(10, stacks * 2) : Math.max(0, stacks - Math.floor(seconds / 5));
+          ? Math.min(10, Math.max(1, stacks * 2)) : Math.max(0, stacks - Math.floor(seconds / 5));
         const rate = diseaseRate(lv);
         const total = count == null ? null : count * rate;
         const low = value(doubled ? 1 : 2);
@@ -775,10 +803,97 @@ export function createDamageCalculator({
     box.innerHTML = `<table><caption>通常ヒットの予測ダメージ（1発）</caption><thead><tr><th scope="col">倍率</th>${heading}</tr></thead><tbody>${rows}</tbody></table>`;
   }
 
+  function complicationPct() {
+    const value = Number($('disease-weaken')?.value);
+    return Number.isInteger(value) && value >= 0 && value <= 50 ? value : 0;
+  }
+
+  function danceBonus() {
+    const id = Number($('dance-venom')?.value);
+    const level = Number($('dance-venom-lv')?.value);
+    if (!isVenom(id)) return 0;
+    return Number.isSafeInteger(level) && level >= 1 && level <= 999 ? venomParts(id, level).extra : null;
+  }
+
+  function combatRows(id, lv, result, values, rows) {
+    if (id === 798) {
+      const tick = result ? Math.floor(result.normal) : null;
+      return [['基礎ダメージ（1秒）', emberBase(lv)], ['毎秒の与ダメ（通常）', tick],
+        ['5秒の合計（通常）', tick == null ? null : tick * 5]];
+    }
+    if (kelbyFire(id)) {
+      if (!result) return [['通常命中（1回）', null]];
+      const input = result.inputs;
+      const rate = 1 / result.interval;
+      const tick = Math.floor(result.normal);
+      const totals = [['打撃周期', result.interval + '秒'], ['通常命中（1回）', tick],
+        [id === 1940 ? '覚醒DPS（通常命中）' : '通常版DPS（通常命中）', tick * rate]];
+      if (input.normalLevel) {
+        const range = displayMagic[281].range(input.normalLevel);
+        const value = input.dmgMode === 'min' ? range[0] : input.dmgMode === 'avg' ? (range[0]+range[1])/2 : range[1];
+        const normal = Math.floor(magicDamageFor('normal', input, value, 1));
+        totals.push(['通常版DPS（通常命中）', normal], ['合計DPS（通常命中）', normal + tick * rate]);
+      }
+      return totals;
+    }
+    const physical = result?.physical || result;
+    const perHit = physical?.normal / (physical?.attackCount || 1);
+    const manual = (i, fallback) => {
+      const field = $('special-value-' + i);
+      field.placeholder = Number.isFinite(fallback) ? '自動 ' + fmtInt(fallback) : '入力';
+      if (field.validity?.badInput) return null;
+      if (values[i] === '') return Number.isFinite(fallback) ? fallback : null;
+      const n = Number(values[i]);
+      return Number.isFinite(n) && n >= 0 && n <= Number.MAX_SAFE_INTEGER ? n : null;
+    };
+    if (id === 1845 || id === 1846) {
+      const p = manual(0, Math.floor(perHit));
+      const m = manual(1, 0);
+      const rate = Number($('shock-origin').value) * (id === 1846 ? 2 : 1);
+      const ready = p != null && m != null;
+      const shock = ready ? Math.floor(p * rate / 100) + Math.floor(m * rate / 100) : null;
+      const passive = ready ? (rate && $('shock-passive').value === 'on' ? Math.floor(p * 2) : 0) : null;
+      return [['感電倍率', rate + '%'], ['感電1回', shock], ['全身全霊（物理）', passive],
+        ['直撃・感電・追加の合計', ready ? p + m + shock + passive : null]];
+    }
+    if (isVenom(id)) {
+      const part = venomParts(id, lv);
+      const attack = manual(0, physicalAttackBase(readPhysInputs(), 0));
+      const single = attack == null ? null : attack * part.percent / 100;
+      return [['分身の攻撃倍率', part.percent + '%'], ['分身の回数（1秒間隔）', part.hits + '回'],
+        ['分身1回（防御適用前）', single], ['分身の合計（防御適用前）', single == null ? null : single * part.hits],
+        ['ラストダンスへの追加', '＋' + part.extra + '%']];
+    }
+    if (id === 1858) {
+      const extra = danceBonus();
+      return [['物理追加倍率', extra == null ? 'SLvを1～999で入力' : '＋' + extra + '%'],
+        ['追加分（通常命中・全段）', physical?.danceExtra ?? null],
+        ['物理合計（通常命中）', physical?.normal ?? null]];
+    }
+    if (id === 886) {
+      const n = Number($('disease-explosion').value);
+      return [['爆発前の倍率', (100 + 250 * n) + '%'], ['通常命中（1段）', result ? result.normal / 4 : null],
+        ['通常命中（4段）', result?.normal ?? null], ['爆発後の疾病', n ? '0段階' : '—']];
+    }
+    if (!usesDisease(id)) return rows;
+    const total = rows[0][1] == null ? null : rows[0][1] * diseaseRate(lv);
+    const tick = base => {
+      if (!result || !Number.isFinite(total) || base === '' || !Number.isFinite(Number(base))) return null;
+      const inputs = { ...result.inputs, enemyWeaken: result.inputs.enemyWeaken + complicationPct() };
+      return magicDamageFor('normal', inputs, Number(base) * total / 100, 1);
+    };
+    const valid = rows[3][1] != null && rows[4][1] != null;
+    return [...rows, ['毎秒の与ダメ最小', valid ? tick(values.at(-2)) : null],
+      ['毎秒の与ダメ最大', valid ? tick(values.at(-1)) : null]];
+  }
+
+  let refreshCombatRows;
   function renderSpecial(skill, lv, contractDisplay) {
     const panel = $('damage-special');
     if (!panel) return;
     const id = skill?.id;
+    refreshCombatRows = null;
+    const combat = [281,1940,798,1845,1846,430,1856,1858,884,885,886].includes(id);
     const fields = specialFields[id];
     panel.hidden = !fields;
     if (!fields) {
@@ -798,9 +913,35 @@ export function createDamageCalculator({
         const hp = i === 0 && usesMaxHp(id);
         const limit = max ? `max="${max}" step="1"` : hp ? 'step="1"' : 'step="any"';
         const min = hp || (id === 130 && i === 1) ? 1 : 0;
-        const initial = id === 884 && i === 1 ? 'value="0"' : '';
+        const initial = usesDisease(id) && i === 0 ? 'value="' + (id === 884 ? 1 : 0) + '"' :
+          id === 884 && i === 1 ? 'value="0"' : '';
         return `<label>${label}<input id="special-value-${i}" type="number" min="${min}" ${limit} ${initial} placeholder="入力"></label>`;
       });
+      if (kelbyFire(id)) {
+        inputs.push(
+          '<label>ケルビーの知識<input type="number" id="kelby-int" min="1" step="1" placeholder="入力"></label>',
+          '<label>ケルビーの炎強化%<input type="number" id="kelby-fire" min="0" step="any" placeholder="装備から取得"></label>',
+          '<label>火弱化の合計%<input type="number" id="kelby-weaken" min="0" step="any" placeholder="通常欄の値"></label>',
+          '<label>突撃命令の実効SLv<input type="number" id="kelby-command" min="0" step="1" value="0"></label>',
+          '<label>ライディングドック<select id="kelby-ride"><option value="off">非騎乗</option><option value="ride">騎乗</option><option value="festival">騎乗＋火と風の祭</option></select></label>'
+        );
+        if (id === 1940) inputs.push('<label>残っている通常版のSLv<input type="number" id="kelby-normal" min="0" step="1" value="0"></label>');
+      }
+      if (id === 798) inputs.push('<label>魔力フィールド：疫病の低下%<input type="number" id="pain-field" min="0" max="50" step="1" value="0"></label>');
+      if (id === 1845 || id === 1846) inputs.push(
+        '<label>感電の起点<select id="shock-origin"><option value="50">烈風激波（50%）</option><option value="10">通常の感電（10%）</option><option value="0">感電なし</option></select></label>',
+        '<label>全身全霊<select id="shock-passive"><option value="on">発動（物理200%）</option><option value="off">なし</option></select></label>'
+      );
+      if (id === 1858) inputs.push(
+        '<label>分身の効果<select id="dance-venom"><option value="0">なし</option><option value="1856">テュポンスヴェノム</option><option value="430">バイパーハルシネーション</option></select></label>',
+        '<label>分身の実効SLv<input id="dance-venom-lv" type="number" min="1" max="999" step="1" disabled></label>'
+      );
+      if (id === 886) inputs.push('<label>爆発直前の疾病<select id="disease-explosion"><option value="0">基礎倍率で比較</option>' +
+        Array.from({length:10}, (_, i) => '<option value="' + (i+1) + '">' + (i+1) + '段階</option>').join('') + '</select></label>');
+      if (usesDisease(id) || id === 886) inputs.push(
+        '<label>合併症の水抵抗低下<select id="disease-weaken">' +
+        Array.from({length:11}, (_, i) => '<option value="' + i*5 + '">' + i*5 + '%</option>').join('') + '</select></label>'
+      );
       if (usesDistanceStage(id)) inputs.unshift(
         '<label>着弾地点から敵までの距離に応じた段階<select id="flare-stage"><option value="100">補正なし（100%）</option><option value="85">下限（85%）</option><option value="125">上限（125%）</option><option value="custom">倍率を指定</option></select></label>',
         '<label>指定倍率（%）<input id="flare-rate" type="number" min="85" max="125" step="any" placeholder="85～125" disabled></label>',
@@ -825,8 +966,16 @@ export function createDamageCalculator({
       if (id === 105) inputs.push('<label>発動条件<select id="special-origin"><option value="block">ON・盾ブロック成功</option><option value="miss">ON・ブロック失敗</option><option value="off">OFF</option></select></label>');
       if (id === 496 || id === 856) inputs.push('<label>敵の等級<select id="special-grade"><option value="normal">セミボス未満</option><option value="boss">セミボス以上</option></select></label>');
       if (id === 856) inputs.push('<label>起点スキル<select id="special-origin"><option value="">通常</option><option value="854">トレースアクロス</option><option value="855">ファイナライジングプレッシャー</option></select></label>');
-      panel.innerHTML = `<h4>${fields[0]}</h4>${inputs.join('')}<div id="special-results" aria-live="polite"></div><small>${id === 490 ? '移動スキル' : id === 895 ? '装填数は打撃数と別です。' : usesDistanceStage(id) ? '比較用の入力値は予測ダメージに加算されません。' : '予測ダメージとは別集計（小数第6位まで）。'}</small>`;
+      const note = kelbyFire(id) ? '魔法強化は通常欄から取得。炎強化と火弱化は入力すると通常欄の値を置き換えます。' +
+        (id === 1940 ? '通常版が残っているときだけSLvを入力。合算はこの欄のみです。' : '') :
+        id === 798 ? '闇弱化に含めた低下分は重ねて入力しないでください。残り火は同じ相手に1つまでです。' :
+        id === 886 || id === 1858 ? '選択した補正は予測ダメージに反映されます。' :
+        usesDisease(id) ? '疾病は直撃と別集計。基礎値は両方空欄で100。' :
+        isVenom(id) ? 'ラストダンスの追加分は別集計です。' :
+        id === 1845 || id === 1846 ? '感電1回の比較。直撃の予測値とは別集計です。' : '';
+      panel.innerHTML = `<h4>${fields[0]}</h4>${inputs.join('')}<div id="special-results" aria-live="polite"></div><small>${note || (id === 490 ? '移動スキル' : id === 895 ? '装填数は打撃数と別です。' : usesDistanceStage(id) ? '比較用の入力値は予測ダメージに加算されません。' : '予測ダメージとは別集計（小数第6位まで）。')}</small>`;
     }
+    let cast;
     const update = () => {
       const values = labels.map((_, i) => $('special-value-' + i).value);
       if (usesMaxHp(id)) {
@@ -873,16 +1022,31 @@ export function createDamageCalculator({
             field.readOnly = auto;
           }
         }
-        $('special-value-' + (labels.length - 1)).min = values.at(-2) || '0';
+        const baseIndex = labels.length - 2;
+        const fields = [baseIndex, baseIndex+1].map(i => $('special-value-' + i));
+        const automatic = fields.every((field,i) => !field.readOnly && !field.validity?.badInput && values[baseIndex+i] === '');
+        for (const field of fields) field.placeholder = automatic ? '自動 100' : '入力';
+        if (automatic) values.splice(baseIndex, 2, 100, 100);
+        fields[1].min = values.at(-2) || '0';
       }
       const rows = specialValues(id, lv, values, $('special-grade')?.value === 'boss', origin, knowledgeFactor);
-      $('special-results').innerHTML = rows.map(([key, n]) => {
+      const output = combat ? combatRows(id, lv, cast, values, rows) : rows;
+      $('special-results').innerHTML = output.map(([key, n]) => {
         const result = n == null ? '—' : typeof n === 'number' ? specialNumber.format(n) : n;
         return `<div><span>${key}</span><strong>${result}</strong></div>`;
       }).join('');
     };
+    if (combat) refreshCombatRows = result => { cast = result; update(); };
     panel.oninput = event => {
-      if (usesDistanceStage(id) && ['flare-stage', 'flare-rate'].includes(event.target.id)) {
+      if (id === 1858 || id === 886 || kelbyFire(id) || id === 798) {
+        if (id === 1858 && event.target.id === 'dance-venom') {
+          const source = Number(event.target.value);
+          const level = $('dance-venom-lv');
+          level.disabled = !isVenom(source);
+          level.value = source === 1856 ? lv : source === 430 ? 50 + equipmentSkillBonus(skill) : '';
+        }
+        recalc();
+      } else if (usesDistanceStage(id) && ['flare-stage', 'flare-rate'].includes(event.target.id)) {
         $('flare-rate').disabled = $('flare-stage').value !== 'custom';
         recalc();
       } else {
@@ -1193,7 +1357,8 @@ export function createDamageCalculator({
     if (skill.attackCountBySpeed && [1310,1311,887,889].includes(id)) {
       return { repeat:effectiveSkillAttackCount(skill, null, $('dmg-in-attackSpd')?.value) };
     }
-    if (id === 14 || id === 892) return { extra:3 };
+    if ([14,892,1846,886].includes(id)) return { extra:3 };
+    if (id === 1858 || id === 1859) return { repeat:effectiveSkillAttackCount(skill, null, 0, level) };
     if (id === 19) return { extra:1 };
     if (id === 21) return { repeat:3 };
     if (id === 1180) return { repeat:4 };
@@ -1255,6 +1420,9 @@ export function createDamageCalculator({
     const id = skill.id;
     const phys = displayPhysical[id];
     if (displayOverrides?.id !== id) displayOverrides = { id, values: {} };
+    if (id === 798) {
+      return '<div data-display-skill="798"><div class="dsi-values"><div class="dsi-effect">ターゲットに火がつくと、<b>5秒</b>間、<b>1秒</b>ごとに闇ダメージを与える。</div></div></div>';
+    }
     const spec = displayMagic[id];
     const ammo = lastEquipped?.__bottleAttr;
     const bottleAttr = displayOverrides.bottle || ammo || 'fire';
@@ -1265,14 +1433,14 @@ export function createDamageCalculator({
     const synced = $('damage-auto-sync')?.checked && displayWeapon;
     const weapon = synced || (phys ? p : m);
     const bonus = effectiveDebuffLevel(skill) - readDamageSkillLevel();
-    const fields = [['level', '表記SLv', skill.isAwake ? 1 + bonus : readDamageSkillLevel() + bonus]];
+    const fields = [['level', '表記SLv', skill.isAwake && !kelbyFire(id) ? 1 + bonus : readDamageSkillLevel() + bonus]];
     if (phys || magic?.permille) {
       fields.push(['min', id === 1877 ? '弓最小（矢を除く）' : '武器最小', weapon.weaponMin],
         ['max', id === 1877 ? '弓最大（矢を除く）' : '武器最大', weapon.weaponMax],
         ['physical', '物理増加%', phys ? p.physDmgPct + barrelAttackPct(currentJobId) : m.weaponDmgPct]);
     }
     if (phys) fields.push(['strength', '力', p.str]);
-    if (phys && [3,16,17].includes(currentJobId)) {
+    if (phys && ([3,16,17].includes(currentJobId) || id === 1845 || id === 1846)) {
       fields.push(['meleeMin', '近接攻撃力 最小', synced?.meleeMin ?? 0],
         ['meleeMax', '近接攻撃力 最大', synced?.meleeMax ?? 0]);
     }
@@ -1282,7 +1450,7 @@ export function createDamageCalculator({
       const element = usesMixedDamage(skill) && magic.attr === 'wind'
         ? mixedWindEnhance()
         : Number(lastEquipped?.['attr' + capitalize(magic.attr)]) || 0;
-      fields.push(magic.summon ? ['knowledge', magic.summon + 'の知識', 0] : ['knowledge', '知識', m.int]);
+      fields.push(magic.summon ? ['knowledge', magic.summon + 'の知識', kelbyFire(id) ? Number($('kelby-int')?.value) || 0 : 0] : ['knowledge', '知識', m.int]);
       const capped = magic.bottle || id === 302 || [2,3,13].includes(currentJobId);
       const common = capped ? Math.min(m.magicDmgPct, 400 + (Number(lastEquipped?.magicEnhanceCapBonus) || 0)) : m.magicDmgPct;
       if (!magic.granted) fields.push(['enhance', attrLabel(magic.attr) + '＋魔法強化%',
@@ -1324,11 +1492,13 @@ export function createDamageCalculator({
       const range = pair => (pair[0] === pair[1] ? [pair[0]] : pair)
         .map(n => n.toLocaleString('ja-JP', {minimumFractionDigits:2, maximumFractionDigits:2})).join('～');
       const {repeat, extra} = tooltipHits(skill, values.level);
+      const clone = isVenom(id) && venomParts(id, values.level);
       const delta = displayOverrides.delta ?? 1;
       const level = values.level + delta;
-      const parts = [['physical', '物理'], ['magic', attrLabel(magic?.attr)], ['secondMagic', attrLabel(magic?.second)]]
+      const parts = [['physical', id === 2050 ? '初撃' : '物理'], ['magic', attrLabel(magic?.attr)], ['secondMagic', attrLabel(magic?.second)]]
         .filter(([key]) => result[key]);
       if (result.explosion) parts.push(['explosion', '1回']);
+      if (result.incendiary) parts.unshift(['incendiary', '爆発']);
       if (!Number.isSafeInteger(level) || level < 1 || !Number.isSafeInteger(delta)) {
         comparison = '変更後の表記SLvが1以上になる整数を入力してください。';
       } else if (!parts.length && result.perSecond == null) {
@@ -1350,7 +1520,7 @@ export function createDamageCalculator({
         snapshot = {version:1, job:currentJobId, skill:id, awake:!!skill.isAwake,
           element:magic?.attr, values, delta};
       }
-      const caption = id === 1916 || id === 1877 ? '情報' : magic?.granted || magic?.onHit ? '付加効果' : '攻撃関連';
+      const caption = [1916,1877,2053,2076].includes(id) || result.incendiary ? '情報' : magic?.granted || magic?.onHit ? '付加効果' : '攻撃関連';
       if (magic?.ember || magic?.explosions) {
         const number = text => '<span class="dsi-repeat"><b>' + text + '</b></span>';
         const fire = '<span class="dsi-proc">の<span>火ダメージ</span></span>';
@@ -1364,6 +1534,11 @@ export function createDamageCalculator({
         range(result.magic) + '<span class="dsi-proc">の<span>火炎ダメージ</span>追加</span>') : '';
       return '<div class="dsi-caption">〈' + caption + '〉<span>表記ダメ</span><span>推定値・SLv' + values.level + '</span></div>' +
         (magic?.summon ? row(magic.summon, values.knowledge ? '知識 ' + values.knowledge.toLocaleString('ja-JP') : '未召喚') : '') +
+        (clone ? row('分身（1秒ごと）', '攻撃力の' + clone.percent + '% × ' + clone.hits + '回') : '') +
+        (kelbyFire(id) ? row('打撃周期', id === 1940 && ['ride','festival'].includes($('kelby-ride')?.value) ? '0.25秒' : '1.00秒') : '') +
+        (id === 1845 ? row('感電', '10秒（100%）') : '') +
+        (id === 1846 ? row('感電ダメージ', '＋100%') : '') +
+        (result.incendiary ? damageLine('physical', range(result.incendiary)) + '<div class="dsi-caption">〈攻撃関連〉</div>' : '') +
         (phys ? damageLine('physical', result.physical ? range(result.physical) : '武器攻撃力を入力', result.physical && repeat) : '') +
         (id === 893 ? row('貫通確率', grindingPierce(values.level).toFixed(1) + '%（最大1回）') : '') +
         (id === 102 ? row('追加打撃', extra + '回') : '') +
@@ -1373,7 +1548,7 @@ export function createDamageCalculator({
         (result.secondMagic ? damageLine(magic.second, range(result.secondMagic), repeat) : '') +
         (id === 244 ? row('攻撃回数', Math.min(45, Math.round(2 + 0.8*values.level))) : '') +
         (extra > 0 ? row(id === 462 ? 'ビット付着時の追加打撃' : '追加打撃', extra + '回') : '') +
-        (phys && !skillFlat[id] && id !== 189 && id !== 430 && id !== 489 && id !== 496 && id !== 1877 ? row('物理倍率', '(' + (result.percent >= 0 ? '+' : '') + result.percent + '%)') : '');
+        (phys && !skillFlat[id] && ![189,430,489,496,1845,1846,1856,1858,1859,1877,2053,2076].includes(id) ? row('物理倍率', '(' + (result.percent >= 0 ? '+' : '') + result.percent + '%)') : '');
     }
 
     
@@ -1455,14 +1630,17 @@ export function createDamageCalculator({
       `<div class="dsi-row"><span class="dsi-key">パワーアップ</span><span class="dsi-val">${esc(skill.powerup || '—')}</span></div>`,
     ];
     const effectiveLv = readDamageSkillLevel() + equipmentSkillBonus(skill);
-    if (levelRow && (typeof levelRow.physDmgPct === 'number' || typeof levelRow.magicDmgMin === 'number')) {
+    if (skill.id === 2076) lines.push('<small>表記ダメはSLvで変わります。実ダメは1段あたり物理倍率＋' + chainHitPct + '%で計算します。</small>');
+    const noWindLine = [1845,1846,1858].includes(skill.id);
+    if (skill.id !== 798 && levelRow && (typeof levelRow.physDmgPct === 'number' || typeof levelRow.magicDmgMin === 'number')) {
       lines.push('<div class="dsi-caption">〈スキル表〉<span>Lv' + effectiveLv + '</span></div>');
     }
     if (levelRow && typeof levelRow.physDmgPct === 'number') {
       const pct = fmtSignedPercent(levelRow.physDmgPct);
-      lines.push(damageLine('physical', pct));
+      if (skill.id === 1856) lines.push('<div class="dsi-row"><span class="dsi-key">分身の攻撃倍率</span><span class="dsi-val">' + fmt(levelRow.physDmgPct) + '%</span></div>');
+      else lines.push(damageLine('physical', pct));
     }
-    if (levelRow && typeof levelRow.magicDmgMin === 'number') {
+    if (skill.id !== 798 && !noWindLine && levelRow && typeof levelRow.magicDmgMin === 'number') {
       const element = targetAttribute(skill);
       const range = [fmt(levelRow.magicDmgMin)];
       if (Number.isFinite(levelRow.magicDmgMax) && levelRow.magicDmgMax !== levelRow.magicDmgMin) range.push(fmt(levelRow.magicDmgMax));
@@ -1501,9 +1679,22 @@ export function createDamageCalculator({
       }
     }
     const formulaLines = (specialOnly(skill.id) ? [] : skill.damageRows || []).map((row) => {
+      if (skill.id === 798 && row.label.includes('闇ダメージ')) return '<tr><th>残り火（1秒）</th><td>75.6 + 3.5 × Lv</td></tr>';
+      if (kelbyFire(skill.id) && row.label.includes('炎ダメージ')) return '<tr><th>炎ダメージ</th><td>' +
+        (skill.id === 281 ? '72' : '492') + ' + 8.4 × Lv ± 25</td></tr>';
+      if (noWindLine && row.label.includes('風')) return '';
+      if ((noWindLine || skill.id === 1859) && row.label.includes('物理')) {
+        const [constant, slope] = displayPhysical[skill.id];
+        return `<tr><th>物理ダメージ</th><td>${constant/10} + ${slope/100} × Lv（小数点以下切り捨て）</td></tr>`;
+      }
+      if (skill.id === 1856 && row.label.includes('物理')) return '<tr><th>分身の攻撃倍率</th><td>187 + 3 × Lv（%）</td></tr>';
+      if ([884,885,886].includes(skill.id) && row.label.includes('水ダメージ')) {
+        const range = displayMagic[skill.id].range(effectiveLv);
+        return `<tr><th>水ダメージ</th><td>${range.map(fmt).join('～')}</td></tr>`;
+      }
       if (usesDisease(skill.id) && row.label === '◆水属性疾病ダメージ(%)') {
-        const bonus = equipmentSkillBonus(skill);
-        return `<tr><th>${esc(row.label)}</th><td>1段階あたり 205 + 5 × 補正Lv = ${diseaseRate(bonus)}%</td></tr>`;
+        const bonus = effectiveLv - 1;
+        return `<tr><th>${esc(row.label)}</th><td>1段階あたり 200 + 5 × Lv = ${diseaseRate(bonus)}%</td></tr>`;
       }
       if (standalone && !row.formula) return '';
       const terms = Object.entries(row.formula || {}).map(([edge, formula]) => {
@@ -1581,14 +1772,13 @@ export function createDamageCalculator({
     if (!applies || overLimit) return null;
 
     const [antiTankLv, barbedLv, chainLv] = levels;
-    const chainSkill = chainLv && skillDb.awake?.skills.find(entry => entry.id === 2076);
-    const chainPct = chainSkill ? interpolateAtLv(chainSkill, chainLv)?.physDmgPct : null;
+    const triggers = skill.id === 2050 ? 2 : 1;
     return {
       shellMasteryPct: activeCount > 0 && $(cannonAwakeningInput).value === '2073' ? 400 : 0,
       defenseIgnorePct: antiTankLv ? Math.min(15, (99 + antiTankLv) / 10) : 0,
       limitBreakPct: antiTankLv ? 5 : 0,
       bleed: barbedLv ? { damagePct: Math.min(50, (99 + barbedLv) / 5), durationSec: 10 } : null,
-      chain: Number.isFinite(chainPct) ? { damagePct: chainPct, rangeM: 3, maxTargets: 2, hitsPerTarget: 2 } : null,
+      chain: chainLv ? { damagePct: chainHitPct, rangeM: 3, maxTargets: 2, hitsPerTarget: 2 * triggers } : null,
     };
   }
 
@@ -1948,7 +2138,8 @@ export function createDamageCalculator({
     return damageModels[model].physical(hitType, inputs, skillPctTotal, attackCount);
   }
   function magicDamageFor(hitType, inputs, skillDmgValue, attackCount) {
-    return damageModels[model].magic(hitType, inputs, skillDmgValue, attackCount);
+    const amount = damageModels[model].magic(hitType, inputs, skillDmgValue, attackCount);
+    return inputs.tickSeconds ? Math.floor(amount) : amount;
   }
 
   function currentPhysicalDamage(hitType, inputs, skillPctTotal, attackCount) {
@@ -2005,7 +2196,9 @@ export function createDamageCalculator({
   }
 
   function physicalAttackBeforeCap(inputs, skillPctTotal) {
-    let base = Math.max(0, physicalAttackBase(inputs, skillPctTotal) - inputs.mobDef);
+    const attack = inputs.clonePercent == null ? physicalAttackBase(inputs, skillPctTotal)
+      : physicalAttackBase(inputs, 0) * inputs.clonePercent / 100;
+    let base = Math.max(0, attack - inputs.mobDef);
     base *= (1 + inputs.finalAtkPct / 100);
     base *= (1 + Math.min(inputs.vsTypePct, 300) / 100);
     return base * (1 + inputs.limitBreakPct / 100);
@@ -2029,6 +2222,7 @@ export function createDamageCalculator({
     base *= (1 + inputs.finalDmg / 100);
     base *= Math.max(0, 1 - inputs.mobCut / 100);
     if (inputs.flareRate != null) base *= inputs.flareRate / 100;
+    if (inputs.diseaseStacks) base *= 1 + 2.5 * inputs.diseaseStacks;
 
 
     
@@ -2098,6 +2292,15 @@ export function createDamageCalculator({
     return Math.min(Number($('dmg-in-mWindEnhance')?.value) || 0, 400 + (Number(lastEquipped?.attrWindCapBonus) || 0));
   }
 
+  function periodicInput(id, fallback = 0, max = 999, integer = true) {
+    const field = $(id);
+    const n = field?.value?.toString().trim() ? Number(field.value) : fallback;
+    if (field?.validity?.badInput || !Number.isFinite(n) || n < 0 || n > max || (integer && !Number.isInteger(n))) {
+      throw new RangeError('継続ダメージの入力値を確認してください。');
+    }
+    return n;
+  }
+
   function calculateMagicComponent(skill, lvRow, attackCount, musketSpec, status=activeStatus) {
     const inputs = readMagicInputs();
     if (status) {
@@ -2112,11 +2315,32 @@ export function createDamageCalculator({
     const thirstBonus = thirstMagicBonusPercent(inputs.thirstMax, inputs.currentCp, inputs.maxCp);
     const skillAttr = targetAttribute(skill);
     const mixedDamage = usesMixedDamage(skill);
-    const attrPct = mixedDamage ? Number($('dmg-in-mWindEnhance')?.value) || 0
+    let attrPct = mixedDamage ? Number($('dmg-in-mWindEnhance')?.value) || 0
       : (skillAttr && lastEquipped ? Number(lastEquipped['attr' + capitalize(skillAttr)]) || 0 : 0);
     const magicEnhanceCap = 400 + (Number(lastEquipped?.magicEnhanceCapBonus) || 0);
     const baseMagicDmgPct = Math.min(inputs.magicDmgPct + thirstBonus, magicEnhanceCap);
-    const inputsAdj = { ...inputs, magicDmgPct: baseMagicDmgPct + attrPct };
+    if (kelbyFire(skill.id)) {
+      inputs.int = periodicInput('kelby-int', 0, Number.MAX_SAFE_INTEGER);
+      if (!inputs.int) throw new RangeError('ケルビーの知識を入力してください。');
+      attrPct = periodicInput('kelby-fire', attrPct, 9999, false);
+      inputs.enemyWeaken = periodicInput('kelby-weaken', inputs.enemyWeaken, 9999, false);
+      inputs.command = Math.min(200, periodicInput('kelby-command'));
+      const ride = $('kelby-ride')?.value;
+      inputs.festival = ride === 'festival' ? 150 : 0;
+      inputs.tickSeconds = skill.id === 1940 && ['ride','festival'].includes(ride) ? 0.25 : 1;
+      if (skill.id === 1940) inputs.normalLevel = periodicInput('kelby-normal');
+    }
+    if (skill.id === 798) {
+      inputs.painField = periodicInput('pain-field', 0, 50);
+      inputs.enemyWeaken += inputs.painField;
+      inputs.tickSeconds = 1;
+    }
+    const inputsAdj = { ...inputs, magicDmgPct: baseMagicDmgPct + attrPct + (inputs.command || 0) + (inputs.festival || 0) };
+    if (skill.id === 886) {
+      inputsAdj.diseaseStacks = Number($('disease-explosion')?.value) || 0;
+      inputsAdj.complication = complicationPct();
+      inputsAdj.enemyWeaken += inputsAdj.complication;
+    }
     if (usesDistanceStage(skill.id)) {
       const stage = $('flare-stage')?.value ?? '100';
       const rate = Number(stage === 'custom' ? $('flare-rate')?.value : stage);
@@ -2143,7 +2367,7 @@ export function createDamageCalculator({
     const expectedOnHit = pNormal * normal + pCrit * crit + pStrong * strong;
     let unicornExpected;
     if (activeScrollEffects.has('ikkakujuu_no_shippo') && !musketSpec && $('damage-auto-sync')?.checked) {
-      const buff = {...inputsAdj, magicDmgPct:Math.min(inputs.magicDmgPct + thirstBonus + 35,magicEnhanceCap) + attrPct};
+      const buff = {...inputsAdj, magicDmgPct:Math.min(inputs.magicDmgPct + thirstBonus + 35,magicEnhanceCap) + attrPct + (inputs.command || 0) + (inputs.festival || 0)};
       const hit = kind => magicDamageFor(kind,buff,base,attackCount);
       const other = lastEquipped?.disableMagicCrit ? 'normal' : 'crit';
       unicornExpected = (pStrong * hit('strong') + (1-pStrong) * hit(other)) * hitChance / 100;
@@ -2319,7 +2543,7 @@ export function createDamageCalculator({
 
     const mode = detectModeFromSkill(skill);
     const standalone = !!standaloneRate(skill) || specialOnly(skill?.id);
-    if (skill?.id !== 1916) renderSpecial(skill, usesDisease(skill?.id) ? skillBonus : effectiveLv);
+    if (skill?.id !== 1916) renderSpecial(skill, usesDisease(skill?.id) ? effectiveLv - 1 : effectiveLv);
     applyModeUI(mode, standalone);
     const missingTarget = syncTarget(skill, mode);
     if (standalone) {
@@ -2354,10 +2578,22 @@ export function createDamageCalculator({
 
     syncMusketWeaponMagicDefaults(skill, effectiveLv, false);
 
-    const lvRow = interpolateAtLv(skill, effectiveLv);
+    let lvRow = interpolateAtLv(skill, effectiveLv);
     if (!lvRow) {
       renderResults({ na: true, msg: 'スキルレベルデータがありません。' });
       return;
+    }
+    if ([1845,1846,1858,1859].includes(skill.id)) {
+      lvRow = { ...lvRow, physDmgPct: skillDisplayDamage(skill.id, { level:effectiveLv }).percent };
+    }
+    if (skill.id === 1856) lvRow = { ...lvRow, physDmgPct: venomParts(skill.id, effectiveLv).percent };
+    if (skill.id === 798) {
+      const tick = emberBase(effectiveLv);
+      lvRow = { ...lvRow, magicDmgMin:tick, magicDmgMax:tick };
+    }
+    if (kelbyFire(skill.id) || [884,885,886].includes(skill.id)) {
+      const [magicDmgMin, magicDmgMax] = displayMagic[skill.id].range(effectiveLv);
+      lvRow = { ...lvRow, magicDmgMin, magicDmgMax };
     }
     const opticalistDirectHit = [454, 1187].includes(skill.id);
     const maidDirectHit = currentJobId === 19 && skill.id === 767;
@@ -2367,9 +2603,10 @@ export function createDamageCalculator({
     const alchemistDirectHit = currentJobId === 22 && [879, 884].includes(skill.id);
     const directHit = opticalistDirectHit || maidDirectHit || demonSorceressSingleHit || musketLongGun || alchemistDirectHit;
     const baseAttackCount = effectiveSkillAttackCount(skill, lvRow, Number($('dmg-in-attackSpd')?.value), effectiveLv);
-    const tableAttackCount = jobEffect?.hitCount
+    const tableAttackCount = skill.id === 1856 ? venomParts(skill.id, effectiveLv).hits : jobEffect?.hitCount
       ?? (baseAttackCount == null ? null : baseAttackCount + (jobEffect?.extraHits ?? 0));
-    const attackCount = (maidDirectHit || demonSorceressSingleHit || (directHit && tableAttackCount != null)) ? 1 : tableAttackCount;
+    const cannonHits = skill.id === 2051 ? 3 : skill.id === 2076 ? 2 : null;
+    const attackCount = kelbyFire(skill.id) || skill.id === 798 ? 1 : (maidDirectHit || demonSorceressSingleHit || (directHit && tableAttackCount != null)) ? 1 : cannonHits ?? tableAttackCount;
     const dataIssue = skillDamageIssue(skill, lvRow, mode, !!musketSpec, attackCount);
     renderSkillInfo(skill, dataIssue || tableAttackCount == null || skill.id === 1187
       ? lvRow : { ...lvRow, attackCount: tableAttackCount });
@@ -2418,7 +2655,16 @@ export function createDamageCalculator({
       } : standardInputs;
       const disablePhysCrit = Boolean(lastEquipped?.disablePhysCrit && $('damage-auto-sync')?.checked);
       if (disablePhysCrit) inputs.critRate = 0;
-      const skillPct = Number(lvRow.physDmgPct) || 0;
+      const skillPct = skill.id === 2076 ? chainHitPct : Number(lvRow.physDmgPct) || 0;
+      if (skill.id === 1856) inputs.clonePercent = skillPct;
+      if (skill.id === 1858) {
+        const extra = danceBonus();
+        if (extra == null) {
+          renderResults({ na:true, msg:'分身の実効SLvを1～999で入力してください。' });
+          return;
+        }
+        transFinalMultiplier *= 1 + extra / 100;
+      }
       const dN = physDamageFor('normal', inputs, skillPct, attackCount) * transFinalMultiplier;
       const dC = physDamageFor('crit',   inputs, skillPct, attackCount) * transFinalMultiplier;
       const dD = physDamageFor('double', inputs, skillPct, attackCount) * transFinalMultiplier;
@@ -2444,6 +2690,7 @@ export function createDamageCalculator({
         ...(skill.durationSec != null ? { durationSec: skill.durationSec, hitIntervalSec: skill.hitIntervalSec } : {}),
         effectiveLv, baseLv, skillBonus,
       };
+      if (skill.id === 1858) physical.danceExtra = dN - dN / transFinalMultiplier;
       if (hasDistanceCondition) physical.transFinalMultiplier = transFinalMultiplier;
       if (jobEffect?.extraRangeM && Number.isFinite(lvRow.attackRange)) {
         physical.attackRangeM = lvRow.attackRange + jobEffect.extraRangeM;
@@ -2461,15 +2708,35 @@ export function createDamageCalculator({
         const basePerHit = expected / (attackCount || 1);
         physical.bleed = { ...cannonAmmo.bleed, damageBasis: basePerHit * cannonAmmo.bleed.damagePct / 100 };
       }
-      if (cannonAmmo?.chain && expected > 0) {
-        const chain = cannonAmmo.chain;
-        const damage = hit => physDamageFor(hit, standardInputs, chain.damagePct, chain.hitsPerTarget);
-        const perTargetExpected = expectedFor(damage('normal'), damage('crit'), damage('double'), damage('strong'));
-        physical.chain = {
-          ...chain, perTargetExpected,
-          shotAndChainExpected: expected / (attackCount || 1) + perTargetExpected,
-          maxTargetsExpected: chain.maxTargets * perTargetExpected,
+      if (skill.id === 2053 || skill.id === 2076) {
+        physical.ammoProc = true;
+        physical.dps = null;
+      }
+      if (skill.id === 2050 || skill.id === 2051 || cannonAmmo?.chain) {
+        const shot = { expected, hits: attackCount || 1 };
+        physical.shot = shot;
+        physical.attackCount = shot.hits;
+        const addHits = (source, pct, count) => {
+          const values = ['normal','crit','double','strong'].map(hit => {
+            const value = physDamageFor(hit, source, pct, count);
+            if (physical[hit] != null) physical[hit] += value;
+            return value;
+          });
+          const amount = expectedFor(...values);
+          physical.expected += amount;
+          physical.attackCount += count;
+          return amount;
         };
+        if (skill.id === 2050) shot.incendiary = addHits(inputs, incendiaryPct(effectiveLv), 1);
+        if (cannonAmmo?.chain && physical.expected > 0) {
+          const chain = cannonAmmo.chain;
+          const perTargetExpected = addHits(standardInputs, chain.damagePct, chain.hitsPerTarget);
+          physical.chain = {
+            ...chain, perTargetExpected, shotAndChainExpected: physical.expected,
+            maxTargetsExpected: chain.maxTargets * perTargetExpected,
+          };
+        }
+        if (physical.dps != null) physical.dps = physical.expected / timing.activationIntervalSec;
       }
       if (skill.shockwave) {
         const { rangeM, maxTargets, physDmgPct } = skill.shockwave;
@@ -2505,7 +2772,7 @@ export function createDamageCalculator({
       const cooldown = Number(lvRow.cooldownSec) || 0;
       const cdReduce = Number($('dmg-in-skillCdReduce')?.value) || 0;
       const effectiveCooldownSec = effectiveSkillCooldown(cooldown, cdReduce, fixedCooldownReductionSec);
-      const interval = Math.max(attackInterval, effectiveCooldownSec);
+      const interval = inputsAdj.tickSeconds ?? Math.max(attackInterval, effectiveCooldownSec);
       const doomDayHit = skill.id === 1262;
       const singleHit = opticalistDirectHit || maidDirectHit || demonSorceressSingleHit || alchemistDirectHit ||
         skill.id === 1249 || skill.id === 1254 || skill.id === 1870 || doomDayHit;
@@ -2678,6 +2945,7 @@ export function createDamageCalculator({
       sampleCast(r && !r.na ? r : null);
       return;
     }
+    if (!seed && refreshCombatRows) refreshCombatRows(mainDamage);
     if (!seed && usesDistanceStage(Number($('damage-special')?.dataset?.skill))) renderFlareComparison(mainDamage);
     const summary = $('damage-ailment-result');
     if (summary) summary.textContent = statusSummary(r);
@@ -2699,7 +2967,7 @@ export function createDamageCalculator({
       $('damage-hp-drain-value').textContent = drain == null ? '' : fmt(drain);
     }
     const expectedLabel = $('damage-expected-label');
-    const expectedText = r?.singleHit ? '期待値 1発' : '期待値 1回';
+    const expectedText = r?.ammoProc ? '期待値 発動1回' : r?.singleHit ? '期待値 1発' : '期待値 1回';
     if (expectedLabel && expectedLabel.textContent !== expectedText) expectedLabel.textContent = expectedText;
     const singleColumn = $('damage-single-column');
     const singleColumnText = r?.directHit ? '1発のダメージ' : '1回の使用ダメージ（全HIT）';
@@ -2726,7 +2994,8 @@ export function createDamageCalculator({
         const rows = [
           ['実効Lv', mixed.effectiveLv],
           ...physicalCapRows(mixed.physical),
-          ['直撃風の表記', `${fmt(mixed.wind.dmgRange.min)}〜${fmt(mixed.wind.dmgRange.max)}`],
+          ...(mixed.physical.danceExtra == null ? [] : [['分身による物理追加（通常命中）', fmtInt(mixed.physical.danceExtra)]]),
+          [mixed.physical.danceExtra == null ? '直撃風の表記' : '風（スキル表）', `${fmt(mixed.wind.dmgRange.min)}〜${fmt(mixed.wind.dmgRange.max)}`],
           magicLimitBreakRow(mixed.wind.inputs.limitPct),
           ...(singleHit ? [] : [['攻撃回数', mixed.attackCount], ...physicalTimingRows(mixed.physical)]),
         ];
@@ -2798,7 +3067,7 @@ export function createDamageCalculator({
           ? [['クールタイム', `${fmt(r.cooldown)} 秒`]]
           : soulBurn || r.directHit || r.demonSorceressDirectOnly ? [] : [['HIT数 / 使用間隔', `${r.attackCount || 1} HIT / ${fmt(r.interval)} 秒 (表のCT ${r.cooldown || 0} 秒)`]]),
         ['スキル属性', attrLabelStr],
-        ['表記ダメ (採用)', r.musketSpec
+        [inp.tickSeconds ? '基礎ダメージ（1回）' : '表記ダメ (採用)', r.musketSpec
           ? `${fmtInt(r.musketBaseSkillDmg)} (= 武器${fmt(inp.weaponMax || inp.weaponMin)} × 適用${fmt(inp.atkApplyPct)}% × ダメージ${(1 + (inp.weaponDmgPct || 0) / 100).toFixed(3)}倍)`
           : fmtInt(r.baseSkillDmg) + ` (range ${fmt(r.dmgRange.min)}〜${fmt(r.dmgRange.max)})`],
         ...(r.musketSpec ? [
@@ -2810,15 +3079,19 @@ export function createDamageCalculator({
         ['知識', fmtInt(inp.int)],
         ['知識補正係数', calcIntBonus(inp.int).toFixed(2)],
         ['知識ダメ倍率', (1 + calcIntBonus(inp.int) * (inp.int / 200)).toFixed(3) + ' 倍'],
-        ['属性強化 (一致属性)', r.attrPct
+        ...(inp.command != null ? [['ケルビーの炎強化', fmt(r.attrPct) + '%'], ['突撃命令', inp.command + '%'], ['火と風の祭', inp.festival + '%']] :
+          [['属性強化 (一致属性)', r.attrPct
           ? `+${fmt(r.attrPct)}% (装備の attr${capitalize(r.skillAttr || '')} を反映)`
-          : (r.skillAttr ? '+0% (該当属性%なし)' : '— (属性なし魔法)')],
+          : (r.skillAttr ? '+0% (該当属性%なし)' : '— (属性なし魔法)')]]),
+        ...(inp.painField != null ? [['魔力フィールドによる闇抵抗低下', inp.painField + '%']] : []),
         ['魔法ダメ%関連 合算', `+${fmt(inp.magicDmgPct + inp.alchemyLv * 2 + inp.stoneStatue + inp.mysticWater + inp.bladeOil)}% ` +
-          `(魔法ダメ${fmt(r.baseMagicDmgPct || 0)}（上限${fmt(r.magicEnhanceCap)}%） + 属性${fmt(r.attrPct || 0)} + 錬金×2=${fmt(inp.alchemyLv * 2)} + 石像${fmt(inp.stoneStatue)} + 神秘${fmt(inp.mysticWater)} + 刃油${fmt(inp.bladeOil)})`],
+          `(魔法ダメ${fmt(r.baseMagicDmgPct || 0)}（上限${fmt(r.magicEnhanceCap)}%） + 属性${fmt(r.attrPct || 0)}${inp.command == null ? '' : ' + 突撃命令' + inp.command + ' + 火と風の祭' + inp.festival} + 錬金×2=${fmt(inp.alchemyLv * 2)} + 石像${fmt(inp.stoneStatue)} + 神秘${fmt(inp.mysticWater)} + 刃油${fmt(inp.bladeOil)})`],
         ['属性: (100 - 抵抗 + 弱化)', `${(100 - inp.enemyResist + inp.enemyWeaken).toFixed(0)}%`],
         ['最終ダメ% 倍率', (1 + inp.finalDmg / 100).toFixed(3) + ' 倍'],
         ['ブラッドレコード最終ダメ% 倍率 (外側)', (1 + (inp.bloodFieldDmg || 0) / 100).toFixed(3) + ' 倍'],
         ['Mobカット 倍率', (1 - inp.mobCut / 100).toFixed(3) + ' 倍'],
+        ...(inp.diseaseStacks == null ? [] : [['疾病による爆発倍率', (1 + 2.5 * inp.diseaseStacks) + '倍'],
+          ['合併症の水抵抗低下', inp.complication + '%']]),
         ...(inp.flareRate == null ? [] : [['段階補正（限界突破前）', inp.flareRate + '%']]),
         ['魔法ダメ制限 (ベース)', fmtInt(inp.capBase || 20000)],
         ['魔法限界突破固定値', fmtInt(inp.limitFlat)],
@@ -2844,7 +3117,8 @@ export function createDamageCalculator({
           (r.effectiveLv > 50 ? ' ★Lv50 超え (ダメ系のみ外挿、攻撃範囲等は Lv50 で打ち止め)' : '')],
         ['武器攻撃力 (最大採用)', fmtInt(inp.weaponMax || inp.weaponMin)],
         ['力補正', (1 + inp.str / 200).toFixed(3) + ' 倍'],
-        ['スキル表記ダメ%', fmtSignedPercent(r.skillPct)],
+        inp.clonePercent != null ? ['分身の攻撃倍率', inp.clonePercent + '%']
+          : [r.ammoProc ? '発動時の物理倍率' : 'スキル表記ダメ%', fmtSignedPercent(r.skillPct)],
         ['物理ダメ% (合計)', fmtSignedPercent(inp.physDmgPct)],
         ['合算倍率', ((100 + r.skillPct + inp.physDmgPct) / 100).toFixed(3) + ' 倍'],
         ['Mob防御 (減算)', fmtInt(inp.mobDef)],
@@ -2862,7 +3136,7 @@ export function createDamageCalculator({
         ['Mobカット 倍率', (1 - (inp.mobCut || 0) / 100).toFixed(3) + ' 倍'],
         ...(r.singleHit ? [] : [
           ['攻撃回数', r.attackCount ? fmt(r.attackCount) : '—'],
-          ...physicalTimingRows(r),
+          ...(r.ammoProc ? [] : physicalTimingRows(r)),
         ]),
       ];
     }
@@ -2880,12 +3154,16 @@ export function createDamageCalculator({
       rows.push(['出血持続時間', fmt(r.bleed.durationSec) + ' 秒'],
         ['出血の基準ダメージ（砲撃1 HIT）', fmtInt(r.bleed.damageBasis)]);
     }
+    if (r.shot) {
+      rows.push(['砲撃本体（' + r.shot.hits + '段）', fmtInt(r.shot.expected)]);
+      if (r.shot.incendiary != null) rows.push(['焼夷弾爆発（1段）', fmtInt(r.shot.incendiary)]);
+    }
     if (r.chain) {
       const chain = r.chain;
       rows.push(['連鎖爆発 範囲・打撃数', fmt(chain.rangeM) + ' m / ' + chain.hitsPerTarget + ' HIT'],
         ['連鎖爆発 期待値（中心の敵1体）', fmtInt(chain.perTargetExpected)],
-        ['砲撃1 HIT＋連鎖爆発（中心の敵1体）', fmtInt(chain.shotAndChainExpected)],
-        ['連鎖爆発 合計（爆発1組・' + chain.maxTargets + '体に命中）', fmtInt(chain.maxTargetsExpected)]);
+        ['砲撃と連鎖爆発の合計（敵1体）', fmtInt(chain.shotAndChainExpected)],
+        ['連鎖爆発のみ（同条件の敵' + chain.maxTargets + '体）', fmtInt(chain.maxTargetsExpected)]);
     }
     if (r.shockwave) {
       const wave = r.shockwave;
