@@ -91,8 +91,29 @@ export function getMapMeta(mapId) {
   };
 }
 
+const talosStages = [
+  { id: 2343, level: 1,    def: 0,         resistance: 0,   damageCutPct: 0 },
+  { id: 2344, level: 1250, def: 1_000_000, resistance: 65,  damageCutPct: 70 },
+  { id: 2345, level: 1500, def: 3_000_000, resistance: 120, damageCutPct: 90 },
+  { id: 2346, level: 2000, def: 5_000_000, resistance: 200, damageCutPct: 95 },
+];
+
+function festivalMonsters() {
+  return talosStages.flatMap(({ id, level, def, resistance, damageCutPct }, index) => {
+    const monster = getMonsterById(id);
+    if (!monster) return [];
+    const res = Object.fromEntries(elements.map(name => [name.toLowerCase() + 'Res', resistance]));
+    return [{
+      monster, mapMobName: 'タロースレプリカント（' + (index + 1) + '段階）',
+      lvMin: level, lvMax: level, width: 0, height: 0,
+      talos: { def, damageCutPct, ...res },
+    }];
+  });
+}
+
 export function getMonstersForMap(mapId) {
   const id = Number(mapId);
+  if (id === 1143) return festivalMonsters();
   
   
   const result = [];

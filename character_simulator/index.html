@@ -122,7 +122,7 @@
     "./lib/job_stats.js": "./lib/job_stats.js?v=735f4c7a7884",
     "./lib/kurone.js": "./lib/kurone.js?v=fd708465564b",
     "./lib/make_item.js": "./lib/make_item.js?v=39c42ccf34e5",
-    "./lib/map_monster.js": "./lib/map_monster.js?v=0875b24e57b7",
+    "./lib/map_monster.js": "./lib/map_monster.js?v=d509c1b3c64d",
     "./lib/map_monster_modifiers.js": "./lib/map_monster_modifiers.js?v=f3af883eb8f7",
     "./lib/market_shop.js": "./lib/market_shop.js?v=b28bcdf34e84",
     "./lib/market_shop_bridge.js": "./lib/market_shop_bridge.js?v=dff115931c05",
@@ -155,7 +155,7 @@
     "./lib/pvp_duel.js": "./lib/pvp_duel.js?v=d23e71664590",
     "./lib/pvp_profile.js": "./lib/pvp_profile.js?v=5feee32de873",
     "./lib/req_lv.js": "./lib/req_lv.js?v=e3738fb0f039",
-    "./lib/secret_map.js": "./lib/secret_map.js?v=85a2042d888a",
+    "./lib/secret_map.js": "./lib/secret_map.js?v=c55d2a5be39a",
     "./lib/set_bonus.js": "./lib/set_bonus.js?v=c214f9f350ff",
     "./lib/set_op_bonus.js": "./lib/set_op_bonus.js?v=adad55ac46a7",
     "./lib/share.js": "./lib/share.js?v=799a1b65070e",
@@ -223,9 +223,9 @@
   <link rel="modulepreload" href="./lib/bf_options.js?v=fdad162869b4" fetchpriority="low">
   <link rel="modulepreload" href="./lib/op_convert.js?v=960519606066" fetchpriority="low">
   <link rel="modulepreload" href="./lib/set_op_bonus.js?v=adad55ac46a7" fetchpriority="low">
-  <link rel="modulepreload" href="./lib/map_monster.js?v=0875b24e57b7" fetchpriority="low">
+  <link rel="modulepreload" href="./lib/map_monster.js?v=d509c1b3c64d" fetchpriority="low">
   <link rel="modulepreload" href="./lib/map_monster_modifiers.js?v=f3af883eb8f7" fetchpriority="low">
-  <link rel="modulepreload" href="./lib/secret_map.js?v=85a2042d888a" fetchpriority="low">
+  <link rel="modulepreload" href="./lib/secret_map.js?v=c55d2a5be39a" fetchpriority="low">
   <link rel="modulepreload" href="./lib/hunt95.js?v=1946bcb08e47" fetchpriority="low">
   <link rel="modulepreload" href="./lib/solo95.js?v=7b0eda19e251" fetchpriority="low">
   <link rel="modulepreload" href="./lib/monster_level_calc.js?v=b3a6fc7479c1" fetchpriority="low">
@@ -6366,7 +6366,14 @@ function getCurrentMapMonsterModifier() {
   return getMapMonsterModifier(mapMonsterState.mapId, mapMonsterState.selectedMobid);
 }
 
+function selectedTalos() {
+  if (mapMonsterState.selectedMobid == null) return null;
+  return currentMapMobs.find(row => row.monster.id === mapMonsterState.selectedMobid)?.talos;
+}
+
 function getCurrentMapDamageCutPct() {
+  const talos = selectedTalos();
+  if (talos) return talos.damageCutPct;
   const modifier = getCurrentMapMonsterModifier();
   return Number(modifier?.damageCutPct) || 0;
 }
@@ -10329,7 +10336,7 @@ function refreshMonsterOptions() {
   if (sort === 'name') choices.sort((a, b) => a.name.localeCompare(b.name, 'ja') || a.lv - b.lv);
   if (sort === 'asc' || sort === 'desc') choices.sort((a, b) => (a.lv - b.lv) * (sort === 'asc' ? 1 : -1));
   select.replaceChildren(...choices.map(({row, index, name}) => {
-    const lv = collapsed ? ' [崩壊時 Lv1250-1600]' : secret
+    const lv = row.talos ? ' [Lv' + row.lvMin + ']' : collapsed ? ' [崩壊時 Lv1250-1600]' : secret
       ? (row.lvMin ? ` [初期Lv${row.lvMin}]` : '') : mapLevelLabel(row.lvMin, row.lvMax);
     return new Option(name + (row.bossEstimate ? '（試算）' : '') + lv, String(index));
   }));
@@ -10417,6 +10424,10 @@ function renderMonsterDetailFromRow(row) {
     ? getCollapsedMirrorMapMeta(mapMonsterState.mapId)
     : getMapMeta(mapMonsterState.mapId));
   const lvDefault = isCollapsed ? 1250 : (row.lvMin || row.lvMax || 1);
+  if (row.talos) {
+    mapMonsterState.detailLv = lvDefault;
+    mapMonsterState.selectedRowKey = mobRowKey(row);
+  }
   const requestedLv = (mapMonsterState.detailLv != null) ? Number(mapMonsterState.detailLv) : lvDefault;
   const lvCurrent = isCollapsed
     ? Math.max(1250, Math.min(1600, requestedLv || 1250))
@@ -10426,9 +10437,9 @@ function renderMonsterDetailFromRow(row) {
   const modifier    = secretMeta
     ? getSecretMonsterModifier(secretMeta.key, raw.id)
     : getMapMonsterModifier(mapMonsterState.mapId);
-  const final       = isCollapsed
+  const final = row.talos ?? (isCollapsed
     ? applyCollapsedMirrorMonsterStats(subAdjusted, mapMonsterState.mapId, lvCurrent)
-    : applyMapMonsterModifier(subAdjusted, modifier);
+    : applyMapMonsterModifier(subAdjusted, modifier));
 
   const imgUrl = getMonsterImageUrl(raw);
   const specLabel = MOB_SPEC_LABEL[raw.species] || ('種別' + raw.species);
@@ -10449,11 +10460,11 @@ function renderMonsterDetailFromRow(row) {
   html += '  <div class="mapmon-mob-img"><img src="' + esc(imgUrl) + '" onerror="this.style.display=\'none\'"></div>';
   html += '  <div class="mapmon-mob-meta">';
   html += '    <div class="mapmon-mob-name">' + esc((row.mapMobName || raw.name) + (row.bossEstimate ? '（試算）' : '')) + '</div>';
-  if (raw.name && raw.name !== row.mapMobName) {
+  if (!row.talos && raw.name && raw.name !== row.mapMobName) {
     html += '    <div class="mapmon-mob-name-db">(' + esc(raw.name) + ')</div>';
   }
   html += '    <div class="mapmon-mob-spec">' + esc(specLabel) + ' / ' + esc(rankLabel) + '</div>';
-  html += '    <div class="mapmon-mob-spec">適正Lv: ' + esc(lvText) + ' / EXP: ' + final.defaultExp + '</div>';
+  if (!row.talos) html += '    <div class="mapmon-mob-spec">適正Lv: ' + esc(lvText) + ' / EXP: ' + final.defaultExp + '</div>';
   if (collapsedBand) {
     html += '    <div class="mapmon-mob-spec">崩壊設定: Lv' + collapsedBand.min + '〜' + collapsedBand.max
       + ' / HP ' + collapsedBand.hp.toLocaleString('ja-JP')
@@ -10465,7 +10476,7 @@ function renderMonsterDetailFromRow(row) {
       + '      レベル帯: <select id="mapmon-collapsed-band">' + collapsedBandOptions + '</select>'
       + '    </div>';
   }
-  html += '    <div class="mapmon-mob-spec">'
+  if (!row.talos) html += '    <div class="mapmon-mob-spec">'
        +  '      Lv: <input type="number" id="mapmon-detail-lv" min="' + (isCollapsed ? 1250 : 1) + '" max="' + (isCollapsed ? 1600 : 9999) + '" value="' + lvCurrent + '" style="width:70px;">'
        +  '      <span style="color:#777;font-size:11px;margin-left:6px;">(' + (isCollapsed ? '1250〜1600' : 'デフォルト ' + lvDefault) + ')</span>'
        +  '    </div>';
@@ -10475,7 +10486,7 @@ function renderMonsterDetailFromRow(row) {
   if (!isCollapsed && ((row.lvMax && lvCurrent > row.lvMax) || (row.lvMin && lvCurrent < row.lvMin))) {
     html += '<div role="status" style="color:#ffcc70">適正Lvの範囲外です</div>';
   }
-  html += buildMonsterStatTable(raw, final, lvCurrent);
+  html += buildMonsterStatTable(row, final, lvCurrent);
   detail.innerHTML = html;
 
   const target = Object.freeze({
@@ -10486,10 +10497,10 @@ function renderMonsterDetailFromRow(row) {
     label: (meta?.name || $('mapmon-map-list').selectedOptions[0]?.textContent || '') + ' ／ '
       + (row.mapMobName || raw.name) + (row.bossEstimate ? '（試算）' : '') + ' Lv' + lvCurrent,
   });
-  huntEnemy = ['mapdb','collapsed','secret'].includes(target.source) && !row.bossEstimate
+  huntEnemy = ['mapdb','collapsed','secret'].includes(target.source) && !row.bossEstimate && !row.talos
     ? {...target,hp:raw.defaultHp>0 || isCollapsed ? final.defaultHp : null,cut:final.damageCutPct ?? getCurrentMapDamageCutPct(),phase:raw.species===5}
     : null;
-  if (modifier.enemies && $('damage-auto-sync')?.checked) {
+  if ((row.talos || modifier.enemies) && $('damage-auto-sync')?.checked) {
     for (const id of ['dmg-in-mobCut', 'dmg-in-mMobCut']) {
       const input = $(id);
       if (input?.classList.contains('is-auto')) input.value = final.damageCutPct;
@@ -10521,9 +10532,12 @@ function renderMonsterDetailFromRow(row) {
   }
 }
 
-function buildMonsterStatTable(_raw, mod, lvCurrent) {
+function buildMonsterStatTable(row, mod, lvCurrent) {
 
-  const rows = [
+  const rows = row.talos ? [
+    ['敵ダメージカット%', mod.damageCutPct],
+    ['防御力', mod.def],
+  ] : [
     ['HP',                mod.defaultHp],
     ...(mod.damageCutPct < 0 ? [['与ダメージ倍率', (1 - mod.damageCutPct / 100) + '倍']]
       : [['敵ダメージカット%', mod.damageCutPct || 0]]),
@@ -10537,13 +10551,15 @@ function buildMonsterStatTable(_raw, mod, lvCurrent) {
     ['知恵 (WIS)',         mod.wis],
     ['カリスマ (CHS)',     mod.chs],
     ['運 (LUC)',           mod.luc],
+  ];
+  rows.push(
     ['火 抵抗 %',          mod.fireRes],
     ['水 抵抗 %',          mod.waterRes],
     ['風 抵抗 %',          mod.windRes],
     ['大地 抵抗 %',        mod.earthRes],
     ['光 抵抗 %',          mod.lightRes],
     ['闇 抵抗 %',          mod.darkRes],
-  ];
+  );
   const lvLabel = (lvCurrent != null) ? ('Lv' + lvCurrent + ' 適用後') : '適用後';
   let html = '<table class="mapmon-stat-table"><thead>'
            + '<tr><th>項目</th><th>' + esc(lvLabel) + '</th></tr>'
@@ -19176,6 +19192,7 @@ function queueHuntReview() {
       });
       skill.addEventListener('change',queueHuntReview);
     }
+    $('hunt-review').hidden = !!selectedTalos();
     updateHunt(huntEnemy,enemy=>{
       const {ch,f,ab,barrel,scrolls}=huntStats;
       if (!skill.value || !$('damage-skill-lv').value) return {reason:'スキルとSLvを選択'};

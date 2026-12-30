@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<!--
+  Material Design Lite
+  Copyright 2015 Google Inc. All rights reserved.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License
+-->
+<!-- Terms of use for original articles and guides on Redstone Sokomin: https://sokomin.github.io/information/p.html -->
+<html lang="ja">
+
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>ウィークリーボス装備の価格鑑定シミュレーター | 赤石の民衆</title>
+    <meta name="description"
+        content="RED STONEのウィークリーボス装備の露店出品価格を鯖別に推定。熱風のリングや蠍王の指輪のランダムOP3枠と補正値を選び、参考価格と近い出品例を確認できます。">
+    <meta name="keywords" content="RED STONE,レッドストーン,赤石の民衆,ウィークリーボス装備,価格鑑定,露店相場">
+    <link rel="canonical" href="https://sokomin.github.io/calculation/weekly-boss-appraisal.html">
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css?family=Roboto:regular,bold,italic,thin,light,bolditalic,black,medium&amp;lang=en" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons" />
+    <link rel="stylesheet" href="https://sokomin.github.io/material.indigo-pink.min.css" />
+    <link rel="stylesheet" href="../styles.css" />
+    <link rel="icon" href="../design/RedStoneLogo.png" sizes="32x32" />
+    <link rel="icon" href="../design/RedStoneLogo.png" sizes="192x192" />
+    <link rel="apple-touch-icon-precomposed" href="../design/RedStoneLogo.png" />
+    <script async src="https://www.googletagmanager.com/gtag/js?id=UA-133658114-1"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+        gtag('config', 'UA-133658114-1');
+    </script>
+    <script type="text/javascript" src="../design/jquery-3.4.1.min.js"></script>
+    <script>
+        function enter() {
+            if (window.event.keyCode == 13) {
+                var last_keyword = $('#search-field').val();
+                window.location.href = "https://www.google.com/search?hl=ja&hq=inurl:sokomin.github.io&ie=UTF-8&oe=UTF-8&filter=0&q=" + last_keyword;
+            }
+        }
+    </script>
+    <style>
+        .android-large-table>.main-background.korea-content {
+            box-sizing: border-box;
+            width: 100%;
+            padding: 0 3%;
+            text-align: center;
+        }
+
+        #boss {
+            max-width: 760px;
+            margin: auto;
+            text-align: left;
+            font: 16px/1.6 sans-serif;
+            color: #342a21;
+            padding-bottom: 24px
+        }
+
+        #boss h2 {
+            font: bold 20px/1.45 sans-serif;
+            margin: 18px 0 6px
+        }
+
+        #boss p {
+            margin: 6px 0;
+            line-height: 1.55
+        }
+
+        #boss label {
+            display: block;
+            margin-bottom: 10px;
+            font-weight: bold
+        }
+
+        #boss .pick {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 12px
+        }
+
+        #boss select,
+        #boss button {
+            box-sizing: border-box;
+            width: 100%;
+            min-height: 44px;
+            font: 16px/1.4 sans-serif;
+            padding: 8px;
+            border: 1px solid #918272;
+            border-radius: 4px;
+            background: white;
+            color: #342a21;
+            cursor: pointer
+        }
+
+        #boss #judge {
+            background: #703120;
+            color: white;
+            font-weight: bold
+        }
+
+        #boss #examples button {
+            display: block;
+            text-align: left;
+            white-space: pre-line;
+            margin: 8px 0;
+            font-size: 14px
+        }
+
+        #boss #examples button:hover {
+            background: #fff5de
+        }
+
+        #boss details {
+            margin: 16px 0
+        }
+
+        #boss summary {
+            cursor: pointer
+        }
+
+        .main-background h1 {
+            font: bold clamp(21px, 4vw, 30px)/1.4 sans-serif
+        }
+    </style>
+</head>
+
+<body>
+    <div class="mdl-layout mdl-js-layout mdl-layout--fixed-header">
+        <a name="container"></a>
+        <div class="android-header mdl-layout__header mdl-layout__header--waterfall">
+            <div class="mdl-layout__header-row">
+                <span class="android-title mdl-layout-title">
+                    <a href="../index.html"><img class="android-logo-image" src="../design/logo3.png" /></a>
+                </span>
+                <div class="android-header-spacer mdl-layout-spacer"></div>
+                <div
+                    class="android-search-box mdl-textfield mdl-js-textfield mdl-textfield--expandable mdl-textfield--floating-label mdl-textfield--align-right mdl-textfield--full-width">
+                    <label class="mdl-button mdl-js-button mdl-button--icon" for="search-field">
+                        <i class="material-icons">search</i>
+                    </label>
+                    <div class="mdl-textfield__expandable-holder">
+                        <input placeholder="サイト内検索(Enterで実行)" class="mdl-textfield__input" type="text"
+                            onkeypress="enter();" id="search-field" />
+                    </div>
+                </div>
+                <div class="android-navigation-container">
+                    <nav class="android-navigation mdl-navigation">
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase" href="../index.html">ホーム</a>
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase" href="../calculator.html">計算機</a>
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase" href="../history.html">赤石史</a>
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase" href="../link.html">リンク</a>
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://marshmallow-qa.com/sokoranominnsyu">お問い合わせ</a>
+                    </nav>
+                </div>
+                <span class="android-mobile-title mdl-layout-title">
+                    <a href="../index.html"><img class="android-logo-image" src="../design/logo3.png" /></a>
+                </span>
+                <button class="android-more-button mdl-button mdl-js-button mdl-button--icon mdl-js-ripple-effect"
+                    id="more-button">
+                    <i class="material-icons">more_vert</i>
+                </button>
+                <ul class="mdl-menu mdl-js-menu mdl-menu--bottom-right mdl-js-ripple-effect" for="more-button">
+                    <li class="mdl-menu__item"><a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="../calculator.html">計算機</a></li>
+                    <li class="mdl-menu__item"><a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="../history.html">赤石史</a></li>
+                    <li disabled class="mdl-menu__item"><a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="../link.html">リンク</a></li>
+                    <li class="mdl-menu__item"><a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://marshmallow-qa.com/sokoranominnsyu">お問い合わせ</a></li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="android-drawer mdl-layout__drawer">
+            <span class="mdl-layout-title">
+                <h2>メニュー</h2>
+            </span>
+            <nav class="mdl-navigation">
+                <a class="mdl-navigation__link sokomin-layout-item" href="../item/item.html"><strong>アイテム</strong></a>
+                <a class="mdl-navigation__link sokomin-layout-skill" href="../skill/skill.html"><strong>スキル</strong></a>
+                <a class="mdl-navigation__link sokomin-layout-pt"
+                    href="../monster/monster.html"><strong>モンスター</strong></a>
+                <a class="mdl-navigation__link sokomin-layout-pt"
+                    href="../secret/secret.html"><strong>ダンジョン</strong></a>
+                <a class="mdl-navigation__link sokomin-layout-quest"
+                    href="../quest/quest.html"><strong>クエスト</strong></a>
+                <a class="mdl-navigation__link sokomin-layout-guild" href="../guild/guild.html"><strong>ギルド</strong></a>
+                <a class="mdl-navigation__link sokomin-layout-friend"
+                    href="../korea/korea-update.html"><strong>韓国情報</strong></a>
+                <a class="mdl-navigation__link sokomin-layout-info"
+                    href="../information/information.html"><strong>雑学</strong></a>
+            </nav>
+        </div>
+
+        <div class="android-large-table mdl-layout__content">
+            <a href="https://sokomin.github.io/index.html">トップ</a> &gt;&gt;
+            <a href="https://sokomin.github.io/calculator.html">計算機</a> &gt;&gt;
+            ウィークリーボス装備の価格鑑定<br>
+
+            <div class="main-background mdl-typography--text-center korea-content" data-first-view>
+                <br>
+                <h1>ウィークリーボス装備の価格鑑定</h1>
+                <div id="boss">
+                    <div class="pick"><label>装備<select id="ring"></select></label><label>サーバー<select id="world">
+                                <option value="b">B鯖</option>
+                                <option value="v">V鯖</option>
+                                <option value="s">S鯖</option>
+                            </select></label></div>
+                    <label>1次<select id="op0"></select></label>
+                    <label>2次<select id="op1"></select></label>
+                    <label>3次<select id="op2"></select></label>
+                    <label>通常称号<select id="titles"></select></label>
+                    <button id="judge">この3枠で鑑定</button>
+                    <div aria-live="polite">
+                        <h2 id="band"></h2>
+                        <p id="reference" hidden></p>
+                    </div>
+                    <section id="nearby">
+                        <h2>近い出品例</h2>
+                        <p>例を選ぶと、その3枠と称号条件で再鑑定できます。</p>
+                        <div id="examples"></div>
+                    </section>
+                    <details>
+                        <summary>比較方法と読み方</summary>
+                        <p>日本版RED STONEの露店出品を比較します。成約価格ではありません。</p>
+                        <p>鯖差とOPの組み合わせに独自補正を適用しています。</p>
+                        <p>熱風のリング（熱風の指輪）、蠍王の指輪、電鱗・堕天・炎魔のリングのインゴット建ての単品出品が対象です。</p>
+                        <p>推定価格帯は同じ鯖・装備の出品から、ランダムOPの補正値と通常称号を考慮して求めます。ランダムOPの目安は通常称号を除いた指輪の参考価格です。</p>
+                    </details>
+                    <a href="nonstandard-appraisal.html">非規格装備の価格鑑定</a>
+                </div>
+                <script src="boss-data.js"></script>
+                <script src="boss.js"></script>
+            </div>
+            <br><br><br><br><br><br>
+            <footer class="android-footer mdl-mega-footer">
+                <font color="red">
+                    当サイトで利用している画像及びデータは、L&K Co., Ltd.に帰属します。<br>
+                    許可無くご利用又は転用する事は出来ませんので、予めご了承下さい。<br>
+                </font>
+                © L&K Co., Ltd. All Rights Reserved.<br>
+            </footer>
+        </div>
+        <script src="https://sokomin.github.io/material.min.js"></script>
+    </div>
+    </div>
+</body>
+
+</html>

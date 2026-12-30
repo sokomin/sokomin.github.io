@@ -1,4 +1,4 @@
-import { getMonsterById } from './map_monster.js';
+import { getMonsterById, getMonstersForMap } from './map_monster.js';
 import { getSecretMapMonsterModifier } from './map_monster_modifiers.js';
 
 const SECRET_MAP_DATA_URL = './lib/data/secret_maps.json';
@@ -74,6 +74,7 @@ export function getSecretMonsterModifier(secretKey, monsterId) {
 export function getMonstersForSecretMap(id) {
   const map = getSecretMapMeta(id);
   if (!map) return [];
+  if (map.key === 'Festival_of_Glory|000') return getMonstersForMap(1143);
   const result = [];
   const bosses = phaseBosses.get(map.key) ?? [];
   const missingBosses = bosses.filter((boss) => !map.monsters.some((row) => row.monsterId === boss.monsterId));
