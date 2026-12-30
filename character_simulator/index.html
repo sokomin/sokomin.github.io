@@ -79,7 +79,7 @@
     "./lib/costume_slots.js": "./lib/costume_slots.js?v=d6a9251039fc",
     "./lib/costume_viewer.js": "./lib/costume_viewer.js?v=5d4cca9d0d2d",
     "./lib/creature_targets.js": "./lib/creature_targets.js?v=ef17e652bd45",
-    "./lib/damage_calculator.js": "./lib/damage_calculator.js?v=0e0dc38433bb",
+    "./lib/damage_calculator.js": "./lib/damage_calculator.js?v=a7586a19d2f5",
     "./lib/data_loader.js": "./lib/data_loader.js?v=f92132dd4429",
     "./lib/dragon_blessing.js": "./lib/dragon_blessing.js?v=ff037ae28758",
     "./lib/equipment_image_import.js": "./lib/equipment_image_import.js?v=2c1cd8dbda59",
@@ -162,7 +162,7 @@
   <link rel="modulepreload" href="./lib/market_shop_search_ui.js?v=54ca9dd0f829" fetchpriority="low">
   <link rel="modulepreload" href="./lib/market_shop_search.js?v=0680594ed8de" fetchpriority="low">
   <link rel="modulepreload" href="./lib/market_shop_date_range.js?v=86803ce1cbb6" fetchpriority="low">
-  <link rel="modulepreload" href="./lib/damage_calculator.js?v=0e0dc38433bb" fetchpriority="low">
+  <link rel="modulepreload" href="./lib/damage_calculator.js?v=a7586a19d2f5" fetchpriority="low">
   <link rel="modulepreload" href="./lib/data_loader.js?v=f92132dd4429" fetchpriority="low">
   <link rel="modulepreload" href="./lib/item_ui.js?v=390e11b8fcec" fetchpriority="low">
   <link rel="modulepreload" href="./lib/item_api.js?v=5067b0be3ff5" fetchpriority="low">
@@ -3305,6 +3305,7 @@
   <p id="full-build-dialog-status" role="status"></p>
 </dialog>
 
+<script src="./lib/creature_passive_calc.js"></script>
 <script type="module">
 
 import { createItemUI } from './lib/item_ui.js';
@@ -12127,11 +12128,7 @@ const CREATURE_CHARA_NAMES = {
   24: 'キャプテン',      25: 'キャノニア',
 };
 
-const CREATURE_GR_OVERRIDES = {
-  '0269': { main: { id: '40', lv: 30 }, sub1: { id: '41', lv: 15 }, sub2: { id: '19', lv: 15 }, sub3: { id: '51', lv: 15 } },
-  '0270': { main: { id: '43', lv: 30 }, sub1: { id: '77', lv: 15 }, sub2: { id: '46', lv: 15 }, sub3: { id: '53', lv: 15 } },
-  '0271': { main: { id: '87', lv: 30 }, sub1: { id: '20', lv: 15 }, sub2: { id: '46', lv: 15 }, sub3: { id: '70', lv: 15 } },
-};
+
 
 let creatureDb        = null;       
 let creatureDbPromise = null;
@@ -12441,31 +12438,30 @@ async function loadCreatureDataOnce() {
       const creatureRows = parseCreatureCsv(cText);
       const passiveRows  = parseCreatureCsv(pText);
 
+      const passives = {};
+      for (const row of passiveRows) {
+        if (!/^\d+$/.test(row.id) || Object.hasOwn(passives, row.id)) throw Error('パッシブIDが不正です');
+        passives[row.id] = row;
+      }
+
+      if (!creatureRows.length || !passiveRows.length || !globalThis.CreaturePassiveCalc) {
+        throw Error('クリーチャーのデータを読み込めませんでした');
+      }
       const creatures = {};
       for (const r of creatureRows) {
         if (!/^\d+$/.test(r.id)) continue;
-        
+
         const idPad = String(r.id).padStart(4, '0');
-        const main  = { id: r.skill_0_id || '', lv: Number(r.skill_0_lv) || 0 };
-        const sub1  = { id: r.skill_2_id || '', lv: Number(r.skill_2_lv) || 0 };
-        const sub2  = { id: r.skill_3_id || '', lv: Number(r.skill_3_lv) || 0 };
-        const override = CREATURE_GR_OVERRIDES[idPad];
         creatures[idPad] = {
           id:    idPad,
           rawId: r.id,
           name:  r.name || '',
           rank:  r.rank || 'N',
           type:  r.type || '',
-          main:  override ? override.main : main,
-          sub1:  override ? override.sub1 : sub1,
-          sub2:  override ? override.sub2 : sub2,
-          sub3:  override ? override.sub3 : null,
+          ...CreaturePassiveCalc.nativeRoles(r, passives),
           stats: statData[idPad] || null,
         };
       }
-      
-      const passives = {};
-      for (let i = 0; i < passiveRows.length; i++) passives[i] = passiveRows[i];
 
       creatureDb = {
         creatures,
@@ -12791,46 +12787,12 @@ function resolveSlotPassive(slot, role, creature, db) {
 
 function computeMergedPassives(state, db) {
   if (!db) return [];
-  const merged = new Map();
-  const slots = state.slots || [];
-  for (let i = 0; i < slots.length; i++) {
-    const slot = slots[i];
-    const cid  = slot && slot.id;
-    if (!cid) continue;
-    const c = db.creatures[cid];
-    if (!c) continue;
-    const addRole = (role) => {
-      
-      if (role === 'sub3') {
-        if (!c.sub3) {
-          const ov = slot.override && slot.override.sub3;
-          if (!ov || !isCreatureSub3Unlocked(slot, c)) return;
-        }
-      }
-      if (role === 'main' && i !== 0) return;       
-      const r = resolveSlotPassive(slot, role, c, db);
-      if (!r) return;
-      let entry = merged.get(r.passiveId);
-      if (!entry) {
-        entry = { passiveId: r.passiveId, slv: 0, contributions: [] };
-        merged.set(r.passiveId, entry);
-      }
-      entry.slv += r.totalLv;
-      entry.contributions.push({
-        slot: i, role, baseLv: r.baseLv, awakenLv: r.awakenLv, transcendLv: r.transcendLv, creatureId: cid,
-      });
-    };
-    addRole('main');
-    addRole('sub1');
-    addRole('sub2');
-    addRole('sub3');
-  }
-  const result = [];
-  for (const entry of merged.values()) {
-    if (entry.slv > 50) entry.slv = 50;  
-    result.push(entry);
-  }
-  return result;
+  return CreaturePassiveCalc.aggregate(state.slots || [], (slot, role) => {
+    const creature = slot.id && db.creatures[slot.id];
+    if (!creature) return null;
+    if (role === 'sub3' && !creature.sub3 && !slot.override?.sub3) return null;
+    return resolveSlotPassive(slot, role, creature, db);
+  });
 }
 
 const creatureElements = ['Fire', 'Water', 'Wind', 'Earth', 'Light', 'Dark'];
@@ -13112,8 +13074,7 @@ function buildPassiveOpLines(passiveInfo, slv, optionText, baseOptionText, effec
     if (row.status === 'unsupported' && effects && !a) continue;
     const text = a === 0 ? row.text.replace('-[0]', '[0]') : row.text;
     const html = formatPassiveOpText(text, a, a, b, b, c);
-    const label = row.status === 'cap' ? `（上限${row.limit}%到達）`
-      : row.status === 'applied' ? '（反映）' : '';
+    const label = row.status === 'cap' ? `（上限${row.limit}%到達）` : '';
     if (html) lines.push(html + label);
   }
   return lines;
@@ -13693,25 +13654,7 @@ async function pickCreatureForSlot(creatureId) {
   await recalcAll();
 }
 
-function creatureEffect(info, k, lv, optionText, baseOptionText) {
-  const number = raw => String(raw ?? '').trim() && Number.isFinite(Number(raw)) ? Number(raw) : null;
-  const req = number(info?.[`op${k}_reqlv`]);
-  if (req === 0) return null;
-  const flag = number(info?.[`flag_${k}`]);
-  const id = number(info?.[`opid_${k}`]);
-  const text = (flag ? optionText : baseOptionText)?.[id];
-  const row = { status: 'missing', req, flag, id, text };
-  if (!Number.isInteger(req) || req < 1 || ![0, 1].includes(flag) || id == null) return row;
-  if (lv < req) {
-    if (text) row.status = 'condition';
-    return row;
-  }
-  const values = [0, 1, 2].map(i => number(info[`opvalue_${k}_${i}_${lv}`]));
-  if (values.some((v, i) => v == null && (i === 0 || (!flag && i === 1) || text?.includes('[' + i + ']')))) return row;
-  row.values = values;
-  if (text) row.status = 'unsupported';
-  return row;
-}
+const creatureEffect = globalThis.CreaturePassiveCalc?.creatureEffect;
 
 function passiveLevelDetail(merged, info, db) {
   const detail = document.createElement('div');
@@ -13723,16 +13666,15 @@ function passiveLevelDetail(merged, info, db) {
     line.textContent = text;
     detail.appendChild(line);
   };
-  let total = 0;
+  const total = merged.total;
   for (const part of merged.contributions) {
     const { slot, creatureId, role, baseLv, awakenLv, transcendLv } = part;
     const amount = baseLv + awakenLv + transcendLv;
-    total += amount;
     const skill = role === 'main' ? '主' : '副' + role.slice(3);
     add(`${CREATURE_SLOT_LABELS[slot]} ${db.creatures[creatureId].name}（${skill}）+${amount}（基礎${baseLv}＋覚醒${awakenLv}＋超越${transcendLv}）`);
   }
   const lv = merged.slv;
-  summary.textContent = `合計Lv ${total} ・ 有効Lv ${lv} ・ 余剰 ${total - lv}`;
+  summary.textContent = `合計Lv ${total} ・ 有効Lv ${lv} ・ 余剰 ${merged.excess}`;
   for (let k = 0; k < 3; k++) {
     const read = level => creatureEffect(info, k, level, db.optionText, db.baseOptionText);
     const current = read(lv);
