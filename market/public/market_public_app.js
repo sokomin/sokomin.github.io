@@ -15,8 +15,9 @@
 
   const ITEM_DETAIL_ROOT = "https://raw.githubusercontent.com/sokomin/sokomin_repository2026/main/market_info/";
 
-  async function loadItemDetailLinks(fetcher) {
+  async function loadItemDetailLinks(fetcher, end) {
     if (typeof fetcher !== "function") return {};
+    if (root.MarketYears && end) return root.MarketYears.links(fetcher, end.replaceAll("-", ""));
     try {
       const response = await fetcher(ITEM_DETAIL_ROOT + "links.json", { cache: "no-cache", priority: "low" });
       if (!response.ok) return {};
@@ -818,7 +819,7 @@
     let detailLinkRevision = 0;
     async function refreshItemDetailLinks() {
       const ticket = ++detailLinkRevision;
-      const links = await loadItemDetailLinks(root.fetch?.bind(root));
+      const links = await loadItemDetailLinks(root.fetch?.bind(root), store.bootstrap.meta?.latest_signal_date);
       if (ticket !== detailLinkRevision) return;
       const previous = itemDetailLinks;
       itemDetailLinks = links;

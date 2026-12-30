@@ -216,7 +216,10 @@
         }
       }, 250);
     }
+    const annual = root.MarketYears && minDetailDataRoot.href === root.MarketYears.url(2026)
+      ? root.MarketYears.viewer(fetcher, params.get("date")) : null;
     async function json(path) {
+      if (annual) return annual(path);
       const response = await fetcher(new URL(path, minDetailDataRoot).href, { cache: "no-cache" });
       if (!response.ok) throw new Error("detail unavailable");
       return response.json();
@@ -357,6 +360,8 @@
       byId("detailStatus").textContent = "読み込み中";
       try {
         const data = await json("catalog.json");
+        const warning = byId("annualStatus");
+        if (warning) warning.textContent = data.partial ? "一部の年の記録を取得できませんでした。再読み込みしてください。" : "";
         if (data.schema !== 1 || !Array.isArray(data.captures)) throw new Error("capture mismatch");
         captures = data.captures.filter((c) => Object.hasOwn(SERVERS, c.server) && /^\d{8}$/.test(c.date)).sort((a, b) => b.date.localeCompare(a.date));
         const servers = [...new Set(captures.map((c) => c.server))];
