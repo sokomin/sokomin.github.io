@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<!--
+  Material Design Lite
+  Copyright 2015 Google Inc. All rights reserved.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License
+-->
+<html lang="ja">
+
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <!-- Page styles -->
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css?family=Roboto:regular,bold,italic,thin,light,bolditalic,black,medium&amp;lang=en">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+    <link rel="stylesheet" href="https://sokomin.github.io/material.indigo-pink.min.css" />
+    <link rel="stylesheet" href="../styles.css">
+    <link rel="icon" href="../design/RedStoneLogo.png" sizes="32x32">
+    <link rel="icon" href="../design/RedStoneLogo.png" sizes="192x192">
+    <link rel="apple-touch-icon-precomposed" href="../design/RedStoneLogo.png">
+    <!-- Global site tag (gtag.js) - Google Analytics -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=UA-133658114-1"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+
+        gtag('config', 'UA-133658114-1');
+    </script>
+    <script type="text/javascript" src="../design/jquery-3.4.1.min.js"></script>
+    <script>
+        function enter() {
+            if (window.event.keyCode == 13) {
+                var last_keyword = $('#search-field').val();
+                window.location.href = "https://www.google.com/search?hl=ja&hq=inurl:sokomin.github.io&ie=UTF-8&oe=UTF-8&filter=0&q=" + encodeURIComponent(last_keyword);
+            }
+        }
+    </script>
+    <title>ペット戦闘火力計算機｜装備別の最終ダメージ比較 | 赤石の民衆</title>
+    <meta name="description" content="RED STONEのビーストテイマーとネクロマンサー向けに、同じ補正前ダメージで装備2組の最終ダメージと差を比較。ペットの種類とLvに応じた能力も表示します。">
+    <link rel="canonical" href="https://sokomin.github.io/calculation/pet-damage.html">
+    <style>
+        .android-large-table>.main-background.korea-content {
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            padding: 0;
+            box-sizing: border-box
+        }
+
+        .pet-body {
+            box-sizing: border-box;
+            max-width: 920px;
+            margin: auto;
+            padding: 12px;
+            text-align: left;
+            font: 16px/1.6 system-ui, sans-serif;
+            color: #26313b
+        }
+
+        .pet-body * {
+            box-sizing: border-box
+        }
+
+        .pet-body p {
+            line-height: 1.6
+        }
+
+        .pet-body .row {
+            margin: 0
+        }
+
+        .pet-body h1,
+        .pet-body h2 {
+            line-height: 1.4;
+            font-weight: 700
+        }
+
+        .pet-body dl,
+        .pet-body dt,
+        .pet-body dd {
+            line-height: 1.5
+        }
+
+        .pet-body input,
+        .pet-body select {
+            height: auto
+        }
+
+        .pet-body .links {
+            display: flex;
+            gap: 18px
+        }
+
+        .pet-body button {
+            align-self: end
+        }
+
+        .pet-body h1 {
+            font-size: clamp(22px, 4vw, 30px);
+            margin: 16px 0 0
+        }
+
+        .pet-body h2,
+        .pet-body summary {
+            font-size: 17px;
+            color: #145e52;
+            margin: 0 0 7px;
+            font-weight: bold
+        }
+
+        .pet-body p {
+            margin: 5px 0 12px
+        }
+
+        .pet-body a {
+            color: #215887
+        }
+
+        .pet-body section,
+        .pet-body details {
+            padding: 16px;
+            background: white;
+            border: 1px solid #ddd9d1;
+            border-radius: 12px;
+            margin: 12px 0
+        }
+
+        .pet-body .grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px
+        }
+
+        .pet-body input,
+        .pet-body select,
+        .pet-body button {
+            display: block;
+            border: 1px solid #84939d;
+            border-radius: 6px;
+            color: inherit;
+            background: white;
+            padding: 8px;
+            font: 16px system-ui;
+            width: 100%
+        }
+
+        .pet-body label,
+        .pet-body button,
+        .pet-body section p {
+            font-size: 14px
+        }
+
+        .pet-body label {
+            font-weight: 600
+        }
+
+        .pet-body button,
+        .pet-body summary {
+            cursor: pointer
+        }
+
+        .pet-body button {
+            width: auto;
+            color: #155d52;
+            border-color: #6d998e
+        }
+
+        .pet-body .row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px
+        }
+
+        .pet-body :focus-visible {
+            outline: 3px solid #186bc4;
+            outline-offset: 2px
+        }
+
+        .pet-body input:invalid {
+            border-color: #b02332
+        }
+
+        .pet-body #result {
+            border-top: 5px solid #197664
+        }
+
+        .pet-body dl {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            margin: 0;
+            gap: 8px
+        }
+
+        .pet-body dl div {
+            background: #f3f6f6;
+            border-radius: 8px;
+            padding: 12px
+        }
+
+        .pet-body dl div:last-child {
+            background: #dff3eb;
+            color: #105345
+        }
+
+        .pet-body dt {
+            font-size: 14px
+        }
+
+        .pet-body dd {
+            margin: 0;
+            font-size: clamp(18px, 3vw, 26px);
+            font-weight: bold;
+            overflow-wrap: anywhere;
+            font-variant-numeric: tabular-nums
+        }
+
+        .pet-body #error {
+            color: #992437;
+            font-weight: bold
+        }
+
+        .pet-body #error:empty {
+            display: none
+        }
+
+        .pet-body #math {
+            overflow-wrap: anywhere;
+            margin-bottom: 0
+        }
+
+        .pet-body summary {
+            margin: 0
+        }
+
+        .pet-body details p {
+            font-size: 15px;
+            margin-top: 12px
+        }
+
+        @media(max-width:730px) {
+            .pet-body .grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 8px
+            }
+
+            .pet-body section,
+            .pet-body details {
+                padding: 12px
+            }
+
+            .pet-body nav {
+                gap: 10px
+            }
+
+            .pet-body #math {
+                white-space: pre-line
+            }
+
+            .pet-body dt,
+            .pet-body button {
+                font-size: 12px
+            }
+
+            .pet-body dl div {
+                padding: 7px
+            }
+
+            .pet-body dl {
+                gap: 4px
+            }
+
+            .pet-body>p {
+                font-size: 14px
+            }
+
+            .pet-body h2 {
+                font-size: 16px
+            }
+
+            .pet-body select {
+                padding: 8px 2px;
+                font-size: 15px
+            }
+        }
+    </style>
+    <script type="module" src="pet-damage.js"></script>
+</head>
+
+<body>
+    <div class="mdl-layout mdl-js-layout mdl-layout--fixed-header">
+        <a name="container"></a>
+        <div class="android-header mdl-layout__header mdl-layout__header--waterfall">
+            <div class="mdl-layout__header-row">
+                <span class="android-title mdl-layout-title">
+                    <a href="https://sokomin.github.io/index.html">
+                        <img class="android-logo-image" src="../design/logo3.png">
+                    </a>
+                </span>
+                <!-- Add spacer, to align navigation to the right in desktop -->
+                <div class="android-header-spacer mdl-layout-spacer"></div>
+                <div
+                    class="android-search-box mdl-textfield mdl-js-textfield mdl-textfield--expandable mdl-textfield--floating-label mdl-textfield--align-right mdl-textfield--full-width">
+                    <label class="mdl-button mdl-js-button mdl-button--icon" for="search-field">
+                        <i class="material-icons">search</i>
+                    </label>
+                    <div class="mdl-textfield__expandable-holder">
+                        <input placeholder="サイト内検索(Enterで実行)" class="mdl-textfield__input" type="text"
+                            onkeypress="enter();" id="search-field">
+                    </div>
+                </div>
+                <!-- Navigation -->
+                <div class="android-navigation-container">
+                    <nav class="android-navigation mdl-navigation">
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://sokomin.github.io/index.html">ホーム</a>
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://sokomin.github.io/calculator.html">計算機</a>
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://sokomin.github.io/history.html">赤石史</a>
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://sokomin.github.io/link.html">リンク</a>
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://marshmallow-qa.com/sokoranominnsyu">お問合せ</a>
+                    </nav>
+                </div>
+                <span class="android-mobile-title mdl-layout-title">
+                    <a href="https://sokomin.github.io/index.html">
+                        <img class="android-logo-image" src="../design/logo3.png">
+                    </a>
+                </span>
+                <button class="android-more-button mdl-button mdl-js-button mdl-button--icon mdl-js-ripple-effect"
+                    id="more-button">
+                    <i class="material-icons">more_vert</i>
+                </button>
+                <ul class="mdl-menu mdl-js-menu mdl-menu--bottom-right mdl-js-ripple-effect" for="more-button">
+                    <li class="mdl-menu__item">
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://sokomin.github.io/calculator.html">計算機</a>
+                    </li>
+                    <li class="mdl-menu__item">
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://sokomin.github.io/history.html">赤石史</a>
+                    </li>
+                    <li disabled class="mdl-menu__item">
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://sokomin.github.io/link.html">リンク</a>
+                    </li>
+                    <li class="mdl-menu__item">
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://marshmallow-qa.com/sokoranominnsyu">お問合せ</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+        <div class="android-drawer mdl-layout__drawer">
+            <span class="mdl-layout-title">
+                <h2>メニュー</h2>
+            </span>
+            <nav class="mdl-navigation">
+                <a class="mdl-navigation__link sokomin-layout-item" href="../item/item.html">
+                    <strong>アイテム</strong>
+                </a>
+                <a class="mdl-navigation__link sokomin-layout-skill" href="../skill/skill.html">
+                    <strong>スキル</strong>
+                </a>
+                <a class="mdl-navigation__link sokomin-layout-pt" href="../monster/monster.html">
+                    <strong>モンスター</strong>
+                </a>
+                <a class="mdl-navigation__link sokomin-layout-pt" href="../secret/secret.html">
+                    <strong>ダンジョン</strong>
+                </a>
+                <a class="mdl-navigation__link sokomin-layout-quest" href="../quest/quest.html">
+                    <strong>クエスト</strong>
+                </a>
+                <a class="mdl-navigation__link sokomin-layout-guild" href="../guild/guild.html">
+                    <strong>ギルド</strong>
+                </a>
+                <a class="mdl-navigation__link sokomin-layout-friend" href="../korea/korea-update.html">
+                    <strong>韓国情報</strong>
+                </a>
+                <a class="mdl-navigation__link sokomin-layout-info" href="../information/information.html">
+                    <strong>雑学</strong>
+                </a>
+            </nav>
+        </div>
+        <div class="android-large-table mdl-layout__content">
+            <!--main-->
+            <div class="main-background mdl-typography--text-center korea-content">
+
+                <main class="pet-body" data-first-view>
+                    <div class="links"><a href="../calculator.html">計算機一覧</a><a
+                            href="../character_simulator/manual.html#tab-pet">ペットの使い方</a></div>
+                    <h1>ペット戦闘火力計算機</h1>
+                    <p>同じ攻撃1発で、装備をAからBに替えたときの最終ダメージを比べます。</p>
+                    <section>
+                        <h2>共通の条件</h2>
+                        <div class="grid">
+                            <label>本体の職業<select id="job">
+                                    <option value="8">ビーストテイマー</option>
+                                    <option value="14">ネクロマンサー</option>
+                                    <option value="0">その他の職業</option>
+                                </select></label>
+                            <label>ペットの種類<select id="pet"></select></label>
+                            <label>ペットLv<input id="lv" type="number" required min="1" max="9999" value="1000"></label>
+                            <label>補正前ダメージ<input id="base" type="number" required min="0" max="9999999999"
+                                    value="10000"></label>
+                        </div>
+                    </section>
+                    <section>
+                        <div class="row">
+                            <h2>ペット最終ダメージ補正</h2><button id="reset">入力例に戻す</button>
+                        </div>
+                        <p>各装備セットの合計値を入力します。解除した側の補正は0%になります。</p>
+                        <div class="grid">
+                            <label>装備A（%）<input id="a" type="number" required min="0" max="9999" step="0.01"
+                                    value="10"></label>
+                            <label>装備B（%）<input id="b" type="number" required min="0" max="9999" step="0.01"
+                                    value="25"></label>
+                            <button id="swap">AとBを入れ替え</button><button id="clear">Bを解除</button>
+                        </div>
+                    </section>
+                    <p id="error" role="alert">計算に必要なデータを読み込めない場合は、再読み込みしてください。</p>
+                    <section id="result" aria-live="polite" hidden>
+                        <h2>補正後のダメージ</h2>
+                        <dl>
+                            <div>
+                                <dt>装備A</dt>
+                                <dd id="da"></dd>
+                            </div>
+                            <div>
+                                <dt>装備B</dt>
+                                <dd id="db"></dd>
+                            </div>
+                            <div>
+                                <dt>差（B − A）</dt>
+                                <dd id="diff"></dd>
+                            </div>
+                        </dl>
+                        <p id="math"></p>
+                    </section>
+                    <section>
+                        <h2>ペットの能力（共通）</h2>
+                        <div class="grid">
+                            <label>本体の力<input id="str" type="number" min="0" max="999999" required value="2000"></label>
+                            <label>本体の知識<input id="int" type="number" min="0" max="999999" required
+                                    value="1000"></label>
+                            <label>ペット全能力＋<input id="all" type="number" min="0" max="999999" required value="0"></label>
+                            <label>物理攻撃力（%）<input id="phys" type="number" min="0" max="9999" step="0.01" required
+                                    value="0"></label>
+                        </div>
+                        <p id="stats" aria-live="polite"></p>
+                        <p>本体の力と知識は装備込みの値です。ペットの物理攻撃力と物理ダメージは合計して1回だけ入力します。能力を変えても補正前ダメージは固定です。</p>
+                    </section>
+                    <details>
+                        <summary>計算式・入力例と比較できる範囲</summary>
+                        <p>補正後 ＝ 補正前 ＋ 補正前 × 最終ダメージ補正 ÷
+                            100。例えば補正前が10,000なら、Aの10%で11,000、Bの25%で12,500となり、1発あたり1,500増えます。補正済みの値を入力すると二重に掛かります。</p>
+                        <p><a href="../character_simulator/index.html">キャラクターシミュレーター</a>のペット欄と同じく、（力＋知識）÷30 %
+                            をペットの基礎能力に加えてLvに応じた能力を求め、全能力の加算と物理攻撃力の倍率を反映します。全能力の加算後に攻撃力を再計算しません。<a
+                                href="../skill/beasttamer_base2023.html">ビーストテイマーのスキルと能力補正</a>も参照してください。</p>
+                        <p>個別スキルの威力、敵の防御・抵抗、致命打や攻撃速度からの秒間ダメージは計算に含めません。これらの影響を含む最終補正直前の整数を入力してください。補正は小数第2位まで、結果は小数第4位まで表示します。
+                        </p>
+                        <p>ネクロマンサーの候補はアンデッド型です。<a href="calculation-tame.html">テイム可能Lv</a>と<a
+                                href="minipet-simulator.html">ミニペット</a>は別の計算機で調べられます。</p>
+                    </details>
+                </main>
+                <br>
+                <br>
+                <br>
+                <br>
+                <br>
+                <br>
+                <footer class="android-footer mdl-mega-footer">
+                    <font color="red">当サイトで利用している画像及びデータは、L&K Co., Ltd.に帰属します。
+                        <br>
+                        許可無くご利用又は転用する事は出来ませんので、予めご了承下さい。
+                        <br>
+                    </font>
+                    © L&K Co., Ltd. All Rights Reserved.<br>
+                </footer>
+                <!--書き換え禁止(書かなくてもおｋだが、習慣として書いとく)
+              Copyright (c) This site is created by Sokomin. All Rights Reserved.
+         -->
+            </div>
+            <script src="https://sokomin.github.io/material.min.js"></script>
+        </div>
+    </div>
+</body>
+
+</html>

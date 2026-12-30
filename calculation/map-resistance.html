@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<!--
+  Material Design Lite
+  Copyright 2015 Google Inc. All rights reserved.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License
+-->
+
+<html lang="ja">
+
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>レッドストーン 狩場別の属性抵抗・不足量計算機 | 赤石の民衆</title>
+  <meta name="description" content="RED STONEのマップを選び、火・水・風・土・光・闇の抵抗を入力。狩場の低下量、抵抗上限、敵の弱化を反映し、目標に必要な追加抵抗を求めます。">
+  <link rel="canonical" href="https://sokomin.github.io/calculation/map-resistance.html">
+  <!-- Page styles -->
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css?family=Roboto:regular,bold,italic,thin,light,bolditalic,black,medium&amp;lang=en" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons" />
+  <link rel="stylesheet" href="https://sokomin.github.io/material.indigo-pink.min.css" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="icon" href="../design/RedStoneLogo.png" sizes="32x32" />
+  <link rel="icon" href="../design/RedStoneLogo.png" sizes="192x192" />
+  <link rel="apple-touch-icon-precomposed" href="../design/RedStoneLogo.png">
+  <!-- Global site tag (gtag.js) - Google Analytics -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=UA-133658114-1"></script>
+  <script defer src="map-resistance.js"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+
+    gtag('config', 'UA-133658114-1');
+  </script>
+  <script type="text/javascript" src="../design/jquery-3.4.1.min.js"></script>
+  <script>
+    function enter() {
+      if (window.event.keyCode == 13) {
+        var last_keyword = $('#search-field').val();
+        window.location.href = "https://www.google.com/search?hl=ja&hq=inurl:sokomin.github.io&ie=UTF-8&oe=UTF-8&filter=0&q=" + last_keyword;
+      }
+    }
+  </script>
+
+  <style>
+    .android-large-table>.main-background.korea-content {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 0 4% 32px 8%
+    }
+
+    @media(max-width:640px) {
+      .android-large-table>.main-background.korea-content {
+        padding: 9px 10px 24px
+      }
+
+      .android-footer {
+        padding: 14px !important;
+        overflow-wrap: anywhere
+      }
+    }
+
+    #calc {
+      width: min(960px, 100%);
+      margin: 0 auto 30px;
+      color: #26313b;
+      text-align: left;
+      font: 16px/1.6 system-ui, sans-serif
+    }
+
+    #calc * {
+      box-sizing: border-box;
+      font-family: inherit;
+      letter-spacing: normal
+    }
+
+    #calc h1,
+    #calc h2 {
+      line-height: 1.4;
+      font-weight: 700
+    }
+
+    #calc p {
+      font-size: inherit;
+      line-height: 1.6
+    }
+
+    #calc .back {
+      font-size: 14px;
+      display: flex;
+      gap: 20px
+    }
+
+    #calc article>* {
+      min-width: 0
+    }
+
+    #calc input {
+      line-height: 1.5
+    }
+
+    #calc h1 {
+      font-size: clamp(21px, 4vw, 30px);
+      margin: 20px 0 4px
+    }
+
+    #calc h2 {
+      font-size: 19px;
+      margin: 0 0 8px
+    }
+
+    #calc p {
+      margin: 6px 0 14px
+    }
+
+    #calc section {
+      background: white;
+      border: 1px solid #dedcd7;
+      border-radius: 10px;
+      padding: 20px;
+      margin: 16px 0
+    }
+
+    #calc .grid {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 14px
+    }
+
+    #calc .params {
+      grid-template-columns: repeat(3, 1fr);
+      margin-top: 12px
+    }
+
+    #calc label,
+    #calc th {
+      font-weight: 600;
+      font-size: 14px
+    }
+
+    #calc label {
+      min-width: 0
+    }
+
+    #calc input,
+    #calc select,
+    #calc button {
+      background: white;
+      border: 1px solid #9299a4;
+      border-radius: 5px;
+      padding: 7px;
+      font: inherit;
+      font-weight: 400;
+      color: inherit;
+      width: 100%;
+      min-height: 40px
+    }
+
+    #calc button {
+      width: auto;
+      cursor: pointer
+    }
+
+    #calc input:invalid {
+      border-color: #ac213a
+    }
+
+    #calc :focus-visible {
+      outline: 3px solid #176ec4;
+      outline-offset: 2px
+    }
+
+    #calc table {
+      border-collapse: collapse;
+      width: 100%;
+      font-variant-numeric: tabular-nums;
+      text-align: right
+    }
+
+    #calc th,
+    #calc td {
+      padding: 6px 10px;
+      border-bottom: 1px solid #e7e7e7
+    }
+
+    #calc thead {
+      background: #f4f2ee
+    }
+
+    #calc th:first-child {
+      text-align: left
+    }
+
+    #calc td input {
+      width: 6em;
+      text-align: right
+    }
+
+    #calc td:last-child {
+      color: #902737;
+      font-weight: bold
+    }
+
+    #calc td:nth-last-child(2) {
+      font-weight: bold
+    }
+
+    #calc #summary {
+      color: #20574f;
+      font-weight: 600;
+      margin: 16px 0 8px
+    }
+
+    #calc a {
+      color: #185c88
+    }
+
+    #calc small {
+      display: block;
+      margin-top: 8px
+    }
+
+    #calc summary {
+      cursor: pointer;
+      font-weight: bold
+    }
+
+    @media(max-width:650px) {
+      #calc section {
+        padding: 12px 9px
+      }
+
+      #calc .grid {
+        grid-template-columns: 1fr;
+        gap: 8px
+      }
+
+      #calc .params {
+        grid-template-columns: repeat(3, 1fr)
+      }
+
+      #calc label,
+      #calc th,
+      #calc small {
+        font-size: 13px
+      }
+
+      #calc th,
+      #calc td {
+        padding: 5px 2px
+      }
+
+      #calc td input {
+        width: 4em;
+        padding: 4px
+      }
+
+      #calc table {
+        font-size: 14px;
+        table-layout: fixed
+      }
+
+      #calc th:first-child {
+        width: 10%
+      }
+
+      #calc th:nth-child(2) {
+        width: 21%
+      }
+
+      #calc td {
+        overflow-wrap: anywhere
+      }
+
+      #calc p {
+        font-size: 14px
+      }
+
+      #calc .params label {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between
+      }
+    }
+  </style>
+  <script src="https://sokomin.github.io/design/copy-provenance.js" data-sk-page="calculation~map-resistance"
+    defer></script>
+  <meta http-equiv="Content-Style-Type" content="text/css" />
+  <meta http-equiv="Content-Script-Type" content="text/javascript" />
+  <meta name="keywords" content="RED STONE ,レッドストーン,赤石の民衆,そこらの民衆,ＲＥＤ ＳＴＯＮＥ,レッドストーン,そこみん,赤石,攻略情報" />
+  <link rel="alternate" type="application/rss+xml" title="RSS" href="/rss.xml" />
+
+</head>
+
+<body leftmargin="0" topmargin="0" crossriderapp0002258="true" marginheight="0" marginwidth="0">
+  <div class="mdl-layout mdl-js-layout mdl-layout--fixed-header">
+    <a name="container"></a>
+    <div class="android-header mdl-layout__header mdl-layout__header--waterfall">
+      <div class="mdl-layout__header-row">
+        <span class="android-title mdl-layout-title">
+          <a href="https://sokomin.github.io/index.html">
+            <img class="android-logo-image" src="../design/logo3.png" />
+          </a>
+        </span>
+        <!-- Add spacer, to align navigation to the right in desktop -->
+        <div class="android-header-spacer mdl-layout-spacer"></div>
+        <div
+          class="android-search-box mdl-textfield mdl-js-textfield mdl-textfield--expandable mdl-textfield--floating-label mdl-textfield--align-right mdl-textfield--full-width">
+          <label class="mdl-button mdl-js-button mdl-button--icon" for="search-field">
+            <i class="material-icons">search</i>
+          </label>
+          <div class="mdl-textfield__expandable-holder">
+            <input placeholder="サイト内検索(Enterで実行)" class="mdl-textfield__input" type="text" onkeypress="enter();"
+              id="search-field" />
+          </div>
+        </div>
+        <!-- Navigation -->
+        <div class="android-navigation-container">
+          <nav class="android-navigation mdl-navigation">
+            <a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://sokomin.github.io/index.html">ホーム</a>
+            <a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://sokomin.github.io/calculator.html">計算機</a>
+            <a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://sokomin.github.io/history.html">赤石史</a>
+            <a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://sokomin.github.io/link.html">リンク</a>
+            <a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://marshmallow-qa.com/sokoranominnsyu">お問合せ</a>
+          </nav>
+        </div>
+        <span class="android-mobile-title mdl-layout-title">
+          <a href="https://sokomin.github.io/index.html">
+            <img class="android-logo-image" src="../design/logo3.png" />
+          </a>
+        </span>
+        <button class="android-more-button mdl-button mdl-js-button mdl-button--icon mdl-js-ripple-effect"
+          id="more-button">
+          <i class="material-icons">more_vert</i>
+        </button>
+        <ul class="mdl-menu mdl-js-menu mdl-menu--bottom-right mdl-js-ripple-effect" for="more-button">
+          <li class="mdl-menu__item"><a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://sokomin.github.io/calculator.html">計算機</a></li>
+          <li class="mdl-menu__item"><a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://sokomin.github.io/history.html">赤石史</a></li>
+          <li disabled class="mdl-menu__item"><a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://sokomin.github.io/link.html">リンク</a></li>
+          <li class="mdl-menu__item"><a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://marshmallow-qa.com/sokoranominnsyu">お問合せ</a></li>
+        </ul>
+
+      </div>
+    </div>
+
+    <div class="android-drawer mdl-layout__drawer">
+      <span class="mdl-layout-title">
+        <h2>メニュー</h2>
+      </span>
+      <nav class="mdl-navigation">
+        <a class="mdl-navigation__link sokomin-layout-item" href="../item/item.html"><strong>アイテム</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-skill" href="../skill/skill.html"><strong>スキル</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-pt" href="../monster/monster.html"><strong>モンスター</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-pt" href="../secret/secret.html"><strong>ダンジョン</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-quest" href="../quest/quest.html"><strong>クエスト</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-guild" href="../guild/guild.html"><strong>ギルド</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-friend"
+          href="../korea/korea-update.html"><strong>韓国情報</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-info"
+          href="../information/information.html"><strong>雑学</strong></a>
+      </nav>
+    </div>
+
+    <div class="android-large-table mdl-layout__content">
+
+      <!--main-->
+      <div class="main-background mdl-typography--text-center korea-content">
+        <br>
+        <main id="calc">
+          <div class="back"><a href="../calculator.html">計算機一覧</a><a
+              href="../character_simulator/manual.html#tab-mapmon">マニュアル</a></div>
+          <h1>狩場別の属性抵抗計算機</h1>
+          <p>レッドストーン（RED STONE）の狩場を選び、マップ低下前の抵抗を入力すると、目標までに必要な追加抵抗が分かります。</p>
+          <section>
+            <div class="grid">
+              <label>マップ名<input type="search" id="query" placeholder="例　荒野の要塞" disabled></label>
+              <label>狩場<select id="area" disabled></select></label>
+            </div>
+            <div class="grid params">
+              <label>目標抵抗（%）<input id="goal" type="number" required value="75"></label>
+              <label>敵の抵抗弱化（%）<input id="weak" type="number" min="0" required value="10"></label>
+              <label>上限への加算（%）<input id="bonus" type="number" min="0" required value="0"></label>
+            </div>
+            <div id="summary" role="status">マップを読み込んでいます…</div>
+            <button id="retry" hidden>再読み込み</button>
+            <table aria-label="属性別の抵抗と追加必要量（%）">
+              <thead>
+                <tr>
+                  <th>属性</th>
+                  <th>装備等</th>
+                  <th>低下量</th>
+                  <th>弱化前</th>
+                  <th>実効</th>
+                  <th>不足</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+            <small>単位はすべて%。装備等には称号や知恵の補正も含めます。上限への加算には「フィールドの属性最大値制限に対する抵抗」を入力します。</small>
+          </section>
+          <section>
+            <h2>計算例とマップ別の違い</h2>
+            <p>装備等が120%、敵弱化が10%、目標が75%、上限への加算が0%のときの火抵抗です。</p>
+            <ul>
+              <li>古都ブルンネンシュティグでは低下なし。上限90%から弱化を引いて実効80%。目標を満たします。</li>
+              <li>荒野の要塞とミラー1-1では40%低下。120 − 40 − 10 ＝ 70%で、あと5%必要です。</li>
+              <li>寂しい群島のミラー1-1では上限70%。弱化後は最大60%なので、装備の抵抗だけでは75%に届きません。</li>
+            </ul>
+            <details>
+              <summary>計算式・入力の範囲と根拠</summary>
+              <p><a href="../character_simulator/manual.html#tab-incoming">キャラクターシミュレーターの被ダメージ計算</a>に合わせ、<a
+                  href="../map/map_list.html">マップ一覧</a>にある狩場ごとに、火・水・風・土・光・闇の抵抗低下量を差し引きます。ミラーダンジョンでは、選んだミラーの補正を使います。</p>
+              <p>通常の抵抗上限は90%です。上限が下がる狩場では、その狩場の上限に装備などの加算分を足します。加算後も90%が上限です。弱化前は「装備等 −
+                低下量」の小数点以下を切り捨て、抵抗上限を適用した値です。実効抵抗は弱化前から敵の弱化を一度引きます。負の値もそのまま表示します。</p>
+              <p>不足量は目標 − 実効抵抗（達成時は0）。目標が上限 − 敵弱化を超えると「到達不可」です。補正値が欠けると「算出不可」です。被ダメージ計算に転記するときは「弱化前」と敵弱化を使います。</p>
+              <p>入力は整数で、敵弱化と上限への加算は0以上です。知恵補正は狩場での知恵を20で割り、小数点以下を切り捨てて加えます。ステータス低下の自動換算、吸収、ダメージ軽減、対人戦の専用補正は含みません。</p>
+            </details>
+          </section>
+        </main>
+        <br>
+        <br>
+        <br>
+        <br>
+        <br>
+        <br>
+        <footer class="android-footer mdl-mega-footer">
+          <font color="red">
+            当サイトで利用している画像及びデータは、L&K Co., Ltd.に帰属します。<br>
+            許可無くご利用又は転用する事は出来ませんので、予めご了承下さい。<br>
+          </font>
+          © L&K Co., Ltd. All Rights Reserved.<br>
+        </footer>
+        <!--書き換え禁止(書かなくてもおｋだが、習慣として書いとく)
+              Copyright (c) This site is created by Sokomin. All Rights Reserved.
+         -->
+
+      </div>
+
+      <script src="https://sokomin.github.io/material.min.js"></script>
+    </div>
+</body>
+
+</html>

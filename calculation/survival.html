@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<!--
+  Material Design Lite
+  Copyright 2015 Google Inc. All rights reserved.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License
+-->
+
+<html lang="ja">
+
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>レッドストーン 属性被ダメージ・耐久計算機 | 赤石の民衆</title>
+  <meta name="description" content="RED STONEでモンスターの属性攻撃を1発受けたときの最大被ダメージと残HP、耐えるための必要HPと属性抵抗を計算します。">
+  <link rel="canonical" href="https://sokomin.github.io/calculation/survival.html">
+  <!-- Page styles -->
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css?family=Roboto:regular,bold,italic,thin,light,bolditalic,black,medium&amp;lang=en" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons" />
+  <link rel="stylesheet" href="https://sokomin.github.io/material.indigo-pink.min.css" />
+  <link rel="stylesheet" href="../styles.css" />
+  <link rel="icon" href="../design/RedStoneLogo.png" sizes="32x32" />
+  <link rel="icon" href="../design/RedStoneLogo.png" sizes="192x192" />
+  <link rel="apple-touch-icon-precomposed" href="../design/RedStoneLogo.png">
+  <!-- Global site tag (gtag.js) - Google Analytics -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=UA-133658114-1"></script>
+  <script defer src="survival.js"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+
+    gtag('config', 'UA-133658114-1');
+  </script>
+  <script type="text/javascript" src="../design/jquery-3.4.1.min.js"></script>
+  <script>
+    function enter() {
+      if (window.event.keyCode == 13) {
+        var last_keyword = $('#search-field').val();
+        window.location.href = "https://www.google.com/search?hl=ja&hq=inurl:sokomin.github.io&ie=UTF-8&oe=UTF-8&filter=0&q=" + last_keyword;
+      }
+    }
+  </script>
+
+  <style>
+    .android-large-table>.main-background.korea-content {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 0 4% 32px 8%
+    }
+
+    @media(max-width:640px) {
+      .android-large-table>.main-background.korea-content {
+        padding: 9px 10px 24px
+      }
+
+      .android-footer {
+        padding: 14px !important;
+        overflow-wrap: anywhere
+      }
+    }
+
+    #calc {
+      width: min(960px, 100%);
+      margin: 0 auto 30px;
+      color: #26313b;
+      text-align: left;
+      font: 16px/1.6 system-ui, sans-serif
+    }
+
+    #calc * {
+      box-sizing: border-box;
+      font-family: inherit;
+      letter-spacing: normal
+    }
+
+    #calc h1,
+    #calc h2 {
+      line-height: 1.4;
+      font-weight: 700
+    }
+
+    #calc p {
+      font-size: inherit;
+      line-height: 1.6
+    }
+
+    #calc .back {
+      font-size: 14px;
+      display: flex;
+      gap: 20px
+    }
+
+    #calc article>* {
+      min-width: 0
+    }
+
+    #calc input {
+      line-height: 1.5
+    }
+
+    #calc h1 {
+      font-size: clamp(21px, 4vw, 30px);
+      margin: 18px 0 0
+    }
+
+    #calc p {
+      margin: 5px 0 12px
+    }
+
+    #calc a {
+      color: #215887
+    }
+
+    #calc article {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 16px
+    }
+
+    #calc form,
+    #calc section,
+    #calc details {
+      background: white;
+      border: 1px solid #dcd9d2;
+      border-radius: 12px;
+      padding: 18px
+    }
+
+    #calc form,
+    #calc dl {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px
+    }
+
+    #calc label,
+    #calc dt {
+      font-size: 14px;
+      font-weight: 600
+    }
+
+    #calc input,
+    #calc button {
+      font: inherit;
+      color: inherit;
+      border: 1px solid #909ba4;
+      background: white;
+      border-radius: 5px;
+      padding: 7px
+    }
+
+    #calc input {
+      width: 100%;
+      display: block;
+      font: 16px system-ui;
+      margin-top: 4px
+    }
+
+    #calc button,
+    #calc summary {
+      cursor: pointer
+    }
+
+    #calc button {
+      grid-column: 1/-1
+    }
+
+    #calc :focus-visible {
+      outline: 3px solid #2569ac;
+      outline-offset: 2px
+    }
+
+    #calc section {
+      border-top: 5px solid #187461
+    }
+
+    #calc h2 {
+      font-size: 18px;
+      margin: 0;
+      color: #12634f
+    }
+
+    #calc .danger {
+      border-top-color: #a23235
+    }
+
+    #calc .danger h2,
+    #calc #error {
+      color: #97242e
+    }
+
+    #calc dl {
+      grid-template-columns: 1fr 1fr;
+      margin: 14px 0
+    }
+
+    #calc dd {
+      margin: 0;
+      font-weight: 700;
+      font-size: 21px;
+      overflow-wrap: anywhere
+    }
+
+    #calc section p {
+      font-size: 14px;
+      margin: 5px 0
+    }
+
+    #calc details {
+      margin: 14px 0
+    }
+
+    #calc summary {
+      font-weight: bold
+    }
+
+    #calc #error:empty {
+      display: none
+    }
+
+    @media(max-width:820px) {
+      #calc article {
+        grid-template-columns: 1fr;
+        gap: 9px
+      }
+
+      #calc form,
+      #calc section,
+      #calc details {
+        padding: 12px
+      }
+
+      #calc form,
+      #calc dl {
+        gap: 9px
+      }
+
+      #calc form {
+        grid-template-columns: 1fr 1fr
+      }
+
+      #calc button {
+        grid-column: auto;
+        align-self: end
+      }
+
+      #calc dd {
+        font-size: 17px
+      }
+
+      #calc label,
+      #calc dt {
+        font-size: 13px
+      }
+
+      #calc dl {
+        margin: 7px 0
+      }
+
+      #calc>p {
+        font-size: 14px
+      }
+    }
+  </style>
+  <script src="https://sokomin.github.io/design/copy-provenance.js" data-sk-page="calculation~survival" defer></script>
+  <meta http-equiv="Content-Style-Type" content="text/css" />
+  <meta http-equiv="Content-Script-Type" content="text/javascript" />
+  <meta name="keywords" content="RED STONE ,レッドストーン,赤石の民衆,そこらの民衆,ＲＥＤ ＳＴＯＮＥ,レッドストーン,そこみん,赤石,攻略情報" />
+  <link rel="alternate" type="application/rss+xml" title="RSS" href="/rss.xml" />
+
+</head>
+
+<body leftmargin="0" topmargin="0" crossriderapp0002258="true" marginheight="0" marginwidth="0">
+  <div class="mdl-layout mdl-js-layout mdl-layout--fixed-header">
+    <a name="container"></a>
+    <div class="android-header mdl-layout__header mdl-layout__header--waterfall">
+      <div class="mdl-layout__header-row">
+        <span class="android-title mdl-layout-title">
+          <a href="https://sokomin.github.io/index.html">
+            <img class="android-logo-image" src="../design/logo3.png" />
+          </a>
+        </span>
+        <!-- Add spacer, to align navigation to the right in desktop -->
+        <div class="android-header-spacer mdl-layout-spacer"></div>
+        <div
+          class="android-search-box mdl-textfield mdl-js-textfield mdl-textfield--expandable mdl-textfield--floating-label mdl-textfield--align-right mdl-textfield--full-width">
+          <label class="mdl-button mdl-js-button mdl-button--icon" for="search-field">
+            <i class="material-icons">search</i>
+          </label>
+          <div class="mdl-textfield__expandable-holder">
+            <input placeholder="サイト内検索(Enterで実行)" class="mdl-textfield__input" type="text" onkeypress="enter();"
+              id="search-field" />
+          </div>
+        </div>
+        <!-- Navigation -->
+        <div class="android-navigation-container">
+          <nav class="android-navigation mdl-navigation">
+            <a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://sokomin.github.io/index.html">ホーム</a>
+            <a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://sokomin.github.io/calculator.html">計算機</a>
+            <a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://sokomin.github.io/history.html">赤石史</a>
+            <a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://sokomin.github.io/link.html">リンク</a>
+            <a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://marshmallow-qa.com/sokoranominnsyu">お問合せ</a>
+          </nav>
+        </div>
+        <span class="android-mobile-title mdl-layout-title">
+          <a href="https://sokomin.github.io/index.html">
+            <img class="android-logo-image" src="../design/logo3.png" />
+          </a>
+        </span>
+        <button class="android-more-button mdl-button mdl-js-button mdl-button--icon mdl-js-ripple-effect"
+          id="more-button">
+          <i class="material-icons">more_vert</i>
+        </button>
+        <ul class="mdl-menu mdl-js-menu mdl-menu--bottom-right mdl-js-ripple-effect" for="more-button">
+          <li class="mdl-menu__item"><a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://sokomin.github.io/calculator.html">計算機</a></li>
+          <li class="mdl-menu__item"><a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://sokomin.github.io/history.html">赤石史</a></li>
+          <li disabled class="mdl-menu__item"><a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://sokomin.github.io/link.html">リンク</a></li>
+          <li class="mdl-menu__item"><a class="mdl-navigation__link mdl-typography--text-uppercase"
+              href="https://marshmallow-qa.com/sokoranominnsyu">お問合せ</a></li>
+        </ul>
+
+      </div>
+    </div>
+
+    <div class="android-drawer mdl-layout__drawer">
+      <span class="mdl-layout-title">
+        <h2>メニュー</h2>
+      </span>
+      <nav class="mdl-navigation">
+        <a class="mdl-navigation__link sokomin-layout-item" href="../item/item.html"><strong>アイテム</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-skill" href="../skill/skill.html"><strong>スキル</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-pt" href="../monster/monster.html"><strong>モンスター</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-pt" href="../secret/secret.html"><strong>ダンジョン</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-quest" href="../quest/quest.html"><strong>クエスト</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-guild" href="../guild/guild.html"><strong>ギルド</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-friend"
+          href="../korea/korea-update.html"><strong>韓国情報</strong></a>
+        <a class="mdl-navigation__link sokomin-layout-info"
+          href="../information/information.html"><strong>雑学</strong></a>
+      </nav>
+    </div>
+
+    <div class="android-large-table mdl-layout__content">
+
+      <!--main-->
+      <div class="main-background mdl-typography--text-center korea-content">
+        <br>
+        <main id="calc">
+          <div class="back"><a href="../calculator.html">計算機一覧</a><a
+              href="../character_simulator/manual.html#tab-incoming">被ダメージ計算の使い方</a></div>
+          <h1>属性被ダメージ・耐久計算機</h1>
+          <p>レッドストーン（RED STONE）のモンスターの属性攻撃1発を想定します。<a
+              href="map-resistance.html">狩場別の属性抵抗計算機</a>からは、対象属性の「弱化前」と抵抗上限、敵の弱化を転記してください。</p>
+          <article>
+            <form>
+              <label>素ダメージ最小<input type="number" id="low" required min="0" max="99999999" value="8000"></label>
+              <label>素ダメージ最大<input type="number" id="high" required min="0" max="99999999" value="10000"></label>
+              <label>現在HP<input type="number" id="hp" required min="1" max="99999999" value="3000"></label>
+              <label>弱化前の抵抗（%）<input type="number" id="resist" required min="-999" max="999" value="80"></label>
+              <label>抵抗上限（%）<input type="number" id="cap" required min="0" max="90" value="90"></label>
+              <label>敵の抵抗弱化（%）<input type="number" id="weak" required min="0" max="999" value="10"></label>
+              <label>属性吸収（%）<input type="number" id="element" required min="0" max="999" value="0"></label>
+              <label>魔法吸収（%）<input type="number" id="magic" required min="0" max="999" value="0"></label>
+              <label>被ダメージ軽減（%）<input type="number" id="reduce" required min="0" max="100" value="0"></label>
+              <button type="button">入力例に戻す</button>
+            </form>
+            <p id="error" role="alert"></p>
+            <section id="results" aria-live="polite" hidden>
+              <h2 id="verdict"></h2>
+              <dl>
+                <div>
+                  <dt>最大被ダメージ</dt>
+                  <dd id="max"></dd>
+                </div>
+                <div>
+                  <dt>最大時の残HP</dt>
+                  <dd id="rest"></dd>
+                </div>
+                <div>
+                  <dt>必要HP</dt>
+                  <dd id="need"></dd>
+                </div>
+                <div>
+                  <dt>必要抵抗（弱化前）</dt>
+                  <dd id="goal"></dd>
+                </div>
+              </dl>
+              <p id="range"></p>
+              <p id="stats"></p>
+              <p>吸収による回復と応急処置は生存判定・残HPに含めません。</p>
+            </section>
+          </article>
+          <details open>
+            <summary>入力例と耐えられる境界</summary>
+            <p>
+              素ダメージ8,000～10,000、抵抗80%、敵弱化10%、吸収・軽減なしなら、実効抵抗70%で被ダメージは2,400～3,000。HPが3,000ちょうどでは最大の一撃で倒れます。HPを3,001にすると1残り、HPを変えずに抵抗を81%にすると最大2,900で100残ります。
+            </p>
+          </details>
+          <details>
+            <summary>計算式・根拠と制限</summary>
+            <p><a
+                href="../character_simulator/manual.html#tab-incoming">キャラクターシミュレーターの被ダメージ計算</a>に合わせ、狩場の低下を反映した抵抗を上限（最大90%）で抑えてから、敵の弱化を一度だけ引きます。実効抵抗は負になることもあります。
+            </p>
+            <p>被ダメージ ＝ 素ダメージ ×（100 − 実効抵抗）÷ 100 ×（100 − 属性吸収 − 魔法吸収）÷ 100 ×（100 − 軽減）÷
+              100。吸収合計100%以上なら被ダメージは0です。魔法吸収と共通の分は属性吸収から除きます。</p>
+            <p>
+              入力は整数です。途中で丸めず、最大被ダメージの小数点以下を切り捨てて1を足すと必要HPになります。必要抵抗は現在値から1ポイント単位で上げて最大被ダメージが現在HPを下回る最初の値です。上限でも届かない場合はHPや吸収・軽減を増やしてください。物理攻撃、対人補正、連続攻撃は対象外です。
+            </p>
+          </details>
+        </main>
+        <br>
+        <br>
+        <br>
+        <br>
+        <br>
+
+        <footer class="android-footer mdl-mega-footer">
+          <font color="red">
+            当サイトで利用している画像及びデータは、L&K Co., Ltd.に帰属します。<br>
+            許可無くご利用又は転用する事は出来ませんので、予めご了承下さい。<br>
+          </font>
+          © L&K Co., Ltd. All Rights Reserved.<br>
+        </footer>
+        <!--書き換え禁止(書かなくてもおｋだが、習慣として書いとく)
+              Copyright (c) This site is created by Sokomin. All Rights Reserved.
+         -->
+
+      </div>
+
+      <script src="https://sokomin.github.io/material.min.js"></script>
+    </div>
+</body>
+
+</html>
