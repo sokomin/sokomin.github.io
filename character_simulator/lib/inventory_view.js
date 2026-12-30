@@ -62,7 +62,7 @@ function comparisonRow(body, headings, a, b, key, label, unit) {
   cells[1].textContent = y == null ? '—' : format(y) + unit;
   cells[2].textContent = delta == null ? '—' : (delta > 0 ? '+' : '') + format(delta) + suffix;
   if (delta) cells[2].className = (key === 'frame' ? delta < 0 : delta > 0) ? 'gain' : 'loss';
-  return { row, cells, suffix, format };
+  return { row, cells, suffix, format, delta };
 }
 
 export function bindTryOn(grid, inventory, prepare, shortcutsEnabled, logWork) {
@@ -337,9 +337,9 @@ async function upgradeDialog(upgrades, opener) {
   }
 }
 
-function enhancementDialog(enhance, opener) {
+function enhancementDialog(enhance, opener, notify) {
   const modal = document.createElement('dialog');
-  modal.className = 'inv-compare inv-enhance';
+  modal.className = 'inv-compare';
   modal.setAttribute('aria-label', '装着中の装備の一括試算');
   modal.innerHTML = `<header>装着中の装備の一括試算<button type="button">閉じる</button></header>
     <div><label><span></span><select autofocus aria-label="製錬段階"></select></label>
@@ -351,6 +351,7 @@ function enhancementDialog(enhance, opener) {
   let revision = 0;
   async function update() {
     const run = ++revision;
+    modal.querySelector('.sim-notice')?.remove();
     for (const select of [stage, count]) {
       select.previousElementSibling.textContent = select.getAttribute('aria-label') + ' ' + select.selectedOptions[0].text;
     }
@@ -362,7 +363,7 @@ function enhancementDialog(enhance, opener) {
     }
     status.textContent = '計算中…';
     try {
-      const { current, after, notes, empty } = await enhance({
+      const { current, after, notes, empty, noSeirenOps } = await enhance({
         stage: stage.value ? Number(stage.value) : null,
         count: count.value ? Number(count.value) : null,
       });
@@ -374,10 +375,15 @@ function enhancementDialog(enhance, opener) {
       status.textContent = [...notes, current.skill || 'ダメージ計算でスキルを選択してください'].join('\n');
       const priority = ['expected', 'dps', 'physDamagePercent', 'physCritRate', 'hpMax', 'atkMin', 'atkMax', 'def'];
       const rank = ([key]) => priority.includes(key) ? priority.indexOf(key) : priority.length;
+      const deltas = [];
       for (const [key, label, unit = ''] of previewFields(current, after).sort((a,b) => rank(a) - rank(b))) {
-        comparisonRow(body, table.tHead.rows[0].cells, current, after, key, label, unit);
+        const { delta } = comparisonRow(body, table.tHead.rows[0].cells, current, after, key, label, unit);
+        if (delta != null) deltas.push(delta);
       }
       table.hidden = false;
+      if (noSeirenOps && deltas.length && deltas.every(delta => delta === 0)) {
+        notify('製錬OPが未選択のため変化なし', 'warning', modal);
+      }
     } catch {
       if (run === revision) status.textContent = '試算できませんでした。装着中の装備と指定値を確認してください';
     }
@@ -553,7 +559,7 @@ export function inventoryView({ inventory, capacity, getItem, iconUrl, clean, sa
     const rank = find('[data-upgrades]');
     rank.onclick = () => upgradeDialog(upgrades, rank);
     const trial = find('[data-enhance]');
-    trial.onclick = () => enhancementDialog(enhance, trial);
+    trial.onclick = () => enhancementDialog(enhance, trial, notify);
     find('[data-set=compare]').onclick = () => {
       const { sets, active } = inventory.groups;
       comparisonDialog(sets, active, compare, find('[data-set=compare]'));

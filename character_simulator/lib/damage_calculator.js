@@ -2,6 +2,15 @@ import { skillDamageIssue, effectiveSkillAttackCount } from './ui_state_safety.j
 import { magicHitChancePercent, thirstMagicBonusPercent } from './set_op_bonus.js';
 import { renderDamageUnits } from './hunt95.js';
 
+export function splitWeakening(stats, element) {
+  const magic = Math.max(0, Math.floor(Number(stats?.attrMagicWeaken) || 0));
+  const combined = Math.floor(Number(stats?.['attr' + element + 'Weaken']) || 0);
+  const specific = Math.max(0, combined - magic);
+  const flag = Math.floor(Number(stats?.guildFlagAttrWeaken) || 0);
+  const total = Math.min(120, magic) + Math.min(120, specific) + flag;
+  return {magic, specific, flag, total};
+}
+
 const displayPhysical = {
   403:[-150,350], 404:[-100,500],
   425:[0,150], 426:[120,200], 427:[0,300], 428:[0,150], 429:[120,200],
@@ -1650,8 +1659,7 @@ export function createDamageCalculator({
       setIfAuto('dmg-in-mEnemyWeaken', 0);
       return;
     }
-    const raw = Math.floor(Number(lastEquipped['attr' + capitalize(attr) + 'Weaken']) || 0);
-    setIfAuto('dmg-in-mEnemyWeaken', Math.min(120, raw) + Math.floor(lastEquipped.guildFlagAttrWeaken || 0));
+    setIfAuto('dmg-in-mEnemyWeaken', splitWeakening(lastEquipped, capitalize(attr)).total);
   }
 
   function readMagicInputs() {
@@ -1874,8 +1882,7 @@ export function createDamageCalculator({
     const baseMagicDmgPct = Math.min(inputs.magicDmgPct + thirstBonus, magicEnhanceCap);
     const inputsAdj = { ...inputs, magicDmgPct: baseMagicDmgPct + attrPct };
     if (mixedDamage && $('damage-auto-sync')?.checked) {
-      inputsAdj.enemyWeaken += (Number(lastEquipped?.attrWindWeaken) || 0)
-        + (Number(lastEquipped?.guildFlagAttrWeaken) || 0);
+      inputsAdj.enemyWeaken += splitWeakening(lastEquipped, 'Wind').total;
     }
 
     const min = Number(lvRow.magicDmgMin) || 0;

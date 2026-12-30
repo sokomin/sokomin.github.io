@@ -1,3 +1,25 @@
+export function recoverSeirenSelection(op, pool, stage) {
+  if (!op || op.seirenSel || !Array.isArray(pool) || stage < 1) return '';
+  const name = op.seirenName || op.name;
+  const value = op.addValue ?? op.value;
+  if ((!name && !(op.familyId >= 0 && op.familyId != null)) || !Number.isFinite(value)) return '';
+  let match = '';
+  for (const [ei, entry] of pool.entries()) {
+    for (const [ni, option] of entry.names.entries()) {
+      if (name && option.name !== name) continue;
+      if (op.familyId != null && op.familyId >= 0 && option.familyId !== op.familyId) continue;
+      if (op.statId && option.statId && option.statId !== op.statId) continue;
+      if (op.stats && option.stats && JSON.stringify(op.stats) !== JSON.stringify(option.stats)) continue;
+      for (const tier of ['lower', 'middle', 'upper']) {
+        if (op.seirenTier && op.seirenTier !== tier) continue;
+        if ((option.tiers || entry.tiers)?.[tier]?.[stage - 1] !== value) continue;
+        if (match) return '';
+        match = `ent:${ei}:nm:${ni}:tier:${tier}`;
+      }
+    }
+  }
+  return match;
+}
 
 export function compatibleSeirenSelection(current, pool) {
   if (!current?.seirenName || !current?.seirenTier || !Array.isArray(pool)) return '';
