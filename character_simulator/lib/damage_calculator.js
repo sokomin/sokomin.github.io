@@ -600,6 +600,21 @@ export function createDamageCalculator({
   const usesDisease = id => id === 884 || id === 885;
   const diseaseRate = bonus => 205 + 5 * bonus;
 
+  function diseaseFactor(raw) {
+    const intel = Number(raw);
+    if (raw.trim() && Number.isFinite(intel) && intel >= 0) return 1 + calcIntBonus(intel) * (intel / 200);
+  }
+
+  function diseaseBaseFromStage() {
+    const raw = ['int', 'bonus', 'low', 'high'].map(key => $('disease-ref-' + key).value.trim());
+    const [intel, bonus, low, high] = raw.map(Number);
+    if (raw.includes('') || !Number.isSafeInteger(intel) || intel < 0 ||
+        !Number.isSafeInteger(bonus) || bonus < 0 || !Number.isFinite(low) ||
+        !Number.isFinite(high) || low < 0 || low > high || high > Number.MAX_SAFE_INTEGER) return ['', ''];
+    const factor = diseaseFactor(raw[0]) * diseaseRate(bonus) / 100;
+    return [low / factor, high / factor];
+  }
+
   function specialValues(id, lv, inputs, boss, origin, knowledgeFactor) {
     const value = i => {
       const raw = String(inputs[i] ?? '').trim();
@@ -709,6 +724,36 @@ export function createDamageCalculator({
   }
 
   const specialNumber = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 6 });
+  function renderFlareComparison(result) {
+    const box = $('flare-comparison');
+    if (!box) return;
+    if (!usesDistanceStage(result?.skillId) || result.inputs.flareRate == null) {
+      box.innerHTML = '';
+      return;
+    }
+    const selected = result.inputs.flareRate;
+    const rates = [...new Set([85, 100, 125, selected])].sort((a, b) => a - b);
+    const skills = [skillDb.normal?.skills?.find(s => s.id === 1328), skillDb.awake?.skills?.find(s => s.id === 880)];
+    const columns = skills.map(skill => {
+      if (!skill) return null;
+      const level = result.baseLv + equipmentSkillBonus(skill);
+      const row = interpolateAtLv(skill, level);
+      if (!Number.isFinite(row?.magicDmgMin) || !Number.isFinite(row?.magicDmgMax)) return null;
+      return { level, row };
+    });
+    const heading = columns.map((column, i) =>
+      `<th scope="col">${i ? 'インフロード<wbr>フレアー' : 'スパートフレア'}<br>SLv${column?.level ?? '—'}</th>`).join('');
+    const rows = rates.map(rate => {
+      const inputs = { ...result.inputs, flareRate: rate };
+      const predict = base => specialNumber.format(magicDamageFor('normal', inputs, base, 1));
+      const cells = columns.map(column => column
+        ? `<td>${predict(column.row.magicDmgMin)}～<br>${predict(column.row.magicDmgMax)}</td>`
+        : '<td>—</td>').join('');
+      return `<tr${rate === selected ? ' aria-current="true"' : ''}><th scope="row">${rate}%</th>${cells}</tr>`;
+    }).join('');
+    box.innerHTML = `<table><caption>通常ヒットの予測ダメージ（1発）</caption><thead><tr><th scope="col">倍率</th>${heading}</tr></thead><tbody>${rows}</tbody></table>`;
+  }
+
   function renderSpecial(skill, lv) {
     const panel = $('damage-special');
     if (!panel) return;
@@ -737,7 +782,15 @@ export function createDamageCalculator({
       if (usesDistanceStage(id)) inputs.unshift(
         '<label>着弾地点から敵までの距離に応じた段階<select id="flare-stage"><option value="100">補正なし（100%）</option><option value="85">下限（85%）</option><option value="125">上限（125%）</option><option value="custom">倍率を指定</option></select></label>',
         '<label>指定倍率（%）<input id="flare-rate" type="number" min="85" max="125" step="any" placeholder="85～125" disabled></label>',
-        '<small>選んだ倍率を限界突破の直前に適用します。</small>'
+        '<div id="flare-comparison" aria-live="polite"></div>'
+      );
+      if (id === 885) inputs.splice(1, 0,
+        '<label>疾病の基礎値<select id="disease-method"><option value="manual">手入力</option><option value="stage">1段分から逆算</option></select></label>',
+        '<div id="disease-reference" hidden>' +
+        '<label>基準の知識<input id="disease-ref-int" type="number" min="0" step="1"></label>' +
+        '<label>基準の補正Lv<input id="disease-ref-bonus" type="number" min="0" step="1"></label>' +
+        '<label>1段分の最小<input id="disease-ref-low" type="number" min="0" step="any"></label>' +
+        '<label>1段分の最大<input id="disease-ref-high" type="number" min="0" step="any"></label></div>'
       );
       if (id === 209) inputs.push('<label>起点となる攻撃<select id="special-origin"><option value="hit">他の単発技が命中</option><option value="miss">単発技がミス</option><option value="multi">多段技</option></select></label>');
       if (id === 490) inputs.push('<label>戦闘形式<select id="special-origin"><option value="pve">PvE</option><option value="pvp">PvP</option></select></label>');
@@ -756,9 +809,24 @@ export function createDamageCalculator({
       }
       let knowledgeFactor;
       if (usesDisease(id)) {
-        const raw = $('dmg-in-mInt').value.trim();
-        const intel = Number(raw);
-        if (raw && Number.isFinite(intel) && intel >= 0) knowledgeFactor = 1 + calcIntBonus(intel) * (intel / 200);
+        knowledgeFactor = diseaseFactor($('dmg-in-mInt').value);
+        if (id === 885) {
+          const auto = $('disease-method').value === 'stage';
+          $('disease-reference').hidden = !auto;
+          const base = auto ? diseaseBaseFromStage() : null;
+          for (const i of [1, 2]) {
+            const field = $('special-value-' + i);
+            if (auto) {
+              if (!field.readOnly) field.dataset.manual = field.value;
+              values[i] = base[i - 1];
+              field.value = values[i] === '' ? '' : String(Number(values[i].toPrecision(12)));
+            } else if (field.readOnly) {
+              field.value = field.dataset.manual ?? '';
+              values[i] = field.value;
+            }
+            field.readOnly = auto;
+          }
+        }
         $('special-value-' + (labels.length - 1)).min = values.at(-2) || '0';
       }
       const rows = specialValues(id, lv, values, $('special-grade')?.value === 'boss', origin, knowledgeFactor);
@@ -1187,7 +1255,11 @@ export function createDamageCalculator({
     }
 
     const overrides = displayOverrides.values;
+    const previewKey = 'sokomin.skill2027.preview.v1';
+    let snapshot, comparison;
     function output() {
+      snapshot = null;
+      comparison = '';
       const values = Object.fromEntries(fields.map(([key,,fallback]) => [key, overrides[key] ?? fallback]));
       if (!Number.isInteger(values.level) || values.level < 1 || values.min > values.max || values.meleeMin > values.meleeMax ||
           ([21,1309].includes(id) && (!Number.isInteger(values.characterLevel) || values.characterLevel < 1)) ||
@@ -1198,6 +1270,25 @@ export function createDamageCalculator({
       const range = pair => (pair[0] === pair[1] ? [pair[0]] : pair)
         .map(n => n.toLocaleString('ja-JP', {minimumFractionDigits:2, maximumFractionDigits:2})).join('～');
       const {repeat, extra} = tooltipHits(skill, values.level);
+      const delta = displayOverrides.delta ?? 1;
+      const level = values.level + delta;
+      const parts = [['physical', '物理'], ['magic', attrLabel(magic?.attr)], ['secondMagic', attrLabel(magic?.second)]]
+        .filter(([key]) => result[key]);
+      if (!Number.isSafeInteger(level) || level < 1 || !Number.isSafeInteger(delta)) {
+        comparison = '変更後の表記SLvが1以上になる整数を入力してください。';
+      } else if (!parts.length) {
+        comparison = '表記ダメの計算に必要な数値を入力してください。';
+      } else {
+        const next = skillDisplayDamage(id, {...values, level}, calcIntBonus(values.knowledge));
+        const signed = new Intl.NumberFormat('ja-JP', {signDisplay:'exceptZero', minimumFractionDigits:2, maximumFractionDigits:2});
+        comparison = row('表記SLv', values.level + ' → ' + level);
+        for (const [key, label] of parts) {
+          const diff = next[key].map((n, i) => signed.format((Math.round(n * 100) - Math.round(result[key][i] * 100)) / 100));
+          comparison += row(label + '（変更後）', range(next[key])) + row('差 (最小/最大)', diff.join(' / '));
+        }
+        snapshot = {version:1, job:currentJobId, skill:id, awake:!!skill.isAwake,
+          element:magic?.attr, values, delta};
+      }
       const caption = id === 1916 || id === 1877 ? '情報' : magic?.granted || magic?.onHit ? '付加効果' : '攻撃関連';
       const onHit = magic?.onHit ? row('打撃時 ' + Math.floor((id === 769 ? 44.5 : 20) + values.level/2) + '%',
         range(result.magic) + '<span class="dsi-proc">の<span>火炎ダメージ</span>追加</span>') : '';
@@ -1215,6 +1306,22 @@ export function createDamageCalculator({
     }
 
     
+    box.onclick = ({target}) => {
+      const action = target.dataset.previewAction;
+      if (!action) return;
+      const status = box.querySelector('[data-preview-status]');
+      if (action === 'save' && !snapshot) {
+        status.textContent = '入力値を確認してください。';
+        return;
+      }
+      try {
+        if (action === 'save') localStorage.setItem(previewKey, JSON.stringify(snapshot));
+        else localStorage.removeItem(previewKey);
+        status.textContent = action === 'save' ? 'このスキルの条件を保存しました。' : '保存した条件を削除しました。';
+      } catch {
+        status.textContent = 'ブラウザーの保存設定をご確認ください。';
+      }
+    };
     box.oninput = ({target}) => {
       if (spec?.bottle && target.matches('[data-bottle-attr]')) {
         displayOverrides.bottle = target.value;
@@ -1225,10 +1332,15 @@ export function createDamageCalculator({
       }
       const key = target.dataset.displayInput;
       if (!key) return;
-      if (!target.validity.valid) overrides[key] = NaN;
+      if (key === 'delta') displayOverrides.delta = target.validity.valid ? target.valueAsNumber : NaN;
+      else if (!target.validity.valid) overrides[key] = NaN;
       else if (target.value === '') delete overrides[key];
       else overrides[key] = target.valueAsNumber;
       box.querySelector('.dsi-values').innerHTML = output();
+      const preview = box.querySelector('[data-preview-result]');
+      if (preview) preview.innerHTML = comparison;
+      const status = box.querySelector('[data-preview-status]');
+      if (status) status.textContent = '';
     };
     const bottleSelect = spec?.bottle ? '<label class="dsi-row"><span class="dsi-key">ボトル属性</span><select class="sim-character-select" data-bottle-attr>' +
       ['', 'fire', 'water', 'earth'].map(attr => '<option value="' + attr + '"' +
@@ -1243,13 +1355,20 @@ export function createDamageCalculator({
         '</span><input type="number" step="1" min="' + (key === 'level' ? 1 : 0) +
         '" data-display-input="' + key + '" placeholder="' + fallback + '" value="' +
         (Number.isFinite(overrides[key]) ? overrides[key] : '') + '"></label>').join('') +
-      '</div></details></div>';
+      '<label class="dsi-row"><span class="dsi-key">SLv補正の増減</span><input type="number" step="1" data-display-input="delta" value="' +
+      (Number.isNaN(displayOverrides.delta) ? '' : displayOverrides.delta ?? 1) + '"></label></div>' +
+      '<div data-preview-result aria-live="polite">' + comparison + '</div>' +
+      '<div class="dsi-caption">スキル2027用<span>このブラウザーに1件</span></div>' +
+      '<div><button type="button" class="sim-btn" data-preview-action="save">条件を保存・上書き</button> ' +
+      '<button type="button" class="sim-btn" data-preview-action="clear">保存条件を削除</button></div>' +
+      '<output role="status" data-preview-status></output></details></div>';
   }
 
   function renderSkillInfo(skill, levelRow) {
     const box = $('damage-skill-info');
     if (!box) return;
     box.oninput = null;
+    box.onclick = null;
     if (!skill) {
       displayOverrides = null;
       box.innerHTML = '<div class="damage-empty">スキルを選択してください。</div>';
@@ -2488,6 +2607,7 @@ export function createDamageCalculator({
       sampleCast(r && !r.na ? r : null);
       return;
     }
+    if (!seed && usesDistanceStage(Number($('damage-special')?.dataset?.skill))) renderFlareComparison(mainDamage);
     const summary = $('damage-ailment-result');
     if (summary) summary.textContent = statusSummary(r);
     const preview = $('debuff-result');
