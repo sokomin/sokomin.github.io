@@ -20,12 +20,16 @@ const option = {
   displayOnly:flag, seirenSel:code, seirenName:text, seirenTier:code,
 };
 const conversion = {key:code,name:text,value:number,converter:text,id:code,grade:code,tier:code,stage:number};
+const nxConversion = {
+  ...conversion,
+  value: x => number(x) || (text(x) && /^[1-9]\d*\/[1-9]\d*$/.test(x) && x.split('/').every(n => number(Number(n))))
+};
 const equipment = {
   itemId:n => integer(n,0,1e7), equippedSlot:s => slots.includes(s),
   revisions:list(number,3), exRevision:number, durabilityRevision:number,
   ops:list(option,3), daybreak:flag, nxActive:flag, seirenStage:n => integer(n,1,15),
   seirenOps:list(option,5), nxUnlockedCount:n => integer(n,0,4),
-  nxUnlockedOps:list(conversion,4), bfop:conversion, ultLv:number, incusedRingLv:number,
+  nxUnlockedOps:list(nxConversion,4), bfop:conversion, ultLv:number, incusedRingLv:number,
   arcana:{table:text,key:code,tier:number}, scroll:{type:code,id:code,stage:number},
   nonstandard:{grade:text,slotCount:number,ops:list(conversion,5),openConverter:text,openOps:list(conversion,5)},
   customBaseOps:list({source:text,nsName:text,nsTier:code,nsMin:number,nsMax:number,
@@ -106,14 +110,40 @@ export async function shareLink(d,href) {
   return (await shareLinkInfo(d,href)).link;
 }
 
+
+const longKeys = new Map(Object.entries({
+  A:'revisions', B:'familyId', C:'value', D:'rowId', E:'daybreak', F:'nxActive',
+  G:'seirenStage', H:'seirenOps', I:'seirenSel', J:'seirenName', K:'seirenTier',
+  L:'bfop', M:'id', N:'grade', O:'tier', P:'nxUnlockedCount', Q:'arcana', R:'table',
+  S:'key', T:'customBaseOps', U:'source', V:'arcanaKey', W:'arcanaTier', X:'arcanaTable',
+  Y:'isDisplayOnly', Z:'nxUnlockedOps', a:'converter', b:'scroll', c:'type', d:'stage',
+  e:'addValue', f:'divisor', g:'incusedRingLv'
+}));
+const shortKeys = new Map([...longKeys].map(([key,name])=>[name,key]));
+function renameFields(value, names) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  return Object.fromEntries(Object.entries(value).map(([key,v])=>{
+    check(!names.has(key) || !Object.hasOwn(value,names.get(key)));
+    return [names.get(key) ?? key,v];
+  }));
+}
+async function compressedLink(bytes,href,marker) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'));
+  return buildLink(new Uint8Array(await new Response(stream).arrayBuffer()),href,marker);
+}
+
 export async function shareLinkInfo(d,href) {
   const bytes = new TextEncoder().encode(JSON.stringify(d));
   if (bytes.length > limit) return {link:null};
   const plain = buildLink(bytes,href,'');
   if (plain.link || typeof CompressionStream !== 'function') return plain;
   try {
-    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'));
-    return buildLink(new Uint8Array(await new Response(stream).arrayBuffer()),href,'z1.');
+    const original = await compressedLink(bytes,href,'z1.');
+    if (original.link || !original.length) return original;
+    const compact = new TextEncoder().encode(JSON.stringify(d,(_,v)=>renameFields(v,shortKeys)));
+    if (compact.length >= bytes.length) return original;
+    const shorter = await compressedLink(compact,href,'z2.');
+    return shorter.length < original.length ? shorter : original;
   } catch {
     return plain;
   }
@@ -154,6 +184,16 @@ export function readLink(href) {
 
 export async function openLink(href) {
   check(href.length <= 2000);
-  if (!new URL(href).hash.startsWith('#share=z1.')) return readLink(href);
+  const hash = new URL(href).hash;
+  if (hash.startsWith('#share=z2.')) {
+    const bytes = await inflate(linkBytes(href,/^#share=z2\.([\w-]+)$/));
+    const json = new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+    const data = JSON.parse(json,(_,v)=>renameFields(v,longKeys));
+    check(JSON.stringify(data,(_,v)=>renameFields(v,shortKeys)) === json);
+    const expanded = JSON.stringify(data);
+    check(expanded.length > json.length);
+    return parseShare(expanded);
+  }
+  if (!hash.startsWith('#share=z1.')) return readLink(href);
   return decodeBytes(await inflate(linkBytes(href,/^#share=z1\.([\w-]+)$/)));
 }

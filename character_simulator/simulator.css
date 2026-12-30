@@ -2699,7 +2699,7 @@
     
     
     .blood-tab-layout {
-      display: grid; grid-template-columns: 1fr; gap: 8px; padding: 6px 8px;
+      display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 6px 8px;
       min-height: 100%;
     }
     .blood-panel {
@@ -2716,14 +2716,14 @@
     }
     .blood-header-row label { color: #ffd070; font-size: 11.5px; font-weight: bold; }
     .blood-header-row .blood-lv-control {
-      display: flex; align-items: center; gap: 6px;
+      min-width: 0; display: flex; align-items: center; gap: 6px;
     }
     .blood-header-row input[type="number"].blood-lv-input {
       background: #120c04; color: #f4e7a2; border: 1px solid #8b6a28;
       font: inherit; padding: 1px 4px; width: 72px; text-align: right;
     }
     .blood-header-row input[type="range"].blood-lv-range {
-      flex: 1; min-width: 120px;
+      flex: 1; min-width: 0;
     }
     .blood-header-row .blood-lv-max { color: #b0944c; font-size: 11.5px; }
     .blood-info-line {
@@ -2735,7 +2735,7 @@
     .blood-info-line .blood-info-effect-empty { color: #6e5a2a; }
     .blood-info-line select.blood-field-select {
       background: #120c04; color: #f4e7a2; border: 1px solid #8b6a28;
-      font: inherit; padding: 1px 4px; min-width: 12em;
+      font: inherit; padding: 1px 4px; min-width: min(12em, 100%); max-width: 100%;
     }
     .blood-info-line .blood-effect-pos { color: #00ff66; font-family: "Consolas", monospace; font-weight: bold; }
     .blood-info-line .blood-effect-neg { color: #ff6060; font-family: "Consolas", monospace; font-weight: bold; }
@@ -2751,7 +2751,8 @@
     .blood-alloc-status.is-over  { color: #ff6060; font-weight: bold; }
     .blood-alloc-status.is-under { color: #ffd070; }
     .blood-alloc-grid {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 8px;
+      display: grid; gap: 4px 8px;
+      grid-template-columns: repeat(auto-fit, minmax(max(148px, (100% - 24px) / 4), 1fr));
     }
     .blood-alloc-cell {
       display: flex; align-items: center; gap: 6px;

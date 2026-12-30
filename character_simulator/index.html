@@ -15,7 +15,7 @@
   <link rel="preload" as="style" href="https://sokomin.github.io/material.indigo-pink.min.css">
   <link rel="preload" as="style" href="../styles.css">
   <link rel="preload" as="style" href="./site-layout.css">
-  <link rel="preload" as="style" href="./simulator.css?v=28acd9482307">
+  <link rel="preload" as="style" href="./simulator.css?v=d50076e9b84f">
   <script>
     (() => {
       if (location.pathname === '/character_simulator/index.html') {
@@ -136,7 +136,7 @@
     "./lib/secret_map.js": "./lib/secret_map.js?v=85a2042d888a",
     "./lib/set_bonus.js": "./lib/set_bonus.js?v=c214f9f350ff",
     "./lib/set_op_bonus.js": "./lib/set_op_bonus.js?v=adad55ac46a7",
-    "./lib/share.js": "./lib/share.js?v=d148f8fbdd8c",
+    "./lib/share.js": "./lib/share.js?v=799a1b65070e",
     "./lib/share_view.js": "./lib/share_view.js?v=7f135b6065af",
     "./lib/skill_document.js": "./lib/skill_document.js?v=d53bf330a9e7",
     "./lib/slot_resolver.js": "./lib/slot_resolver.js?v=19a6b780c226",
@@ -259,7 +259,7 @@
   <link rel="stylesheet" href="./site-layout.css">
   <script defer src="https://sokomin.github.io/material.min.js"></script>
 
-  <link rel="stylesheet" href="./simulator.css?v=28acd9482307">
+  <link rel="stylesheet" href="./simulator.css?v=d50076e9b84f">
 </head>
 <body>
 <div id="initial-spinner" role="status" aria-label="読み込み中"></div>
@@ -3596,10 +3596,11 @@ function buildOptionDisplayEffect(displayName, rawEffect) {
   if (bracketTokens.length > 1) return rawEffect;
   const remaining = rawEffect.replace(/\[[^\]]+\]/g, '');
   if (bracketTokens.length && /\d|\//.test(remaining)) return rawEffect;
-  if (!bracketTokens.length && (rawEffect.match(/[+\-]?\d+(?:\.\d+)?/g) || []).length !== 1) return rawEffect;
-  if (bracketTokens.length === 0 && !/[+\-]?\d/.test(rawEffect)) return rawEffect;
-  const hasPercent = /[％%]/.test(rawEffect);
-  const token = `[0${hasPercent ? '％' : ''}]`;
+  const values = rawEffect.match(/[+-]?\d+(?:\.\d+)?/g) || [];
+  if (!bracketTokens.length && values.length !== 1) return rawEffect;
+  const amount = bracketTokens.length ? bracketTokens[0].slice(1, -1).replace(/[％%]$/, '') : values[0];
+  if (!/^\+?\d+(?:\.\d+)?(?:~\d+(?:\.\d+)?)?$/.test(amount)) return rawEffect;
+  const token = '[' + amount.replace(/^\+/, '') + ']' + (/[％%]/.test(rawEffect) ? '％' : '');
   const label = String(displayName || '').trim();
   if (!label) return rawEffect;
   return /[+＋\-]\s*$/.test(label) ? `${label}${token}` : `${label} ${token}`;
@@ -5046,6 +5047,10 @@ function buildOpSearchIndex() {
         effect:    tier.effect || '',
         displayEffect,
         gradeClass,
+        collegeKey: gradeClass === 'college' ? JSON.stringify([
+          familyId, tier.name, tier.effect, tier.requiredLvUp, tier.attachCoef,
+          [...(tier.equipKinds || [])].sort(), displayName, displayEffect
+        ]) : null,
         equipKinds: tier.equipKinds || [],
         search,
       });
@@ -5136,7 +5141,7 @@ function filteredOpSearch(query, idx, prefix = '') {
 function searchOps(query, allow) {
   const q = (query || '').trim().toLowerCase();
   const pool = allow ? opSearchIndex.filter(allow) : opSearchIndex;
-  if (!q) return allow ? pool.slice(0, 80) : [];
+  if (!q && !allow) return [];
   
   let exact = [];
   if (/^\d+$/.test(q)) {
@@ -5144,7 +5149,17 @@ function searchOps(query, allow) {
   }
   
   const contains = pool.filter((e) => e.search.includes(q) && !exact.includes(e));
-  return [...exact, ...contains].slice(0, 80);
+  const seen = new Set();
+  const results = [];
+  for (const entry of [...exact, ...contains]) {
+    if (entry.collegeKey) {
+      if (seen.has(entry.collegeKey)) continue;
+      seen.add(entry.collegeKey);
+    }
+    results.push(entry);
+    if (results.length === 80) break;
+  }
+  return results;
 }
 
 function opDisplayLabel(entry, selected) {
