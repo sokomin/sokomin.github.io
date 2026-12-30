@@ -27,9 +27,9 @@ export function createItemUI({
   getNonstandardOpenPart, nonstandardOpenOptionByKey, listNonstandardOpenOptionsForSlot,
   formatNonstandardOpenOptionLabel, buildNonstandardOpenSlot, listConvertOptionsForSlot,
   formatConvertOpForDropdown, loadSeirenData, isSeirenTarget, buildSeirenOptionList,
-  applySeirenSelection, readCharacter, buildOpSearchIndex, opFilters, filteredOpSearch, opDisplayLabel,
+  applySeirenSelection, mismatchLabel, readCharacter, buildOpSearchIndex, opFilters, filteredOpSearch, opDisplayLabel,
   extractEffectRange, extractRatioRanges, restoreDamageRange, renderEquipmentCost, bag, removeLoggedItem,
-  recalcAll, reportEquippedDisplayName, logWork, scheduleAutosave, Relic, live,
+  recalcAll, reportEquippedDisplayName, logWork, scheduleAutosave, notify, Relic, live,
 }) {
 function buildItemDetailHtml(inv, rec, character) {
   rec = shopItemRecord(inv, rec);
@@ -365,9 +365,9 @@ function buildItemDetailHtml(inv, rec, character) {
     for (let i = 0; i < inv.seirenOps.length; i++) {
       const op = inv.seirenOps[i];
       if (!op) continue;
-      const tierTxt = op.seirenTier ? `[${tierLabel[op.seirenTier] || op.seirenTier}] ` : '';
       const observedSeiren = inv.shopObservedSeiren?.find(row => row.index === i);
       if (observedSeiren) { html += `<span class="idp-op is-ui">${esc(observedSeiren.text)} <span class="idp-ui-label">[製錬${i + 1}]</span></span>`; continue; }
+      const tierTxt = Object.hasOwn(tierLabel, op.seirenTier) ? `[${tierLabel[op.seirenTier]}] ` : '';
       const nameTxt = optionDisplayName(op.seirenName || op.name || '?', op);
       let v = (op.value != null) ? op.value
             : (op.addValue != null) ? op.addValue
@@ -403,7 +403,7 @@ function buildItemDetailHtml(inv, rec, character) {
     for (let i = 0; i < nsCount; i++) {
       const slot = inv.customBaseOps[i];
       if (!slot || slot.source !== 'nonstandard.base') continue;
-      const label = nonstandardBaseLabel(slot.nsName) || (slot.familyId != null ? `family#${slot.familyId}` : (slot.statId || '?'));
+      const label = nonstandardBaseLabel(slot.nsName) || baseOpLabel(slot);
       const tierTxt = (slot.nsTier != null) ? `T${slot.nsTier}` : '';
       const v = (slot.value != null) ? slot.value : (slot.nsMax != null ? slot.nsMax : null);
       const valTxt = (v != null) ? `+${v}` : '';
@@ -417,7 +417,7 @@ function buildItemDetailHtml(inv, rec, character) {
       const slot = inv.customBaseOps[i];
       if (!slot) continue;
       const def = slot.ultKey ? ultGetBaseOpDef(slot.ultKey) : null;
-      const label = def ? def.label : (slot.familyId != null ? `family#${slot.familyId}` : (slot.opId != null ? `op#${slot.opId}` : '?'));
+      const label = def?.label || baseOpLabel(slot);
       const v = (slot.value != null) ? slot.value : (Array.isArray(slot.vals) ? slot.vals[0] : null);
       const unit = def && def.unit ? def.unit : '';
       const sign = (v != null && v >= 0) ? '+' : '';
@@ -487,7 +487,7 @@ function buildItemDetailHtml(inv, rec, character) {
       const slot = inv.customBaseOps[i];
       if (!slot) continue;
       const def = slot.abrKey ? abrGetBaseOpDef(Number(rec.id), slot.abrKey) : null;
-      const label = def ? def.label : (slot.familyId != null ? `family#${slot.familyId}` : (slot.statId ? slot.statId : (slot.opId != null ? `op#${slot.opId}` : '?')));
+      const label = def?.label || baseOpLabel(slot);
       const tier = (slot.abrTier != null) ? Number(slot.abrTier) : 0;
       const tierTxt = ABR_TIER_LABELS[Math.max(0, Math.min(2, tier))] || '';
       const valTxt = def ? abrFormatValue(def, tier) : ((slot.value != null) ? `+${slot.value}` : '?');
@@ -557,13 +557,17 @@ function buildItemDetailHtml(inv, rec, character) {
       const label = reportEquipmentSlotEntries(character).find(([id]) => id === inv.equippedSlot)?.[1];
       statusLine = label ? `装備中（${label}）` : '装備中';
     }
-    else if (!inv.canEquip) statusLine = `装着 NG: ${inv.mismatchReason || ''}`;
+    else if (!inv.canEquip) statusLine = `装着NG: ${mismatchLabel(inv.mismatchReason) || '条件未達'}`;
     else statusLine = 'インベントリ';
   }
   if (statusLine) {
     html += `<div class="idp-status">${esc(statusLine)}</div>`;
   }
   return html;
+}
+
+function baseOpLabel(slot) {
+  return slot.familyId != null ? resolveOpDisplayInfo(slot.familyId, slot.value).name : '基本OP';
 }
 
 const editState = {
@@ -841,9 +845,20 @@ async function refreshEditUI() {
   price.value = inv.ingotPrice ?? '';
   price.onchange = () => {
     if (inv !== inventory.get(editTargetSlotIdx)) return;
-    if (!price.reportValidity()) { price.value = inv.ingotPrice ?? ''; return; }
-    if (price.value === '') delete inv.ingotPrice;
-    else inv.ingotPrice = price.valueAsNumber;
+    const text = price.value.trim();
+    if (!text) delete inv.ingotPrice;
+    else {
+      const amount = Number(text);
+      const normalized = text.replace(/^0+(?=\d)/, '').replace(/^\./, '0.').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+      if (!/^(?:\d+\.?\d*|\.\d+)$/.test(text) || amount > 999999999999 ||
+          amount.toLocaleString('en-US', {useGrouping:false, maximumSignificantDigits:17}) !== normalized) {
+        price.value = inv.ingotPrice ?? '';
+        notify('価格は0～999,999,999,999の範囲で、桁数を確認してください。', 'warning');
+        return;
+      }
+      inv.ingotPrice = amount;
+      price.value = normalized;
+    }
     renderEquipmentCost();
     scheduleAutosave();
   };
@@ -1730,7 +1745,17 @@ function bindEditTabEvents() {
   if (btnReload) btnReload.addEventListener('click', async () => {
     if (editTargetSlotIdx < 0) return;
     const inv = inventory.get(editTargetSlotIdx);
-    if (inv) { await loadEditStateFromInv(inv); await refreshEditUI(); }
+    if (!inv) return;
+    if (inv.ingotPrice !== undefined) {
+      delete inv.ingotPrice;
+      renderEquipmentCost();
+      scheduleAutosave();
+    }
+    await loadEditStateFromInv(inv);
+    if (inv !== inventory.get(editTargetSlotIdx)) return;
+    refreshEditedOpSlots();
+    opFilters['edit-'].clear();
+    await refreshEditUI();
   });
 }
 

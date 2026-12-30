@@ -111,7 +111,7 @@ export async function distributeEquipmentPreset({ entries, inventory, restore, s
   const prepared = [];
   for (const entry of entries) {
     const restored = await restore(entry);
-    if (!restored) throw Error(`アイテム ${entry.itemId} を復元できません`);
+    if (!restored) throw Error(`装備セットの${prepared.length + 1}点目を復元できません`);
     const match = available.get(signature(restored, serialize))?.shift();
     prepared.push({ inv: match || restored, slot: entry.equippedSlot || null, reused: !!match });
   }

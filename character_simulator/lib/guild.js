@@ -127,6 +127,7 @@ function positionFor(id) {
 }
 
 function guildPointCap(state) {
+  if (state.guildLv === 0) return 0;
   return Math.max(1, Math.min(200, Number(state.guildLv) || 1)) + Math.max(0, Math.min(40, Number(state.heavenlyBonus) || 0));
 }
 
@@ -149,7 +150,7 @@ function maxSkillPoints() {
 function normalizeState(raw) {
   const next = emptyState();
   if (!raw || typeof raw !== 'object') return next;
-  next.guildLv = Math.max(1, Math.min(200, Math.floor(Number(raw.guildLv) || 200)));
+  next.guildLv = raw.guildLv === 0 ? 0 : Math.max(1, Math.min(200, Math.floor(Number(raw.guildLv) || 200)));
   next.heavenlyBonus = Math.max(0, Math.min(40, Math.floor(Number(raw.heavenlyBonus) || 0)));
   next.position = POSITIONS.some((position) => position.id === raw.position) ? raw.position : 'new';
   if (raw.skills && typeof raw.skills === 'object') {
@@ -246,17 +247,23 @@ export function createGuildSystem({ onChange } = {}) {
   }
 
   function bindControls(root) {
-    const updateGuildLevel = (event) => {
-      state.guildLv = Math.max(1, Math.min(200, Math.floor(Number(event.target.value) || 1)));
-      pruneSkills(state);
-    };
+    const levelInput = root.querySelector('#guild-level');
+    const readLevel = () => Math.max(0, Math.min(200, Math.floor(levelInput.valueAsNumber)));
     const updateHeavenlyBonus = (event) => {
       state.heavenlyBonus = Math.max(0, Math.min(40, Math.floor(Number(event.target.value) || 0)));
       pruneSkills(state);
     };
-    root.querySelector('#guild-level').addEventListener('input', updateGuildLevel);
-    root.querySelector('#guild-level').addEventListener('change', (event) => {
-      updateGuildLevel(event);
+    levelInput.addEventListener('input', () => {
+      const preview = { ...state, guildLv: readLevel(), skills: { ...state.skills } };
+      const points = root.querySelector('.guild-points');
+      points.hidden = !Number.isFinite(preview.guildLv);
+      if (points.hidden) return;
+      pruneSkills(preview);
+      points.innerHTML = pointSummary(preview);
+    });
+    levelInput.addEventListener('change', () => {
+      if (Number.isFinite(readLevel())) state.guildLv = readLevel();
+      pruneSkills(state);
       queueRender();
       emitChange();
     });
@@ -321,6 +328,12 @@ export function createGuildSystem({ onChange } = {}) {
     });
   }
 
+  function pointSummary(guild) {
+    const cap = guildPointCap(guild);
+    const used = usedPoints(guild);
+    return `残りGSP <strong>${Math.max(0, cap - used)}</strong> / ${cap}（使用 ${used}）`;
+  }
+
   function render() {
     const root = document.getElementById('guild-tab');
     if (!root) return;
@@ -349,7 +362,7 @@ export function createGuildSystem({ onChange } = {}) {
       }).join('');
       return `<section class="guild-flag-group"><h5>${group}</h5><table class="guild-table"><thead><tr><th>効果</th><th>反映値</th><th>旗Lv</th></tr></thead><tbody>${rows}</tbody></table></section>`;
     }).join('');
-    root.innerHTML = `<div class="guild-tab-layout"><section class="guild-panel guild-control-panel"><div class="guild-heading"><h4>ギルドスキル</h4><div class="guild-actions"><button type="button" id="guild-max-skills" class="guild-max-skills" title="全スキルを最大にし、必要な天上ボーナスも自動設定します"${canMaxAllSkills ? '' : ' disabled'}>スキル全振り</button><button type="button" id="guild-reset" class="guild-reset">リセット</button></div></div><div class="guild-controls"><label>ギルドLv <input id="guild-level" type="number" min="1" max="200" value="${state.guildLv}"></label><label>天上ボーナス <input id="guild-heavenly-bonus" type="number" min="0" max="40" value="${state.heavenlyBonus}"></label><label>職位 <select id="guild-position">${positionOptions}</select></label></div><div class="guild-points">残りGSP <strong>${pointsLeft}</strong> / ${cap}（使用 ${used}）</div><p class="guild-note">職位により、基本能力・HP/CP・命中/回避・対象職業のスキルLv補正が変化します。職業別スキルは表示されたLv1条件を満たすと割り振れます。</p><div class="guild-skill-scroll"><table class="guild-table"><thead><tr><th>スキル</th><th>割り振り</th></tr></thead><tbody>${skillRows}</tbody></table></div></section><div class="guild-side-stack"><section class="guild-panel guild-flag-panel"><h4>ギルド旗</h4><p class="guild-note">旗Lvごとに効果を反映します。全属性抵抗弱化は通常の属性弱化120%上限とは別枠で加算されます。</p>${flagPanels}</section><section class="guild-panel"><h4>ギルド石像</h4><p class="guild-note">各石像は完成部位が3つ以上になると、その石像の完成部位すべての効果を反映します。</p><div class="guild-statue-grid">${statueCards}</div></section></div></div>`;
+    root.innerHTML = `<div class="guild-tab-layout"><section class="guild-panel guild-control-panel"><div class="guild-heading"><h4>ギルドスキル</h4><div class="guild-actions"><button type="button" id="guild-max-skills" class="guild-max-skills" title="全スキルを最大にし、必要な天上ボーナスも自動設定します"${canMaxAllSkills ? '' : ' disabled'}>スキル全振り</button><button type="button" id="guild-reset" class="guild-reset">リセット</button></div></div><div class="guild-controls"><label>ギルドLv <input id="guild-level" type="number" min="0" max="200" value="${state.guildLv}"></label><label>天上ボーナス <input id="guild-heavenly-bonus" type="number" min="0" max="40" value="${state.heavenlyBonus}"></label><label>職位 <select id="guild-position">${positionOptions}</select></label></div><div class="guild-points">${pointSummary(state)}</div><p class="guild-note">職位により、基本能力・HP/CP・命中/回避・対象職業のスキルLv補正が変化します。職業別スキルは表示されたLv1条件を満たすと割り振れます。</p><div class="guild-skill-scroll"><table class="guild-table"><thead><tr><th>スキル</th><th>割り振り</th></tr></thead><tbody>${skillRows}</tbody></table></div></section><div class="guild-side-stack"><section class="guild-panel guild-flag-panel"><h4>ギルド旗</h4><p class="guild-note">旗Lvごとに効果を反映します。全属性抵抗弱化は通常の属性弱化120%上限とは別枠で加算されます。</p>${flagPanels}</section><section class="guild-panel"><h4>ギルド石像</h4><p class="guild-note">各石像は完成部位が3つ以上になると、その石像の完成部位すべての効果を反映します。</p><div class="guild-statue-grid">${statueCards}</div></section></div></div>`;
     bindControls(root);
   }
 

@@ -640,7 +640,7 @@ export function uploadJsonFile(callback, onStop = () => {}) {
         await callback(data);
       } catch (err) {
         onStop('error');
-        alert('セッション読込エラー: ' + (err && err.message ? err.message : err));
+        alert(err instanceof SyntaxError ? 'JSONの形式が正しくありません。' : '保存データを読み込めません。ファイルの内容を確認してください。');
       }
     };
     reader.onerror = () => { onStop('error'); alert('セッションファイルを読み込めませんでした。'); };
