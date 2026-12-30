@@ -20,6 +20,128 @@
 
 <head>
   <meta charset="utf-8" />
+  <script>
+(() => {
+  "use strict";
+  const url = location.href;
+  const params = new URL(url).searchParams;
+  const defaults = {server:"Bridgehead", q:"", item:"", category:"all", period:"daily", sort:"count"};
+  if (window.MARKET_PUBLIC_BOOTSTRAP || [...params].some(([key, value]) =>
+    !Object.hasOwn(defaults, key) || value !== defaults[key])) return;
+
+  const byId = id => document.getElementById(id);
+  const events = new AbortController();
+  const pending = new Map();
+  const clicks = [];
+  let stopped = false;
+  let shown = "";
+  let initial;
+  const listen = (type, handler) => window.addEventListener(type, handler, {capture:true, signal:events.signal});
+  listen("popstate", () => {
+    stopped = true;
+    pending.clear();
+    clicks.length = 0;
+  });
+  for (const type of ["input", "change", "compositionend"]) listen(type, event => {
+    const el = event.target;
+    if (!el.id?.startsWith("market")) return;
+    stopped = true;
+    event.stopImmediatePropagation();
+    const prop = el.type === "checkbox" ? "checked" : "value";
+    pending.set(el.id, [prop, el[prop]]);
+  });
+  listen("click", event => {
+    if (event.target.closest("#marketForceReload")) {
+      event.stopImmediatePropagation();
+      location.reload();
+      return;
+    }
+    const row = event.target.closest("#marketRows tr[data-key]");
+    if (!row || event.target.closest("a")) return;
+    event.stopImmediatePropagation();
+    clicks.push([row.dataset.key, !!event.target.closest("button")]);
+  });
+  window.marketEarly = {
+    adopt(items, price, favorites) {
+      // Only the first normal render can take ownership of the existing rows.
+      delete window.marketEarly;
+      if (!initial || initial.length !== items.length || location.href !== url) return false;
+      const number = new Intl.NumberFormat("ja-JP");
+      return items.every((item, i) => {
+        const [key,name,ref,market,sell,buy,count,recent,trend] = initial[i];
+        return key === "Bridgehead||" + item.item_key && item.server === "Bridgehead" &&
+          name === (item.display_name || item.item_name) && recent === !!item.has_recent &&
+          trend === !!item.reference_is_trend_only &&
+          count === number.format(Number(recent ? item.recent_count : item.trend_count) || 0) &&
+          ref === price(item.reference_gold, item.reference_text) &&
+          market === price(item.market_gold, item.market_text) &&
+          sell === price(item.sell_gold, item.sell_text) && buy === price(item.buy_gold, item.buy_text) &&
+          String(favorites.has(key)) === byId("marketRows").rows[i+1]?.querySelector("button")?.getAttribute("aria-pressed");
+      });
+    },
+    handoff(meta) {
+      stopped = true;
+      events.abort();
+      if (shown && shown !== meta.progressive_version) {
+        initial = null;
+        byId("marketRows").replaceChildren();
+        byId("marketSource").textContent = byId("marketCount").textContent = "";
+      }
+      return () => {
+        for (const [id, [prop, value]] of pending) {
+          const el = byId(id);
+          el[prop] = value;
+          el.dispatchEvent(new Event(id === "marketSearch" ? "input" : "change", {bubbles:true}));
+        }
+        for (const [key, favorite] of clicks) {
+          const row = [...byId("marketRows").rows].find(tr => tr.dataset.key === key);
+          (favorite ? row?.querySelector("button") : row)?.click();
+        }
+      };
+    }
+  };
+
+  function draw({version, cutoff, date, rows}) {
+    const body = byId("marketRows");
+    if (stopped || location.href !== url || !body || body.rows.length || byId("marketSearch").value ||
+        byId("marketFavoritesOnly").checked || !/^[a-f0-9]{16}$/.test(version) ||
+        (window.MARKET_PUBLIC_MANIFEST && window.MARKET_PUBLIC_MANIFEST.version !== version) ||
+        !date || !cutoff || !Array.isArray(rows) || rows.length !== 100 ||
+        !rows.every(r => Array.isArray(r) && r.length === 9 && r.slice(0,7).every(v => typeof v === "string") &&
+          r[0].startsWith("Bridgehead||") && r[1] && r[6]) || new Set(rows.map(r => r[0])).size !== 100) return;
+    let saved;
+    try { saved = JSON.parse(localStorage.getItem("redstone.market.favorites")); } catch {}
+    const favorites = new Set(saved?.version === 1 && Array.isArray(saved.keys) ? saved.keys : []);
+    const escape = value => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
+    const headers = ["アイテム","参考相場","露店","売り叫び","買い叫び","集計件数"];
+    const head = headers.map((label,i) => `<th${i ? ' class="num"' : ''}>${label}</th>`).join("");
+    const html = rows.map(([id,name,ref,market,sell,buy,count,recent,trend]) => {
+      const key = escape(id), label = escape(name), on = favorites.has(id);
+      return `<tr class="market-row${recent ? "" : " is-muted"}" data-key="${key}"><td><button type="button" data-market-favorite="${key}" aria-pressed="${on}" aria-label="${label}：お気に入り${on ? "を解除" : "に登録"}">${on ? "★" : "☆"}</button> <span data-market-name>${label}</span></td><td class="num market-ref-price${trend ? " is-trend-only" : ""}">${escape(ref)}</td>${[market,sell,buy,count].map(v => `<td class="num">${escape(v)}</td>`).join("")}</tr>`;
+    }).join("");
+    const server = byId("marketServer");
+    if (server.value && server.value !== "Bridgehead") return;
+    if (!server.options.length) server.add(new Option("Bridgehead", "Bridgehead"));
+    byId("marketCount").textContent = "100件";
+    byId("marketSource").textContent = `直近半年: ${cutoff} 以降 / 更新: ${date}`;
+    body.innerHTML = `<tr>${head}</tr>${html}`;
+    shown = version;
+    initial = rows;
+  }
+  fetch("public/bridgehead.json", {cache:"no-cache"}).then(r => r.ok ? r.json() : null)
+    .then(data => {
+      if (!data || stopped) return;
+      if (byId("marketSource")) return draw(data);
+      const observer = new MutationObserver(() => {
+        if (!byId("marketSource")) return;
+        observer.disconnect();
+        draw(data);
+      });
+      observer.observe(document.body || document.documentElement, {childList:true, subtree:true});
+    }).catch(() => {});
+})();
+
+  </script>
   <meta http-equiv="X-UA-Compatible" content="IE=edge" />
   <meta name="viewport" content="width=960">
   <!-- Page styles -->

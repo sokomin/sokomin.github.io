@@ -707,7 +707,7 @@
       const meta = store.bootstrap.meta || {};
       const windowMeta = activeWindowMeta(meta, state);
       byId("marketSource").textContent = `直近半年: ${windowMeta.recent_cutoff || ""} 以降 / 更新: ${windowMeta.latest_signal_date || ""}`;
-      byId("marketRows").innerHTML = `
+      if (!root.marketEarly?.adopt(shown, priceText, state.favorites)) byId("marketRows").innerHTML = `
         <tr>
           <th>アイテム</th><th class="num">参考相場</th><th class="num">露店</th><th class="num">売り叫び</th><th class="num">買い叫び</th>${metric ? PUBLIC_CHANGE_DAYS.map((day) => `<th class="num">${day}日比</th>`).join("") : ""}<th class="num">集計件数</th>
         </tr>
@@ -807,9 +807,11 @@
 
     async function initialize() {
       await store.initialize();
+      const replay = root.marketEarly?.handoff(store.bootstrap.meta);
       state.server = store.bootstrap.servers.includes("Bridgehead") ? "Bridgehead" : store.bootstrap.servers[0];
       byId("marketLoadStatus").textContent = "";
       await restoreLocation();
+      replay?.();
       refreshItemDetailLinks();
     }
 
