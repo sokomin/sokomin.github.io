@@ -595,7 +595,7 @@ export function createDamageCalculator({
     209: ['追撃の発動と矢数', '補正後の矢1本のダメージ'],
     490: ['移動距離の判定', '移動したい距離（m）'],
     895: ['発射時の弾数とCP', '発射前の装填数'],
-    84: ['体力比例と回復', '基準HP', '回復対象のダメージ'],
+    84: ['体力比例（推定）と回復', '自分の最大HP', '回復対象のダメージ'],
     105: ['シールドフラッシュの感電', '感電中の対象ダメージ'],
     1328: ['スパートフレアの段階補正', '比較用の炎ダメージ（補正前）'],
     880: ['インフロードフレアーの段階補正', '比較用の炎ダメージ（補正前）'],
@@ -603,17 +603,20 @@ export function createDamageCalculator({
     885: ['水属性疾病ダメージ（単体・倍化時）', '倍化直前の段階（0～10）'],
     130: ['初撃による反動', '初撃の光実ダメ（1打分）', '自分の最大HP'],
     321: ['武器変身中の属性攻撃力（PvE）'],
-    496: ['スパイラルホーン発動時', '敵の基準HP'],
-    856: ['ヘリカルホーン発動時', '敵の基準HP'],
+    496: ['スパイラルホーン発動時（推定）', '敵の最大HP'],
+    856: ['ヘリカルホーン発動時（推定）', '敵の最大HP'],
     893: ['同じ敵に当たった弾の合計', '1弾のダメージ', '命中弾数（0～6）'],
     1176: ['闇ダメージと出血', '直前のダメージ', '出血の基準攻撃力'],
     1204: ['特殊武器変身中の属性攻撃力（PvE）'],
-    1205: ['体力比例ダメージ', '基準HP'],
+    1205: ['体力比例ダメージ（推定）', '自分の最大HP'],
     1916: ['契約中の倍率比較', '倍率を掛ける前の闇ダメージ'],
   };
   const usesDistanceStage = id => id === 1328 || id === 880;
   const specialOnly = id => [209, 321, 490, 496, 856].includes(id);
   const resistanceLabels = ['火', '水', '風', '大地', '光', '闇'];
+  const grindingPierce = lv => Math.min(60, 10 + lv * 5);
+  const usesEnemyHp = id => id === 496 || id === 856;
+  const usesMaxHp = id => id === 84 || id === 1205 || usesEnemyHp(id);
   const usesDisease = id => id === 884 || id === 885;
   const diseaseRate = bonus => 205 + 5 * bonus;
 
@@ -636,6 +639,7 @@ export function createDamageCalculator({
     const value = i => {
       const raw = String(inputs[i] ?? '').trim();
       const n = Number(raw);
+      if (i === 0 && usesMaxHp(id) && (!Number.isSafeInteger(n) || n < 1)) return null;
       return raw && Number.isFinite(n) && n >= 0 && n <= Number.MAX_SAFE_INTEGER ? n : null;
     };
     const scale = (i, factor) => value(i) == null ? null : value(i) * factor;
@@ -731,7 +735,7 @@ export function createDamageCalculator({
       }
       case 893: {
         const hits = value(1);
-        return [['貫通確率（最大1体）', Math.min(60, 10 + lv * 5) + '%'],
+        return [['貫通確率（最大1回）', Number.isInteger(lv) && lv >= 1 ? grindingPierce(lv) + '%' : null],
           ['命中分の合計', Number.isInteger(hits) && hits <= 6 ? scale(0, hits) : null]];
       }
       case 1916:
@@ -791,8 +795,9 @@ export function createDamageCalculator({
       panel.dataset.skill = String(id);
       const inputs = labels.map((label, i) => {
         const max = id === 893 && i === 1 ? 6 : (id === 884 || id === 885) && i === 0 ? 10 : null;
-        const limit = max ? `max="${max}" step="1"` : 'step="any"';
-        const min = id === 130 && i === 1 ? 1 : 0;
+        const hp = i === 0 && usesMaxHp(id);
+        const limit = max ? `max="${max}" step="1"` : hp ? 'step="1"' : 'step="any"';
+        const min = hp || (id === 130 && i === 1) ? 1 : 0;
         const initial = id === 884 && i === 1 ? 'value="0"' : '';
         return `<label>${label}<input id="special-value-${i}" type="number" min="${min}" ${limit} ${initial} placeholder="入力"></label>`;
       });
@@ -813,6 +818,7 @@ export function createDamageCalculator({
         '<label>計算方法<select id="special-origin"><option value="display">表記ダメと連動</option><option value="manual">倍率前の値を手入力</option><option value="none">契約なし</option></select></label>',
         '<small>表記ダメは基本の5倍を含みます。20倍は上限の比較値です。攻撃回数（4回）は掛けません。</small>'
       );
+      if (usesMaxHp(id)) inputs.splice(1, 0, '<small>空欄時は' + (usesEnemyHp(id) ? '選択した敵' : 'キャラクター') + 'の最大HPを使います。</small>');
       if (id === 209) inputs.push('<label>起点となる攻撃<select id="special-origin"><option value="hit">他の単発技が命中</option><option value="miss">単発技がミス</option><option value="multi">多段技</option></select></label>');
       if (id === 490) inputs.push('<label>戦闘形式<select id="special-origin"><option value="pve">PvE</option><option value="pvp">PvP</option></select></label>');
       if (id === 895) inputs.push('<label>リロード最大時の条件<select id="special-origin"><option value="peace">ピースメーカーあり（常時特殊弾）</option><option value="normal">ピースメーカーなし</option></select></label>');
@@ -823,6 +829,13 @@ export function createDamageCalculator({
     }
     const update = () => {
       const values = labels.map((_, i) => $('special-value-' + i).value);
+      if (usesMaxHp(id)) {
+        const field = $('special-value-0');
+        const hp = usesEnemyHp(id) ? getHuntEnemy?.()?.hp : scrollSelfMaxHp;
+        const available = Number.isSafeInteger(hp) && hp > 0;
+        field.placeholder = available ? '自動 ' + specialNumber.format(hp) : '最大HPを入力';
+        if (values[0] === '' && available && !field.validity?.badInput) values[0] = hp;
+      }
       const origin = $('special-origin')?.value;
       if (id === 1916) {
         const input = $('special-value-0');
@@ -1063,6 +1076,7 @@ export function createDamageCalculator({
     syncPhysicalRace(target?.physicalRaceStat);
     if (!seed && !next) {
       clearHuntEnemy();
+      if (usesEnemyHp(Number($('damage-special')?.dataset.skill))) $('damage-special').oninput?.();
       if (typeof queueHuntReview === 'function') renderDamageUnits($('damage-units'),lastResult);
     }
     if (!automatic) manualDef = manualResist = false;
@@ -1298,11 +1312,12 @@ export function createDamageCalculator({
       if (!Number.isInteger(values.level) || values.level < 1 || values.min > values.max || values.meleeMin > values.meleeMax ||
           ([21,1309].includes(id) && (!Number.isInteger(values.characterLevel) || values.characterLevel < 1)) ||
           Object.values(values).some(v => !Number.isFinite(v) || v < 0)) {
+        if (id === 893) renderSpecial(skill, null);
         if (id === 1916) renderSpecial(skill, values.level);
         return '表記用の数値を確認してください。';
       }
       const result = skillDisplayDamage(id, values, calcIntBonus(values.knowledge));
-      if (id === 895) renderSpecial(skill, values.level);
+      if (id === 893 || id === 895) renderSpecial(skill, values.level);
       if (id === 1916) renderSpecial(skill, values.level, result.magic[0]);
       const row = (label, text) => '<div class="dsi-row"><span class="dsi-key">' + label +
         '</span><span class="dsi-val">' + text + '</span></div>';
@@ -1350,7 +1365,7 @@ export function createDamageCalculator({
       return '<div class="dsi-caption">〈' + caption + '〉<span>表記ダメ</span><span>推定値・SLv' + values.level + '</span></div>' +
         (magic?.summon ? row(magic.summon, values.knowledge ? '知識 ' + values.knowledge.toLocaleString('ja-JP') : '未召喚') : '') +
         (phys ? damageLine('physical', result.physical ? range(result.physical) : '武器攻撃力を入力', result.physical && repeat) : '') +
-        (id === 893 ? row('貫通確率', '60.0%（最大1回）') : '') +
+        (id === 893 ? row('貫通確率', grindingPierce(values.level).toFixed(1) + '%（最大1回）') : '') +
         (id === 102 ? row('追加打撃', extra + '回') : '') +
         (onHit || (magic ? damageLine(magic.attr, result.magic ? range(result.magic) : '武器攻撃力を入力', result.magic && repeat, id) : '')) +
         (result.burnPerSecond != null ? row('炎ダメージ/秒', result.burnPerSecond.toLocaleString('ja-JP')) : '') +
