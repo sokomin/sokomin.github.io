@@ -1800,12 +1800,16 @@ export function createDamageCalculator({
     base *= Math.max(0, 1 - inputs.mobCut / 100);
 
     
-    const cap = (inputs.capBase || 20000) + inputs.limitFlat;
-    if (base > cap) {
-      base = cap + (base - cap) * ((inputs.limitPct || 0) / 100);
+    if (hitType === 'crit') base *= magicHitMultiplier(hitType, inputs);
+    const cap = inputs.capBase || 20000;
+    const rate = (inputs.limitPct || 0) / 100;
+    const raisedCap = cap + inputs.limitFlat;
+    if (base > raisedCap) {
+      base = rate > 1
+        ? raisedCap + (base - raisedCap) * rate
+        : Math.min(base, raisedCap + (base - cap) * rate);
     }
-
-    base *= magicHitMultiplier(hitType, inputs);
+    if (hitType === 'strong') base *= magicHitMultiplier(hitType, inputs);
 
     base *= (1 + (inputs.bloodFieldDmg || 0) / 100);
 
@@ -2574,9 +2578,9 @@ export function createDamageCalculator({
         ['最終ダメ% 倍率', (1 + inp.finalDmg / 100).toFixed(3) + ' 倍'],
         ['ブラッドレコード最終ダメ% 倍率 (外側)', (1 + (inp.bloodFieldDmg || 0) / 100).toFixed(3) + ' 倍'],
         ['Mobカット 倍率', (1 - inp.mobCut / 100).toFixed(3) + ' 倍'],
-        ['魔法ダメ制限 (cap)', fmtInt((inp.capBase || 20000) + inp.limitFlat)],
+        ['魔法ダメ制限 (ベース)', fmtInt(inp.capBase || 20000)],
+        ['魔法限界突破固定値', fmtInt(inp.limitFlat)],
         magicLimitBreakRow(inp.limitPct),
-        ['制限超過時の式', `damage = cap + (raw - cap) × 超過%/100`],
         ['ヒット倍率', `通常×1 / 魔法致命×${fmt(magicHitMultiplier('crit', inp))} / 魔法強打×${fmt(magicHitMultiplier('strong', inp))}`],
         ...(r.doomDayHit || soulBurn ? [] : [
         ...(r.directHit ? [] : [
