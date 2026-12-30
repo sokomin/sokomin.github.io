@@ -61,6 +61,7 @@ const displayPhysical = {
   1300:[0,250], 1301:[0,200], 1302:[0,200], 1303:[0,150], 1305:[0,50],
   1307:[0,500], 1308:[0,400], 1309:[3600,400], 1310:[100,250], 1311:[0,250],
   1317:[400,400], 1319:[530,700], 887:[1320,300], 889:[1220,300], 893:[2330,700],
+  895:[3880,1500],
   460:[0,250], 462:[600,500], 463:[0,300], 464:[0,1000], 465:[600,600],
   1191:[4900,1000], 1192:[2940,600],
   475:[0,200], 476:[0,250], 477:[110,400], 478:[150,400], 479:[0,600],
@@ -248,6 +249,10 @@ const displayMagic = {
   890:  { attr:'fire', permille:n => 997+3*n },
   892:  { attr:'fire', permille:n => 1197+3*n },
   1325:spell('fire',40,10,80), 1328:spell('fire',270,80,1000),
+  1327:{...spell('fire',11,2), ember:true}, 878:{...spell('fire',110,8), ember:true},
+  1326:{...spell('fire',40,18,100), explosions:() => 2},
+  1329:{...spell('fire',108,27,220), explosions:n => Math.min(10, Math.round((21+n)/10))},
+  879:{...spell('fire',1700,60,200), explosions:n => Math.min(10, Math.round((70+n)/10))},
   880:spell('fire',4270,80,1000), 884:spell('water',2100,60,1000),
   885:spell('water',1750,15,1000), 886:spell('water',2500,30,2000),
   1297:spell('water',1830,50,300), 1298:spell('water',1550,30,500),
@@ -296,6 +301,18 @@ export function skillDisplayDamage(id, { level, min, max, strength, physical, kn
       ? Math.min(160, 150 + 2*Math.ceil((knowledge-7126)/400))
       : Math.round(intBonus * 100);
     const bonus = magic.pure ? tooltipBonus : 100;
+    if (magic.ember) {
+      result.perSecond = Math.floor(base[0] * (20000+knowledge*bonus) * (100+enhance) / 200000000);
+      return result;
+    }
+    if (magic.explosions) {
+      result.explosion = base.map(value => {
+        const cents = Math.floor(value * (20000+knowledge*bonus) / 20000);
+        return (cents + Math.floor(Math.floor(cents/100) * enhance)) / 100;
+      });
+      result.hits = magic.explosions(level);
+      return result;
+    }
     if (id === 1916) {
       result.magic = base.map(value => Math.floor(value * (20000+knowledge*bonus) * (100+enhance) / 2000000) * 5 / 100);
       return result;
@@ -754,7 +771,7 @@ export function createDamageCalculator({
     box.innerHTML = `<table><caption>通常ヒットの予測ダメージ（1発）</caption><thead><tr><th scope="col">倍率</th>${heading}</tr></thead><tbody>${rows}</tbody></table>`;
   }
 
-  function renderSpecial(skill, lv) {
+  function renderSpecial(skill, lv, contractDisplay) {
     const panel = $('damage-special');
     if (!panel) return;
     const id = skill?.id;
@@ -792,6 +809,10 @@ export function createDamageCalculator({
         '<label>1段分の最小<input id="disease-ref-low" type="number" min="0" step="any"></label>' +
         '<label>1段分の最大<input id="disease-ref-high" type="number" min="0" step="any"></label></div>'
       );
+      if (id === 1916) inputs.unshift(
+        '<label>計算方法<select id="special-origin"><option value="display">表記ダメと連動</option><option value="manual">倍率前の値を手入力</option><option value="none">契約なし</option></select></label>',
+        '<small>表記ダメは基本の5倍を含みます。20倍は上限の比較値です。攻撃回数（4回）は掛けません。</small>'
+      );
       if (id === 209) inputs.push('<label>起点となる攻撃<select id="special-origin"><option value="hit">他の単発技が命中</option><option value="miss">単発技がミス</option><option value="multi">多段技</option></select></label>');
       if (id === 490) inputs.push('<label>戦闘形式<select id="special-origin"><option value="pve">PvE</option><option value="pvp">PvP</option></select></label>');
       if (id === 895) inputs.push('<label>リロード最大時の条件<select id="special-origin"><option value="peace">ピースメーカーあり（常時特殊弾）</option><option value="normal">ピースメーカーなし</option></select></label>');
@@ -803,6 +824,18 @@ export function createDamageCalculator({
     const update = () => {
       const values = labels.map((_, i) => $('special-value-' + i).value);
       const origin = $('special-origin')?.value;
+      if (id === 1916) {
+        const input = $('special-value-0');
+        const manual = origin === 'manual';
+        if (manual && input.disabled) input.value = input.dataset.manual ?? '';
+        if (!manual) {
+          if (!input.disabled) input.dataset.manual = input.value;
+          const cents = Math.round(contractDisplay * 100);
+          input.value = origin !== 'none' && Number.isSafeInteger(cents) ? String(cents / 500) : '';
+        }
+        input.disabled = !manual;
+        values[0] = input.value;
+      }
       if (id === 895) {
         $('special-value-0').step = '1';
         $('special-value-0').max = origin === 'peace' ? '5' : '3';
@@ -1189,6 +1222,7 @@ export function createDamageCalculator({
     if (id === 1809) return { repeat:effectiveSkillAttackCount(skill, null, 0, level) };
     if (id === 1811) return { extra:Math.min(11, Math.round(1 + 0.08*level)) };
     if (id === 1317 || id === 1319) return { extra:Math.min(4, Math.round(2 + 0.03*level)) - 1 };
+    if (id === 893) return { repeat:6 };
     if (id === 2057) return { repeat:12 };
     if (id === 2055 || id === 1909) return { extra:5 };
     const tableLevel = skill.isAwake ? level - 1 : level;
@@ -1263,8 +1297,13 @@ export function createDamageCalculator({
       const values = Object.fromEntries(fields.map(([key,,fallback]) => [key, overrides[key] ?? fallback]));
       if (!Number.isInteger(values.level) || values.level < 1 || values.min > values.max || values.meleeMin > values.meleeMax ||
           ([21,1309].includes(id) && (!Number.isInteger(values.characterLevel) || values.characterLevel < 1)) ||
-          Object.values(values).some(v => !Number.isFinite(v) || v < 0)) return '表記用の数値を確認してください。';
+          Object.values(values).some(v => !Number.isFinite(v) || v < 0)) {
+        if (id === 1916) renderSpecial(skill, values.level);
+        return '表記用の数値を確認してください。';
+      }
       const result = skillDisplayDamage(id, values, calcIntBonus(values.knowledge));
+      if (id === 895) renderSpecial(skill, values.level);
+      if (id === 1916) renderSpecial(skill, values.level, result.magic[0]);
       const row = (label, text) => '<div class="dsi-row"><span class="dsi-key">' + label +
         '</span><span class="dsi-val">' + text + '</span></div>';
       const range = pair => (pair[0] === pair[1] ? [pair[0]] : pair)
@@ -1274,14 +1313,21 @@ export function createDamageCalculator({
       const level = values.level + delta;
       const parts = [['physical', '物理'], ['magic', attrLabel(magic?.attr)], ['secondMagic', attrLabel(magic?.second)]]
         .filter(([key]) => result[key]);
+      if (result.explosion) parts.push(['explosion', '1回']);
       if (!Number.isSafeInteger(level) || level < 1 || !Number.isSafeInteger(delta)) {
         comparison = '変更後の表記SLvが1以上になる整数を入力してください。';
-      } else if (!parts.length) {
+      } else if (!parts.length && result.perSecond == null) {
         comparison = '表記ダメの計算に必要な数値を入力してください。';
       } else {
         const next = skillDisplayDamage(id, {...values, level}, calcIntBonus(values.knowledge));
         const signed = new Intl.NumberFormat('ja-JP', {signDisplay:'exceptZero', minimumFractionDigits:2, maximumFractionDigits:2});
         comparison = row('表記SLv', values.level + ' → ' + level);
+        if (result.perSecond != null) {
+          const change = next.perSecond - result.perSecond;
+          comparison += row('火（毎秒）', next.perSecond.toLocaleString('ja-JP')) +
+            row('差（毎秒）', change.toLocaleString('ja-JP', {signDisplay:'exceptZero'}));
+        }
+        if (result.hits) comparison += row('回数', result.hits + '回 → ' + next.hits + '回');
         for (const [key, label] of parts) {
           const diff = next[key].map((n, i) => signed.format((Math.round(n * 100) - Math.round(result[key][i] * 100)) / 100));
           comparison += row(label + '（変更後）', range(next[key])) + row('差 (最小/最大)', diff.join(' / '));
@@ -1290,11 +1336,21 @@ export function createDamageCalculator({
           element:magic?.attr, values, delta};
       }
       const caption = id === 1916 || id === 1877 ? '情報' : magic?.granted || magic?.onHit ? '付加効果' : '攻撃関連';
+      if (magic?.ember || magic?.explosions) {
+        const number = text => '<span class="dsi-repeat"><b>' + text + '</b></span>';
+        const fire = '<span class="dsi-proc">の<span>火ダメージ</span></span>';
+        const effect = magic.ember
+          ? '秒毎' + number(result.perSecond.toLocaleString('ja-JP')) + fire + '（' + number('10秒') + '）'
+          : number(range(result.explosion)) + fire + 'を' + number(result.hits + '回') + '受ける。';
+        return '<div class="dsi-caption">〈攻撃関連〉<span>推定値・SLv' + values.level + '</span></div>' +
+          '<div class="dsi-effect">' + effect + '</div>';
+      }
       const onHit = magic?.onHit ? row('打撃時 ' + Math.floor((id === 769 ? 44.5 : 20) + values.level/2) + '%',
         range(result.magic) + '<span class="dsi-proc">の<span>火炎ダメージ</span>追加</span>') : '';
       return '<div class="dsi-caption">〈' + caption + '〉<span>表記ダメ</span><span>推定値・SLv' + values.level + '</span></div>' +
         (magic?.summon ? row(magic.summon, values.knowledge ? '知識 ' + values.knowledge.toLocaleString('ja-JP') : '未召喚') : '') +
         (phys ? damageLine('physical', result.physical ? range(result.physical) : '武器攻撃力を入力', result.physical && repeat) : '') +
+        (id === 893 ? row('貫通確率', '60.0%（最大1回）') : '') +
         (id === 102 ? row('追加打撃', extra + '回') : '') +
         (onHit || (magic ? damageLine(magic.attr, result.magic ? range(result.magic) : '武器攻撃力を入力', result.magic && repeat, id) : '')) +
         (result.burnPerSecond != null ? row('炎ダメージ/秒', result.burnPerSecond.toLocaleString('ja-JP')) : '') +
@@ -2248,7 +2304,7 @@ export function createDamageCalculator({
 
     const mode = detectModeFromSkill(skill);
     const standalone = !!standaloneRate(skill) || specialOnly(skill?.id);
-    renderSpecial(skill, usesDisease(skill?.id) ? skillBonus : effectiveLv);
+    if (skill?.id !== 1916) renderSpecial(skill, usesDisease(skill?.id) ? skillBonus : effectiveLv);
     applyModeUI(mode, standalone);
     const missingTarget = syncTarget(skill, mode);
     if (standalone) {
