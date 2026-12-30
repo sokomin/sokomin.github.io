@@ -1,22 +1,12 @@
 
-var obj_format = {};
-var creature_data = {};
 var passive_data = {};
+var passiveLoadState = "loading";
 var skillData = [
 { name: "メイン1", id: 9996, used: false, mainId: "test", mainLv: 20, sub1Id: "test", sub1IdLv: 10, sub2Id: "test", sub2IdLv: 10 },
 { name: "サブ１", id: 9997, used: false, mainId: "test", mainLv: 20, sub1Id: "test", sub1IdLv: 10, sub2Id: "test", sub2IdLv: 10 },
 { name: "サブ２", id: 9998, used: false, mainId: "test", mainLv: 20, sub1Id: "test", sub1IdLv: 10, sub2Id: "test", sub2IdLv: 10 },
 { name: "サブ３", id: 9999, used: false, mainId: "test", mainLv: 20, sub1Id: "test", sub1IdLv: 10, sub2Id: "test", sub2IdLv: 10 },]
 ;
-var skillIdMap = [];
-
-// creature passive overrides
-var creaturePassiveOverrides = {
-    269: { mainId: "40", mainLv: 30, sub1Id: "41", sub1IdLv: 15, sub2Id: "19", sub2IdLv: 15, sub3Id: "51", sub3IdLv: 15 },
-    270: { mainId: "43", mainLv: 30, sub1Id: "77", sub1IdLv: 15, sub2Id: "46", sub2IdLv: 15, sub3Id: "53", sub3IdLv: 15 },
-    271: { mainId: "87", mainLv: 30, sub1Id: "20", sub1IdLv: 15, sub2Id: "46", sub2IdLv: 15, sub3Id: "70", sub3IdLv: 15 },
-};
-// /creature passive overrides
 
 function readTuboLevels() {
     var fields = ["sub_e1", "sub_e2", "sub_e3"].map(id => document.getElementById(id));
@@ -76,6 +66,49 @@ function translateTubo(pos) {
     return id;
 }
 
+let formationApi;
+const formationSlots = [null, null, null, null];
+function startFormationFiles(creatures, passives) {
+    const panel = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = '編成JSON';
+    const host = document.createElement('div');
+    panel.append(summary, host);
+    document.keisannormal.prepend(panel);
+    panel.addEventListener('toggle', async () => {
+        if (!panel.open || formationApi) return;
+        host.textContent = '読み込み中…';
+        try {
+            const bridge = await import('../../character_simulator/lib/creature_formation.js?v=0085b7aeb2e5');
+            const db = {creatures:{}, passives};
+            for (const row of Object.values(creatures)) {
+                const id = String(row.id).padStart(4, '0');
+                db.creatures[id] = {id, name:row.name, rank:row.rank, ...CreaturePassiveCalc.nativeRoles(row, passives)};
+            }
+            const current = () => set_c.map((id,i) => {
+                if (id === -1) return null;
+                const key = String(id).padStart(4,'0');
+                if (!db.creatures[key]) throw Error('個体を選択してから編成を比較してください。');
+                return formationSlots[i] || bridge.plainSlot(key);
+            });
+            bridge.mount(host, {db,current,key:()=>JSON.stringify(current()),
+                async compare(slots) {
+                    return {lines:[], apply() {
+                        slots.forEach((slot,i)=>{
+                            updateCreatureSlot(i,slot ? Number(slot.id) : -1);
+                            formationSlots[i] = slot;
+                        });
+                        calc();
+                    }};
+                }
+            });
+            formationApi = (slot,role) => bridge.passive(slot,role,db);
+        } catch {
+            host.textContent = '読み込めませんでした。閉じて開き直してください。';
+        }
+    });
+}
+
 var set_c = [-1, -1, -1, -1];
 var creatureSlotIds = ["main_c", "sub_c1", "sub_c2", "sub_c3"];
 var creatureSlotTitles = ["メイン", "サブ１", "サブ２", "サブ３"];
@@ -88,6 +121,7 @@ function updateCreatureSlot(pos, num) {
         '<input onclick="setCreature(-1, ' + pos + ')" type="image" src="' + src +
         '" title="' + creatureSlotTitles[pos] + '">';
     set_c[pos] = parseInt(num);
+    formationSlots[pos] = null;
 }
 
 function setCreature(num, pos) {
@@ -116,7 +150,6 @@ function resetCreature() {
     calc();
 }
 
-
 function output1(mobname) {
     var result = mobname.map(function (e) {
         return "<" + e + ">\n";
@@ -126,308 +159,140 @@ function output1(mobname) {
 
 function output2(skillset) {
     var result = skillset.map(function (e) {
-        var creatureId = searchID(e.skillName);
+        var creatureId = e.skillName;
         var out_slv = e.skillLv;
-        if(e.skillLv > 50){
-            out_slv = 50;
-        }
         var options = searchOption(creatureId, out_slv);
         if (e.rank === 1) {
-            // 上級スキル
+            
             return '＜<span class="color-image1">' + passive_data[e.skillName].name + '</span> Lv <span class="color-image11">' + out_slv + '</span>＞<br>' + options;
         } else if (e.rank === 0) {
-            //　一般スキル
+            
             return '＜<span class="color-image2">' + passive_data[e.skillName].name + '</span> Lv <span class="color-image11">' + out_slv + '</span>＞<br>' + options;
         } else {
-            //その他(ないけど一応赤くしておくよ)
+            
             return '＜<span class="color-image1">' + passive_data[e.skillName].name + '</span> Lv <span class="color-image11">' + out_slv + '</span>＞<br>' + options;
         }
     });
     return result;
 }
 
-//色付け用
-function searchaPassiveRank(value) {
-    var prank = passive_data[value].rank;
-    // var prank = 0;
-    // for (var i = 0; i < skillIdMap.length; i++) {
-    //     if (skillIdMap[i].value === value) {
-    //         prank = skillIdMap[i].rank;
-    //         break;
-    //     }
-    // };
-    return Number(prank);
+function passiveLoadFailed() {
+    passiveLoadState = "failed";
+    document.optionlist.res3.value = "データを読み込めませんでした。ページを再読み込みしてください。";
+    document.getElementById("passive_state2").textContent = "";
 }
 
-function searchID(value) {
-    // var result = -1;
-    // skillIdMap.forEach(function (e) {
-    //     if (e.value === value) {
-    //         result = e.id;
-    //     }
-    // });
-    var result = value;
-    if (result === -1) {
-        console.log("誤字ってるからマシュマロ報告よろ：https://marshmallow-qa.com/sokoranominnsyu");
-    }
-    return result;
-}
-
-// upsertくん
-function merge(skillset, sub) {
-    var flag = true;
-    var result = skillset.map(function (e) {
-        if (e.skillName === sub.skillName) {
-            e.skillLv += sub.skillLv;
-            flag = false;
-        }
-        return e;
-    });
-    if (flag) {
-        skillset.push(sub);
-    }
-    return result;
-}
-
-// 各クリーチャーの使用スキル
-function getCSV(mode) {
+function requestPassiveCSV(filename, onLoad) {
     var req = new XMLHttpRequest();
-    req.open("get", "https://sokomin.github.io/sokomin_repository/db/creatureInfo_creature.csv", true);
-    req.send(null);// HTTPリクエストの発行
-    // レスポンスが返ってきたらconvertCSVtoArray()を呼ぶ	
+    req.open("get", "https://sokomin.github.io/sokomin_repository/db/" + filename, true);
+    req.timeout = 20000;
+    req.onerror = req.ontimeout = req.onabort = passiveLoadFailed;
     req.onload = function () {
-        getCSV2(mode, req.responseText);// 渡されるのは読み込んだCSVデータ
-    }
-}
-
-// パッシブ詳細
-function getCSV2(mode, cic) {
-    var req = new XMLHttpRequest();
-    req.open("get", "https://sokomin.github.io/sokomin_repository/db/creatureInfo_passiveskill.csv", true);
-    req.send(null);
-    req.onload = function () {
-        convertCSVtoArray(mode, cic, req.responseText);
-    }
-}
-
-
-// 読み込んだCSVデータをオブジェクトに変換
-function convertCSVtoArray(mode, creature, passive) {// 読み込んだCSVデータが文字列として渡される
-    // 初期化
-    obj_format = {};
-    creature_data = {};
-    passive_data = {};
-
-    var result = [];// 最終的な二次元配列を入れるための配列
-    var tmp = creature.split("\"\n\"");// 改行を区切り文字として行を要素とした配列を生成
-    // 各行ごとにカンマで区切った文字列を要素とした二次元配列を生成
-    for (var i = 0; i < tmp.length; ++i) {
-        result[i] = tmp[i].split(',');
-        var re;
-        if (i == 0) {
-            // 列定義
-            for (var j = 0; j < result[i].length; j++) {
-                var txt = result[i][j];
-                re = /\"/g;
-                txt = txt.replace(re, "");
-                obj_format[j] = txt;
-            }
-            // TODO フォーマット違ったらエラー出すなりしたい
-            console.log(obj_format);
-        } else {
-            var md = {};
-            for (var j = 1; j < result[i].length; j++) {
-                var txt = result[i][j];
-                re = /\"/g;
-                txt = txt.replace(re, "");
-                md[obj_format[j]] = txt;
-            }
-            re = /\"/g;
-            result[i][0] = result[i][0].replace(re, "");
-            creature_data[result[i][0]] = md;
-        }
-    }
-    console.log(creature_data);
-
-    // マップ一覧からmobid引いてくる
-    var tmp = passive.split("\n");
-    var p=0;
-    for (var i = 0; i < tmp.length; ++i) {
-        result[i] = tmp[i].split(',');
-        var re;
-        if (i == 0) {
-            for (var j = 0; j < result[i].length; j++) {
-                var txt = result[i][j];
-                re = /\"/g;
-                txt = txt.replace(re, "");
-                obj_format[j] = txt;
-            }
-            // TODO フォーマット違ったらエラー出すなりしたい
-            // console.log(obj_format);
-        } else {
-            var md = {};
-            for (var j = 1; j < result[i].length; j++) {
-                var txt = result[i][j];
-                re = /\"/g;
-                txt = txt.replace(re, "");
-                md[obj_format[j]] = txt;
-            }
-            re = /\"/g;
-            result[i][0] = result[i][0].replace(re, "");
-            passive_data[p] = md;
-            p++;
-        }
-    }
-    console.log(passive_data);
-
-    // 実行
-    if (mode == 2) {
-        createTable();
-    } else {
-        createTable();
-    }
-}
-
-
-function init1() {
-    // 初回で呼ぶ用の関数
-    getCSV();
-}
-
-function createTable() {
-    // 既存データの生成
-    for (var i in creature_data) {
-        var data = creature_data[i];
-        var override = creaturePassiveOverrides[Number(i)];
-        var temp = {
-            id: i, //ないと任意クリーチャー作るときに死ぬ
-            name: data["name"],
-            rank: Number(data["rank"]), //N,HR...など
-            type: data["type"], //サポートとかそういうの
-            mainId:   override ? override.mainId   : data["skill_0_id"],
-            mainLv:   override ? override.mainLv   : Number(data["skill_0_lv"]),
-            sub1Id:   override ? override.sub1Id   : data["skill_2_id"],
-            sub1IdLv: override ? override.sub1IdLv : Number(data["skill_2_lv"]),
-            sub2Id:   override ? override.sub2Id   : data["skill_3_id"],
-            sub2IdLv: override ? override.sub2IdLv : Number(data["skill_3_lv"]),
-            // GR 専用 3 つ目のサブパッシブ。override 無しなら null (calc() 側で無視される)
-            sub3Id:   override ? override.sub3Id   : null,
-            sub3IdLv: override ? override.sub3IdLv : 0,
-        };
-        skillData.push(temp);
-    }
-    for (var i in passive_data) {
-        var data = passive_data[i];
-        skillIdMap.push(data);
-    }
-
-    var d1dom = document.getElementById("sub_d1");
-    var d2dom = document.getElementById("sub_d2");
-    var d3dom = document.getElementById("sub_d3");
-    skillIdMap.forEach(function (e, index) {
-        if(!e.name){
+        if (req.status < 200 || req.status >= 300) {
+            passiveLoadFailed();
             return;
         }
-        document.optionlist.a2.options[index] = new Option(e.name, index);
-        // .options[index] = new Option(e.value, e.value);
-        var element1 = document.createElement('option');
-        element1.setAttribute('value', index);
-        element1.innerHTML = e.name;
-        d1dom.appendChild(element1);
-        var element2 = document.createElement('option');
-        element2.setAttribute('value', index);
-        element2.innerHTML = e.name;
-        d2dom.appendChild(element2);
-        var element3 = document.createElement('option');
-        element3.setAttribute('value', index);
-        element3.innerHTML = e.name;
-        d3dom.appendChild(element3);
+        onLoad(req.responseText);
+    };
+    req.send(null);
+}
+
+function readPassiveCSV(text, requiredFields) {
+    var rows = text.trim().split(/"\r?\n"/);
+    if (rows.length < 2 || !rows[0].startsWith('"') || !rows[rows.length - 1].endsWith('"')) {
+        throw new Error("Invalid creature passive CSV");
+    }
+    rows[0] = rows[0].slice(1);
+    rows[rows.length - 1] = rows[rows.length - 1].slice(0, -1);
+    var fields = rows.shift().split('","');
+    if (fields[0] !== "id" || !requiredFields.every(field => fields.includes(field))) {
+        throw new Error("Invalid creature passive CSV columns");
+    }
+    var entries = {};
+    for (var row of rows) {
+        var values = row.split('","');
+        var id = values[0];
+        if (!/^\d+$/.test(id) || Object.hasOwn(entries, id) || values.length !== fields.length) {
+            throw new Error("Invalid creature passive CSV row");
+        }
+        entries[id] = Object.fromEntries(fields.map((field, index) => [field, values[index]]));
+    }
+    return entries;
+}
+
+function init1() {
+    if (!globalThis.CreaturePassiveCalc) return passiveLoadFailed();
+    requestPassiveCSV("creatureInfo_creature.csv", creatureCSV => {
+        requestPassiveCSV("creatureInfo_passiveskill.csv", passiveCSV => {
+            var creatures;
+            var passives;
+            try {
+                creatures = readPassiveCSV(creatureCSV,
+                    ["name", "skill_0_id", "skill_0_lv", "skill_2_id", "skill_2_lv", "skill_3_id", "skill_3_lv"]);
+                passives = readPassiveCSV(passiveCSV, ["name", "rank", "opid_0", "opvalue_0_0_50"]);
+                createTable(creatures, passives);
+            } catch (error) {
+                passiveLoadFailed();
+                return;
+            }
+            passive_data = passives;
+            passiveLoadState = "ready";
+            startFormationFiles(creatures, passives);
+            document.optionlist.res3.value = "";
+            if (set_c.some(id => id !== -1)) {
+                calc();
+            }
+        });
     });
-    // TODO 可能ならパッシブシミュレータのクリーチャー部分を動的に作りたい
+}
+
+function createTable(creatures, passives) {
+    const entries = [];
+    for (var [id, data] of Object.entries(creatures)) {
+        const { main, sub1, sub2, sub3 } = CreaturePassiveCalc.nativeRoles(data, passives);
+        entries.push({
+            id, name: data.name, rank: Number(data.rank), type: data.type,
+            mainId: main.id, mainLv: main.lv,
+            sub1Id: sub1.id, sub1IdLv: sub1.lv,
+            sub2Id: sub2.id, sub2IdLv: sub2.lv,
+            sub3Id: sub3?.id, sub3IdLv: sub3?.lv,
+        });
+    }
+
+    skillData.push(...entries);
+    var selects = ["sub_d1", "sub_d2", "sub_d3"].map(id => document.getElementById(id));
+    selects.unshift(document.optionlist.a2);
+    for (var [id, data] of Object.entries(passives)) {
+        if (data.name) {
+            for (var select of selects) {
+                select.add(new Option(data.name, id));
+            }
+        }
+    }
+}
+
+function nativePassive(creature, role) {
+    const passiveId = creature[role + 'Id'];
+    const baseLv = role === 'main' ? creature.mainLv : creature[role + 'IdLv'];
+    return passiveId == null ? null : { passiveId, baseLv };
 }
 
 function calc() {
-    var skillset = [];
-    var mobname = [];
-    // forEachでいいんじゃないかな…。
-    for (var i = 0; i <= 3; i++) {
-        if (set_c[i] === -1) {
-            continue;//空だもんね
-        }
-        for (var j = 0; j < skillData.length; j++) {
-            if (Number(skillData[j].id) === set_c[i]) {
-                mobname.push(skillData[j].name);
-                //パッシブ展開だ！！！！
-                if (i === 0) {
-                    // ここでリネームしてるの悪い設計だなあ…。
-                    var mainSkill = {
-                        skillName: Number(skillData[j].mainId),
-                        skillLv: Number(skillData[j].mainLv),
-                        rank: Number(searchaPassiveRank(skillData[j].mainId)),
-                    }
-                    //初っ端だから必ず空
-                    skillset.push(mainSkill);
-                    var sub1 = {
-                        skillName: Number(skillData[j].sub1Id),
-                        skillLv: Number(skillData[j].sub1IdLv),
-                        rank: Number(searchaPassiveRank(skillData[j].sub1Id)),
-                    }
-                    // 勇気のゴーレムみたいにメインとサブで同じパッシブ持ってるのいるんで
-                    merge(skillset, sub1);
-                    var sub2 = {
-                        skillName: Number(skillData[j].sub2Id),
-                        skillLv: Number(skillData[j].sub2IdLv),
-                        rank: Number(searchaPassiveRank(skillData[j].sub2Id)),
-                    }
-                    merge(skillset, sub2);
-                    // GR 限定: 3 つ目のサブパッシブ
-                    if (skillData[j].sub3Id) {
-                        var sub3 = {
-                            skillName: Number(skillData[j].sub3Id),
-                            skillLv: Number(skillData[j].sub3IdLv),
-                            rank: Number(searchaPassiveRank(skillData[j].sub3Id)),
-                        }
-                        merge(skillset, sub3);
-                    }
-                } else {
-                    var sub1 = {
-                        skillName: Number(skillData[j].sub1Id),
-                        skillLv: Number(skillData[j].sub1IdLv),
-                        rank: Number(searchaPassiveRank(skillData[j].sub1Id)),
-                    }
-                    merge(skillset, sub1);
-                    var sub2 = {
-                        skillName: Number(skillData[j].sub2Id),
-                        skillLv: Number(skillData[j].sub2IdLv),
-                        rank: Number(searchaPassiveRank(skillData[j].sub2Id)),
-                    }
-                    merge(skillset, sub2);
-                    // GR 限定: サブクリーチャーとして使う場合も sub3 を発動
-                    if (skillData[j].sub3Id) {
-                        var sub3 = {
-                            skillName: Number(skillData[j].sub3Id),
-                            skillLv: Number(skillData[j].sub3IdLv),
-                            rank: Number(searchaPassiveRank(skillData[j].sub3Id)),
-                        }
-                        merge(skillset, sub3);
-                    }
-                }
-            }
-        }
-    }
-    //ここまででパッシブ一覧が出来てるはずなので出力するよ
-    document.keisannormal.res1.value = output1(mobname);
-    var greet3 = document.getElementById('passive_state');
-    greet3.innerHTML = ('<p style="text-align: left">' + output2(skillset) + '</p>');
+    if (passiveLoadState !== "ready") return;
+    const team = set_c.map(id => skillData.find(entry => Number(entry.id) === id));
+    const merged = CreaturePassiveCalc.aggregate(team.map((c,i) =>
+        c && formationSlots[i] ? {...c, formation:formationSlots[i]} : c),
+        (c,role) => c.formation ? formationApi(c.formation,role) : nativePassive(c,role));
+    const skills = merged.filter(entry => passive_data[entry.passiveId]).map(entry => ({
+        skillName: entry.passiveId,
+        skillLv: entry.slv,
+        rank: Number(passive_data[entry.passiveId].rank),
+    }));
+    document.keisannormal.res1.value = output1(team.filter(Boolean).map(c => c.name));
+    document.getElementById("passive_state").innerHTML =
+        '<p style="text-align: left">' + output2(skills) + '</p>';
 }
 
-
-/**
- * Get the URL parameter value
- *
- * @param  name {string} パラメータのキー文字列
- * @return  url {url} 対象のURL文字列(任意)
- */
 function getParam(name, url) {
     if (!url) url = window.location.href;
     name = name.replace(/[\[\]]/g, "\\$&");
@@ -439,69 +304,17 @@ function getParam(name, url) {
 }
 
 function searchOption(cid, slv) {
-    if(slv <= 0){
-        return "";
+    if (slv <= 0) return "";
+    const lines = [];
+    for (let k = 0; k < 3; k++) {
+        const row = CreaturePassiveCalc.creatureEffect(passive_data[cid], k, slv, option_text, base_option_text);
+        if (!row?.values || !row.text) continue;
+        const [a, b, c] = row.values;
+        lines.push(createOpDetail(row.text, a, a, b, b, c) + "<br>");
     }
-    if(slv > 50){
-        slv = 50;
-    }
-    // これ直書きが一番速いってことに気づいてしまった。実ソースだとそんなことないだろうけど。
-    var result = '';
-    var passive_info = passive_data[cid];
-    
-    // flag次第でどっち見に行くか変更される
-    var op_text0 = "";
-    if(Number(passive_info["flag_0"]) > 0){
-        op_text0 = option_text[passive_info["opid_0"]]
-    } else {
-        op_text0 = base_option_text[passive_info["opid_0"]]
-    }
-    var op_text1 = "";
-    if(Number(passive_info["flag_1"]) > 0){
-        op_text1 = option_text[passive_info["opid_1"]]
-    } else {
-        op_text1 = base_option_text[passive_info["opid_1"]]
-    }
-    var op_text2 = "";
-    if(Number(passive_info["flag_2"]) > 0){
-        op_text2 = option_text[passive_info["opid_2"]]
-    } else {
-        op_text2 = base_option_text[passive_info["opid_2"]]
-    }
-    var text0_0 = "opvalue_0_0_" + slv
-    var text0_1 = "opvalue_0_1_" + slv
-    var text0_2 = "opvalue_0_2_" + slv
-    var text1_0 = "opvalue_1_0_" + slv
-    var text1_1 = "opvalue_1_1_" + slv
-    var text1_2 = "opvalue_1_2_" + slv
-    var text2_0 = "opvalue_2_0_" + slv
-    var text2_1 = "opvalue_2_1_" + slv
-    var text2_2 = "opvalue_2_2_" + slv
-    if(slv >= Number(passive_info["op2_reqlv"])){
-        // 3段階目
-        var text2 = createOpDetail(op_text2, passive_info[text2_0], passive_info[text2_0], passive_info[text2_1], passive_info[text2_1], passive_info[text2_2])
-        var text1 = createOpDetail(op_text1, passive_info[text1_0], passive_info[text1_0], passive_info[text1_1], passive_info[text1_1], passive_info[text1_2])
-        var text0 = createOpDetail(op_text0, passive_info[text0_0], passive_info[text0_0], passive_info[text0_1], passive_info[text0_1], passive_info[text0_2])
-        result += text0 + "<br>";
-        result += text1 + "<br>";
-        result += text2 + "<br>";
-    } else if (slv >= Number(passive_info["op1_reqlv"])){
-        // 2段階目
-        var text1 = createOpDetail(op_text1, passive_info[text1_0], passive_info[text1_0], passive_info[text1_1], passive_info[text1_1], passive_info[text1_2])
-        var text0 = createOpDetail(op_text0, passive_info[text0_0], passive_info[text0_0], passive_info[text0_1], passive_info[text0_1], passive_info[text0_2])
-        result += text0 + "<br>";
-        result += text1 + "<br>";
-    } else {
-        // 1段階目
-        var text0 = createOpDetail(op_text0, passive_info[text0_0], passive_info[text0_0], passive_info[text0_1], passive_info[text0_1], passive_info[text0_2])
-        result += text0 + "<br>";
-
-    }
-    return result;
+    return lines.join("");
 }
 
-
-// オプション詳細を出力
 function createOpDetail(txt, n0min, n0max, n1min, n1max, n2) {
     if (!txt) {
         return txt;
@@ -519,7 +332,6 @@ function createOpDetail(txt, n0min, n0max, n1min, n1max, n2) {
         return txt;
     }
 
-    // OP補正を黄色に
     re = /(.*?)(\[0\])(.*?)/g;
     if (n0min == n0max) {
         replace_txt = '$1<span class="color-image11">' + n0max + '</span>$3';
@@ -543,78 +355,91 @@ function createOpDetail(txt, n0min, n0max, n1min, n1max, n2) {
     return txt;
 }
 
+function selectableCreatures() {
+    var ids = new Set();
+    for (var input of document.querySelectorAll('input[onclick^="setCreature("]')) {
+        var match = /^setCreature\('(\d+)'\)$/.exec(input.getAttribute("onclick"));
+        if (match && Number(match[1]) < 9996) {
+            ids.add(Number(match[1]));
+        }
+    }
+    var creatures = [];
+    for (var creature of skillData) {
+        if (ids.delete(Number(creature.id))) {
+            creatures.push(creature);
+        }
+    }
+    return creatures;
+}
+
+function matchSkill(creatures, skillId) {
+    const score = team => CreaturePassiveCalc.aggregate(team, nativePassive)
+        .find(entry => entry.passiveId === String(skillId));
+    const scored = creatures.map(creature => {
+        const subLevel = score([null, creature])?.total ?? 0;
+        const mainLevel = Number(creature.mainId) === skillId ? Number(creature.mainLv) : 0;
+        return { creature, subLevel, mainLevel };
+    });
+    var holders = scored.filter(entry => entry.subLevel > 0 || entry.mainLevel > 0);
+    var subs = holders.filter(entry => entry.subLevel > 0)
+        .sort((a, b) => b.subLevel - a.subLevel);
+
+    var mains = holders.filter(entry => entry.mainLevel > 0);
+    var best = { holders: holders.map(entry => entry.creature), main: null, subs: [], level: 0 };
+    
+    for (var main of mains.length ? mains : [null]) {
+        var team = subs.filter(entry => entry !== main).slice(0, 3);
+        const entry = score([main?.creature, ...team.map(member => member.creature)]);
+        const level = entry?.total ?? 0;
+        if (level > best.level) {
+            best.main = main ? main.creature : null;
+            best.subs = team.map(entry => entry.creature);
+            best.level = level;
+            best.slv = entry.slv;
+        }
+    }
+    return best;
+}
+
 function searchPassiveSkill() {
-    var a2 = document.optionlist.a2.value ? document.optionlist.a2.value : "";
-    if (!a2) {
+    var form = document.optionlist;
+    var details = document.getElementById("passive_state2");
+    if (passiveLoadState !== "ready") {
+        if (passiveLoadState === "loading") {
+            form.res3.value = "データを読み込み中です。";
+        }
+        return;
+    }
+
+    var selected = form.a2.value;
+    if (!selected || !passive_data[selected]) {
         alert("何も選ばれてないよ");
         return;
     }
-    var memo_main = [];
-    var memo_sub = [];
-    var skillset = [];
-    var nameList = "";
-    var tmpSkill = {
-        skillName: a2,
-        skillLv: 0,
+
+    var creatures = selectableCreatures();
+    var names = new Map();
+    for (var creature of creatures) {
+        names.set(creature.name, (names.get(creature.name) || 0) + 1);
     }
-    var selectable = new Set();
-    for (var input of document.querySelectorAll("input[onclick]")) {
-        var pick = /^setCreature\('(\d+)'\)$/.exec(input.getAttribute("onclick"));
-        if (pick && Number(pick[1]) < 9996) {
-            selectable.add(Number(pick[1]));
-        }
-    }
-    skillData.forEach(function (creature) {
-        if (!selectable.delete(Number(creature.id))) return;
-        var isMain = creature.mainId === a2;
-        var isSub = subLevelFor(creature, a2) > 0;
-        if (isMain) memo_main.push(creature);
-        if (isSub) memo_sub.push(creature);
-        if (isMain || isSub) nameList += creature.name + ", ";
-    });
-    var match = matchSkill(memo_main, memo_sub, a2);
-    tmpSkill.skillLv = match.best_slv;
-    skillset.push(tmpSkill);
-    var resultRes3 = "[該当スキルを所持しているクリーチャー]\n" + nameList + "\n\n"
-    if (match.best_slv > 0) {
-        resultRes3 = resultRes3 + "最大効果は" + match.best + "] を組み合わせることで\n SLv" + match.best_slv + "が得られます。\n"
-    } else {
-        resultRes3 = resultRes3 + "このパッシブはクリーチャーパッシブ変換スキルでのみ入手できます。\n"
+    var label = creature => names.get(creature.name) > 1
+        ? creature.name + " (ID " + String(creature.id).padStart(4, "0") + ")"
+        : creature.name;
+    var result = matchSkill(creatures, Number(selected));
+    if (result.level === 0) {
+        form.res3.value = "選択できるクリーチャーに、このパッシブを持つ個体はいません。";
+        details.textContent = "";
+        return;
     }
 
-    document.optionlist.res3.value = resultRes3;
-    // オプション効果も引っ張ってきちゃう
-    var greet4 = document.getElementById('passive_state2');
-    greet4.innerHTML = '<p style="text-align: left">' + output2(skillset) + '</p>';
-
-}
-function subLevelFor(creature, skillId) {
-    return (creature.sub1Id === skillId ? creature.sub1IdLv : 0)
-         + (creature.sub2Id === skillId ? creature.sub2IdLv : 0)
-         + (creature.sub3Id === skillId ? creature.sub3IdLv : 0);
-}
-
-function matchSkill(main, sub, skillId) {
-    const rankedSubs = sub.map(creature => ({
-        creature,
-        level: subLevelFor(creature, skillId)
-    })).sort((a, b) => b.level - a.level);
-
-    const result = { best: "[ ", best_slv: 0 };
-    for (const leader of main.length ? main : [null]) {
-        const members = rankedSubs
-            .filter(entry => entry.creature.id !== leader?.id)
-            .slice(0, 3);
-        const leaderLevel = leader ? leader.mainLv + subLevelFor(leader, skillId) : 0;
-        const level = members.reduce((sum, entry) => sum + entry.level, leaderLevel);
-
-        if (level > result.best_slv) {
-            result.best_slv = level;
-            result.best = "[ " + [
-                leader?.name ?? "メイン空欄",
-                ...members.map(entry => entry.creature.name)
-            ].join(", ");
-        }
-    }
-    return result;
+    var team = [result.main, ...result.subs];
+    var roles = team.map((creature, slot) =>
+        creatureSlotTitles[slot] + "：" + (creature ? label(creature) : "空欄"));
+    form.res3.value = "最大SLv " + result.level + "\n" + roles.join("\n") +
+        "\n\n[該当スキルを所持しているクリーチャー]\n" + result.holders.map(label).join(", ");
+    details.innerHTML = '<p style="text-align: left">' + output2([{
+        skillName: Number(selected),
+        skillLv: result.slv,
+        rank: Number(passive_data[selected].rank),
+    }]) + '</p>';
 }
