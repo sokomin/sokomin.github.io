@@ -1,10 +1,10 @@
 export const bosses = [
-  {name:'ヒペリオン', expanded:true, image:'01b4', limit:1800, map:'太陽の関門', form:'本体', hp:400e9, def:4998000, res:150, cut:99, url:'hyperion', pause:'回避・移動', danger:'最大HP90%の一撃・連続5%'},
-  {name:'ラリカ', expanded:true, image:'01f9', limit:1800, map:'鏡の宮殿', form:'第1〜3段階合計', hp:900e9, def:9690000, res:140, cut:0, url:'larica', pause:'段階移行・鏡・分身', danger:'光・水・物理／HP吸収なし'},
-  {name:'ヌケロン', image:'01ef', limit:1800, map:'クリペの墓', form:'本体', hp:10e12, def:10251000, res:350, cut:99, url:'nukeron', pause:'移動・段階移行', danger:'HP吸収・心臓不可。抵抗はマップ補正前、能力低下は位相の仮定'},
-  {name:'エルシュカ', image:'01c6', limit:600, map:'静寂の星棺', form:'2段階合計', hp:10e12, def:20000160, res:150, cut:99, url:'elshuka', pause:'回避・段階移行', danger:'第1段階のカットで全体を試算。第2段階は99.5%で比較'},
+  {name:'ヒペリオン', expanded:true, image:'01b4', limit:1800, map:'太陽の関門', form:'本体', hp:400e9, def:4998000, res:150, cut:99.5, url:'hyperion', pause:'回避・移動', danger:'最大HP90%の一撃・連続5%'},
+  {name:'ラリカ', expanded:true, image:'01f9', limit:1800, map:'鏡の宮殿', form:'登場時のゲージ', hp:202e9, def:9690000, res:140, cut:99.5, url:'larica', pause:'段階移行・鏡・分身', danger:'光・水・物理／HP吸収なし'},
+  {name:'ヌケロン', image:'01ef', limit:1800, map:'クリペの墓', form:'本体', hp:10e12, def:10251000, res:350, cut:99.5, url:'nukeron', pause:'移動・段階移行', danger:'HP吸収・心臓不可。属性抵抗はマップ補正前の値'},
+  {name:'エルシュカ', image:'01c6', limit:600, map:'静寂の星棺', form:'2段階合計', hp:10e12, def:20000160, res:150, cut:99.5, url:'elshuka', pause:'回避・段階移行', danger:'カット率は第1・第2段階共通'},
   {name:'タビアクート', image:'0172', limit:1800, group:'精鋭討伐', level:1250, down:35, attr:100, map:'ヤティカヌの深層部', form:'初級・2段階', hp:100e6, def:81792, res:520, cut:0, url:'eliteboss', folder:'secret', pause:'回避・段階移行', danger:'各段階約5,000万HP。泡の連続被弾に注意'},
-  {name:'アスタロト', image:'0137', limit:1800, group:'ウィークリー討伐', level:800, down:25, attr:40, map:'アスタロトの洞窟', form:'本体・基礎HP試算', hp:4445010, def:67895, res:242, cut:0, url:'areaboss_astaroth', pause:'移動・回避', danger:'Lv800の基礎HPを使用。戦闘倍率は含まない'}
+  {name:'アスタロト', image:'0137', limit:1800, group:'ウィークリー討伐', level:800, down:25, attr:40, map:'アスタロトの洞窟', form:'本体・基礎HP', hp:4445010, def:67895, res:242, cut:0, url:'areaboss_astaroth', pause:'移動・回避', danger:'Lv800の基礎HPを使用。戦闘倍率は含まない'}
 ];
 
 const valid = x => Number.isFinite(x) && x >= 0;
@@ -67,12 +67,12 @@ export function createSoloReview(root, skill, calculate) {
       const survival=r.alive==null?'最大被弾・被ダメ・回復を入力':r.alive?'入力内で維持'
         : r.burst!=null && r.burst<=0?'一撃にHP '+fmt(Math.floor(-r.burst)+1)+'不足':'回復不足';
       panel.querySelector('[role]').textContent=[
-        time+' ／ '+((manual?'手動・':'')+(b.cut===0 && v.cut===0?'カット0%仮定':'HP・カット試算')),
+        time+' ／ '+(manual?'手動・':'')+(valid(v.cut)&&v.cut<=100?'カット率 '+v.cut+'%':'カット率を入力'),
         '実効DPS '+fmt(dps)+' ／ 必要 '+fmt(r.required),
         'DPS差 '+signed(r.delta),
         '生存 '+survival,
         [level<levelMin?'入場Lv不足':null,reason,!valid(v.hp)||!v.hp||!valid(v.immune)||!valid(v.transition)?'HP・時間を入力':null,
-          r.delta<0?'火力不足':null, valid(v.immune)&&valid(v.transition)&&v.immune+v.transition>=b.limit?'攻撃時間なし':null, r.onTime && r.alive && level>=levelMin && !b.group ? '数値目標内・ギミック別' : 'ソロ参考値'].filter(Boolean).join(' ／ ')
+          r.delta<0?'火力不足':null, valid(v.immune)&&valid(v.transition)&&v.immune+v.transition>=b.limit?'攻撃時間なし':null, r.onTime && r.alive && level>=levelMin && !b.group ? '数値目標内・ギミック別' : null].filter(Boolean).join(' ／ ')
       ].join('\n');
       panel.querySelector(':scope > details > div').textContent='Lv'+levelMin+'・能力低下'+(b.down??30)+'% ／ 基本SLv '+(result.skillLv||'—')+' ／ HP '+fmt(life)+' ／ 攻撃周期（CT込）'+fmt(interval)+'秒'+(nonOverlap?'（重ね掛けなし）':'')+' ／ '+b.danger;
     };

@@ -5,18 +5,20 @@ const SECRET_MAP_DATA_URL = './lib/data/secret_maps.json';
 
 const phaseBosses = new Map([
   ['GateofSun|000', [
-    { monsterId: 2208, lvMin: 1250, hpMul: 102171.05836189653, damageCutPct: 99 },
+    { monsterId: 2208, lvMin: 1250, hpMul: 102171.05836189653, damageCutPct: 99.5 },
   ]],
   ['Starcasket_of_Quiet|000', [
-    { monsterId: 2251, lvMin: 1250, hpMul: 2554276.4590474134, damageCutPct: 99 },
+    { monsterId: 2251, lvMin: 1250, hpMul: 2554276.4590474134, damageCutPct: 99.5 },
     { monsterId: 2254, name: '深淵の中の星、エルシュカ', lvMin: 1250, damageCutPct: 99.5 },
   ]],
+  ['Larica|000', [
+    { monsterId: 2391, lvMin: 1250, hp: 202e9, damageCutPct: 99.5, allowHunt: true },
+  ]],
   ['Tomb_of_Klippe|000', [
-    { monsterId: 2347, name: '大海をかき回すヌケロン', lvMin: 1250, hpMul: 2554276.4590474134, damageCutPct: 99 },
+    { monsterId: 2347, name: '大海をかき回すヌケロン', lvMin: 1250, hpMul: 2554276.4590474134, damageCutPct: 99.5 },
   ]],
 ]);
 
-// 討伐の試算。HPと感電なしのHP減少倍率を同じ単位で扱う。
 const subjugation = new Map([
   ['ArenaBoss4|000', { monsterId: 1940, name: 'アスタロト（デイリー）', lvMin: 800, hp: 800000000, factor: 50 }],
   ['ArenaBoss1|000', { monsterId: 1941, name: 'シュラグ（デイリー）', lvMin: 900, hp: 600000000, factor: 40 }],
@@ -82,6 +84,7 @@ export function getSecretMonsterModifier(secretKey, monsterId, level) {
   }
   const boss = phaseBosses.get(secretKey)?.find((row) => row.monsterId === monsterId);
   if (!boss) return base;
+  if (boss.hp && (level == null || level === boss.lvMin)) return { ...base, enemies: { ...base.enemies, [monsterId]: boss }, damageCutPct: boss.damageCutPct };
   return { ...base, hpMul: boss.hpMul ?? base.hpMul, damageCutPct: boss.damageCutPct };
 }
 
@@ -96,10 +99,11 @@ export function getMonstersForSecretMap(id) {
   for (const row of [...map.monsters, ...missingBosses]) {
     const monster = getMonsterById(row.monsterId);
     if (!monster) continue;
+    const boss = phaseBosses.get(map.key)?.find((item) => item.monsterId === row.monsterId);
     result.push({
       mapMobName: trial?.monsterId === row.monsterId ? trial.name : row.name || monster.name,
       ...(trial?.monsterId === row.monsterId ? { subjugationTrial: true } : {}),
-      ...(phaseBosses.get(map.key)?.some((boss) => boss.monsterId === row.monsterId) ? { bossEstimate: true } : {}),
+      ...(boss ? { bossEstimate: true, allowHunt: !!boss.allowHunt } : {}),
       lvMin: Number(row.lvMin) || Number(map.levelMin) || 1,
       lvMax: Number(row.lvMax) || Number(row.lvMin) || Number(map.levelMin) || 1,
       width: 0,

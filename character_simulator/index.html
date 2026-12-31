@@ -156,14 +156,14 @@
     "./lib/pvp_duel.js": "./lib/pvp_duel.js?v=d23e71664590",
     "./lib/pvp_profile.js": "./lib/pvp_profile.js?v=5feee32de873",
     "./lib/req_lv.js": "./lib/req_lv.js?v=e3738fb0f039",
-    "./lib/secret_map.js": "./lib/secret_map.js?v=a67530c8885b",
+    "./lib/secret_map.js": "./lib/secret_map.js?v=8f0277509f1b",
     "./lib/set_bonus.js": "./lib/set_bonus.js?v=c214f9f350ff",
     "./lib/set_op_bonus.js": "./lib/set_op_bonus.js?v=adad55ac46a7",
     "./lib/share.js": "./lib/share.js?v=799a1b65070e",
     "./lib/share_view.js": "./lib/share_view.js?v=7f135b6065af",
     "./lib/skill_document.js": "./lib/skill_document.js?v=d53bf330a9e7",
     "./lib/slot_resolver.js": "./lib/slot_resolver.js?v=19a6b780c226",
-    "./lib/solo95.js": "./lib/solo95.js?v=7b0eda19e251",
+    "./lib/solo95.js": "./lib/solo95.js?v=6c88d718e3d9",
     "./lib/stat_aggregator.js": "./lib/stat_aggregator.js?v=ae8938eb4287",
     "./lib/stat_finalizer.js": "./lib/stat_finalizer.js?v=2b5840d00eee",
     "./lib/stone_effects.js": "./lib/stone_effects.js?v=d44b565fab6b",
@@ -226,9 +226,9 @@
   <link rel="modulepreload" href="./lib/set_op_bonus.js?v=adad55ac46a7" fetchpriority="low">
   <link rel="modulepreload" href="./lib/map_monster.js?v=d509c1b3c64d" fetchpriority="low">
   <link rel="modulepreload" href="./lib/map_monster_modifiers.js?v=f3af883eb8f7" fetchpriority="low">
-  <link rel="modulepreload" href="./lib/secret_map.js?v=a67530c8885b" fetchpriority="low">
+  <link rel="modulepreload" href="./lib/secret_map.js?v=8f0277509f1b" fetchpriority="low">
   <link rel="modulepreload" href="./lib/hunt95.js?v=1946bcb08e47" fetchpriority="low">
-  <link rel="modulepreload" href="./lib/solo95.js?v=7b0eda19e251" fetchpriority="low">
+  <link rel="modulepreload" href="./lib/solo95.js?v=6c88d718e3d9" fetchpriority="low">
   <link rel="modulepreload" href="./lib/monster_level_calc.js?v=b3a6fc7479c1" fetchpriority="low">
   <link rel="modulepreload" href="./lib/pet_calc.js?v=75c2d289dbd0" fetchpriority="low">
   <link rel="modulepreload" href="./lib/guild.js?v=493684e7891b" fetchpriority="low">
@@ -3162,8 +3162,8 @@
 
               <div class="mapmon-panel">
                 <div id="hunt-panel">
-                  <strong>試算スキル</strong>
-                  <select id="hunt-skill" aria-label="狩場・ソロ討伐の試算スキル"></select>
+                  <strong>使用スキル</strong>
+                  <select id="hunt-skill" aria-label="狩場・ソロ討伐の使用スキル"></select>
                   <div id="hunt-review"></div>
                   <h4>モンスター詳細</h4>
                   <div id="mapmon-detail">
@@ -10340,7 +10340,7 @@ function refreshMonsterOptions() {
   select.replaceChildren(...choices.map(({row, index, name}) => {
     const lv = row.talos ? ' [Lv' + row.lvMin + ']' : collapsed ? ' [崩壊時 Lv1250-1600]' : secret
       ? (row.lvMin ? ` [初期Lv${row.lvMin}]` : '') : mapLevelLabel(row.lvMin, row.lvMax);
-    return new Option(name + (row.bossEstimate || row.subjugationTrial ? '（試算）' : '') + lv, String(index));
+    return new Option(name + (row.subjugationTrial ? '（試算）' : '') + lv, String(index));
   }));
   if (!choices.length) {
     select.add(new Option(mobs.length ? '該当なし' : secret ? '取得可能なモンスター情報なし' : '出現モンスターなし', ''));
@@ -10461,7 +10461,7 @@ function renderMonsterDetailFromRow(row) {
   html += '<div class="mapmon-detail">';
   html += '  <div class="mapmon-mob-img"><img src="' + esc(imgUrl) + '" onerror="this.style.display=\'none\'"></div>';
   html += '  <div class="mapmon-mob-meta">';
-  html += '    <div class="mapmon-mob-name">' + esc((row.mapMobName || raw.name) + (row.bossEstimate || row.subjugationTrial ? '（試算）' : '')) + '</div>';
+  html += '    <div class="mapmon-mob-name">' + esc((row.mapMobName || raw.name) + (row.subjugationTrial ? '（試算）' : '')) + '</div>';
   if (!row.talos && raw.name && raw.name !== row.mapMobName) {
     html += '    <div class="mapmon-mob-name-db">(' + esc(raw.name) + ')</div>';
   }
@@ -10504,9 +10504,9 @@ function renderMonsterDetailFromRow(row) {
     source: mapMonsterState.source, mapId: secretMeta?.key ?? mapMonsterState.mapId,
     placement: mobRowKey(row), monsterId: raw.id, level: lvCurrent,
     label: (meta?.name || $('mapmon-map-list').selectedOptions[0]?.textContent || '') + ' ／ '
-      + (row.mapMobName || raw.name) + (row.bossEstimate || row.subjugationTrial ? '（試算）' : '') + ' Lv' + lvCurrent,
+      + (row.mapMobName || raw.name) + (row.subjugationTrial ? '（試算）' : '') + ' Lv' + lvCurrent,
   });
-  huntEnemy = ['mapdb','collapsed','secret'].includes(target.source) && !row.bossEstimate && !row.talos
+  huntEnemy = ['mapdb','collapsed','secret'].includes(target.source) && (!row.bossEstimate || row.allowHunt) && !row.talos
     ? {...target,hp:raw.defaultHp>0 || isCollapsed ? final.defaultHp : null,cut:final.damageCutPct ?? getCurrentMapDamageCutPct(),phase:raw.species===5}
     : null;
   if ((row.talos || modifier.enemies) && $('damage-auto-sync')?.checked) {
