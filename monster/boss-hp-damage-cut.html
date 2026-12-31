@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<!--
+  Material Design Lite
+  Copyright 2015 Google Inc. All rights reserved.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License
+-->
+<!-- Terms of use for original articles and guides on Redstone Sokomin: https://sokomin.github.io/information/p.html -->
+<html lang="ja">
+
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Page styles -->
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css?family=Roboto:regular,bold,italic,thin,light,bolditalic,black,medium&amp;lang=en">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+    <link rel="stylesheet" href="https://sokomin.github.io/material.indigo-pink.min.css" />
+    <link rel="stylesheet" href="../styles.css">
+    <link rel="icon" href="../design/RedStoneLogo.png" sizes="32x32">
+    <link rel="icon" href="../design/RedStoneLogo.png" sizes="192x192">
+    <link rel="apple-touch-icon-precomposed" href="../design/RedStoneLogo.png">
+    <!-- Global site tag (gtag.js) - Google Analytics -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=UA-133658114-1"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+
+        gtag('config', 'UA-133658114-1');
+    </script>
+    <script type="text/javascript" src="../design/jquery-3.4.1.min.js"></script>
+    <script>
+        function enter() {
+            if (window.event.keyCode == 13) {
+                var last_keyword = $('#search-field').val();
+                window.location.href = "https://www.google.com/search?hl=ja&hq=inurl:sokomin.github.io&ie=UTF-8&oe=UTF-8&filter=0&q=" + last_keyword;
+            }
+        }
+    </script>
+    <title>レッドストーン 最終ダメージ補正表示｜盾の色とダメージカット・ボス別HP一覧｜赤石の民衆</title>
+    <meta name="description" content="日本版レッドストーンの最終ダメージ補正表示を4種類の盾で解説。モンスターが受けるスキルダメージの割合とカット率の違い、物理・魔法の計算例、討伐ボスのHPと必要ダメージ計算機を掲載。">
+    <link rel="canonical" href="https://sokomin.github.io/monster/boss-hp-damage-cut.html">
+    <style>
+        .android-large-table > .main-background {width:100%;padding-top:8px}
+        nav[data-breadcrumb] {text-align:left;padding:0 12px;line-height:1.6}
+        .boss-hp {max-width:850px;padding:0 12px 28px;margin:auto;text-align:left;font-size:16px;line-height:1.8}
+        .boss-hp h1 {font-size:1.55em;line-height:1.45;margin:20px 0 12px}
+        .boss-hp h2 {font-size:1.25em;line-height:1.5;margin:30px 0 10px}
+        .boss-hp p {font-size:inherit;line-height:inherit;margin:10px 0}
+        .boss-hp nav {display:flex;flex-wrap:wrap;gap:6px 18px}
+        .boss-hp table {width:100%;border-collapse:collapse;margin:12px 0 16px;font-size:15px}
+        .boss-hp th,.boss-hp td {border:1px solid #aa9976;padding:6px;text-align:right;background:#fffdf7;color:#302719}
+        .boss-hp thead th {background:#efe3c8}
+        .boss-hp th:first-child {text-align:left}
+        .boss-hp td {font-variant-numeric:tabular-nums}
+        @media(max-width:520px){.boss-hp table{font-size:13px}.boss-hp th,.boss-hp td{padding:5px 3px}.boss-hp td{white-space:nowrap}}
+        .boss-hp fieldset {margin:14px 0;padding:10px 14px;border:1px solid #aa9976;background:#fffdf7;min-width:0}
+        .boss-hp legend {font-weight:bold}
+        .boss-hp .values {display:flex;flex-wrap:wrap;gap:10px 20px}
+        .boss-hp label {flex:1 1 100px}
+        .boss-hp input {box-sizing:border-box;width:100%;padding:7px;border:1px solid #8b8069;font:inherit;line-height:1.4}
+        .boss-hp output {display:block;font-weight:bold;margin:10px 0;overflow-wrap:anywhere}
+        .boss-hp button {background:#fff;color:#302719;border:1px solid #8b8069;padding:6px 12px;font:inherit;cursor:pointer}
+        .boss-hp .shield td {text-align:left;white-space:normal}
+        .boss-hp .shield th:first-child {text-align:center;width:23%}
+        .boss-hp .shield img {display:block;margin:0 auto 2px}
+        .boss-hp .pet {vertical-align:middle;object-fit:contain;margin-right:5px}
+        .boss-hp caption {text-align:left;font-weight:bold}
+        .boss-hp h2 {scroll-margin-top:12px}
+    </style>
+</head>
+<body>
+    <div class="mdl-layout mdl-js-layout mdl-layout--fixed-header">
+        <a name="container"></a>
+        <div class="android-header mdl-layout__header mdl-layout__header--waterfall">
+            <div class="mdl-layout__header-row">
+                <span class="android-title mdl-layout-title">
+                    <a href="https://sokomin.github.io/index.html">
+                        <img class="android-logo-image" src="../design/logo3.png" alt="赤石の民衆">
+                    </a>
+                </span>
+                <!-- Add spacer, to align navigation to the right in desktop -->
+                <div class="android-header-spacer mdl-layout-spacer"></div>
+                <div
+                    class="android-search-box mdl-textfield mdl-js-textfield mdl-textfield--expandable mdl-textfield--floating-label mdl-textfield--align-right mdl-textfield--full-width">
+                    <label class="mdl-button mdl-js-button mdl-button--icon" for="search-field">
+                        <i class="material-icons">search</i>
+                    </label>
+                    <div class="mdl-textfield__expandable-holder">
+                        <input placeholder="サイト内検索(Enterで実行)" class="mdl-textfield__input" type="text"
+                            onkeypress="enter();" id="search-field">
+                    </div>
+                </div>
+                <!-- Navigation -->
+                <div class="android-navigation-container">
+                    <nav class="android-navigation mdl-navigation">
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://sokomin.github.io/index.html">ホーム</a>
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://sokomin.github.io/calculator.html">計算機</a>
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://sokomin.github.io/history.html">赤石史</a>
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://sokomin.github.io/link.html">リンク</a>
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://marshmallow-qa.com/sokoranominnsyu">お問合せ</a>
+                    </nav>
+                </div>
+                <span class="android-mobile-title mdl-layout-title">
+                    <a href="https://sokomin.github.io/index.html">
+                        <img class="android-logo-image" src="../design/logo3.png" alt="赤石の民衆">
+                    </a>
+                </span>
+                <button class="android-more-button mdl-button mdl-js-button mdl-button--icon mdl-js-ripple-effect"
+                    id="more-button">
+                    <i class="material-icons">more_vert</i>
+                </button>
+                <ul class="mdl-menu mdl-js-menu mdl-menu--bottom-right mdl-js-ripple-effect" for="more-button">
+                    <li class="mdl-menu__item">
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://sokomin.github.io/calculator.html">計算機</a>
+                    </li>
+                    <li class="mdl-menu__item">
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://sokomin.github.io/history.html">赤石史</a>
+                    </li>
+                    <li disabled class="mdl-menu__item">
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://sokomin.github.io/link.html">リンク</a>
+                    </li>
+                    <li class="mdl-menu__item">
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://marshmallow-qa.com/sokoranominnsyu">お問合せ</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+        <div class="android-drawer mdl-layout__drawer">
+            <span class="mdl-layout-title">
+                <h2>メニュー</h2>
+            </span>
+            <nav class="mdl-navigation">
+                <a class="mdl-navigation__link sokomin-layout-item" href="../item/item.html">
+                    <strong>アイテム</strong>
+                </a>
+                <a class="mdl-navigation__link sokomin-layout-skill" href="../skill/skill.html">
+                    <strong>スキル</strong>
+                </a>
+                <a class="mdl-navigation__link sokomin-layout-pt" href="../monster/monster.html">
+                    <strong>モンスター</strong>
+                </a>
+                <a class="mdl-navigation__link sokomin-layout-pt" href="../secret/secret.html">
+                    <strong>ダンジョン</strong>
+                </a>
+                <a class="mdl-navigation__link sokomin-layout-quest" href="../quest/quest.html">
+                    <strong>クエスト</strong>
+                </a>
+                <a class="mdl-navigation__link sokomin-layout-guild" href="../guild/guild.html">
+                    <strong>ギルド</strong>
+                </a>
+                <a class="mdl-navigation__link sokomin-layout-friend" href="../korea/korea-update.html">
+                    <strong>韓国情報</strong>
+                </a>
+                <a class="mdl-navigation__link sokomin-layout-info" href="../information/information.html">
+                    <strong>雑学</strong>
+                </a>
+            </nav>
+        </div>
+        <div class="android-large-table mdl-layout__content">
+
+            <div class="main-background mdl-typography--text-center" data-first-view>
+                <nav data-breadcrumb aria-label="パンくず"><a href="../index.html">トップ</a> ＞ <a href="monster.html">モンスター</a> ＞ ボスのHPとダメージカット</nav>
+                <article class="boss-hp">
+<h1>最終ダメージ補正表示とダメージカット</h1>
+<p>レッドストーン（RED STONE）でモンスターに表示される盾は、プレイヤーのスキルダメージをモンスターがどのくらい受けるかを示します。日本版の公式名称は「最終ダメージ補正表示」です。</p>
+<nav aria-label="ページ内目次"><a href="#shields">盾の色と効果</a><a href="#rates">カット率早見表</a><a href="#formula">計算機</a><a href="#order">物理・魔法とスキルの例外</a><a href="#hits">攻撃回数</a><a href="#daily">デイリー討伐</a><a href="#weekly">週間討伐</a><a href="#elite">精鋭・位相ボス</a><a href="#cuts">ボス別カット率</a><a href="#fields">狩場別の比較</a></nav>
+<h2 id="shields">盾の色とモンスターが受けるダメージ</h2>
+<table class="shield"><caption>日本版公式「最終ダメージ補正表示追加」（2025年6月12日）</caption>
+<thead><tr><th scope="col">表示</th><th scope="col">適用される効果</th></tr></thead>
+<tbody>
+<tr><th scope="row"><img src="https://sokomin.github.io/sokomin_repository/db/interface2/interface2_2526.png" width="33" height="37" alt="">茶色の盾</th><td>プレイヤーのスキルダメージを<br>少し減少させて受ける</td></tr>
+<tr><th scope="row"><img src="https://sokomin.github.io/sokomin_repository/db/interface2/interface2_2527.png" width="33" height="37" alt="">水色の盾</th><td>プレイヤーのスキルダメージを<br>半分以下で受ける</td></tr>
+<tr><th scope="row"><img src="https://sokomin.github.io/sokomin_repository/db/interface2/interface2_2528.png" width="33" height="37" alt="">黄色の盾</th><td>プレイヤーのスキルダメージを<br>1/4以下で受ける</td></tr>
+<tr><th scope="row"><img src="https://sokomin.github.io/sokomin_repository/db/interface2/interface2_2529.png" width="33" height="37" alt="">オレンジ色の盾</th><td>プレイヤーのスキルダメージを<br>10%以下で受ける</td></tr>
+</tbody></table>
+<p>「10%以下で受ける」のはモンスターです。補正前のスキルダメージが10万なら、受けるダメージは<strong>1万以下</strong>です。1万ちょうどとは限りません。</p>
+<p>軽減された割合をダメージカット率に換算すると、半分以下で受ける場合は50%以上、1/4以下なら75%以上、10%以下なら90%以上です。「少し減少」には数値の指定がありません。</p>
+<h2 id="rates">ダメージカット率と必要ダメージの早見表</h2>
+<p>以下はカット率を数値で指定した計算例です。盾の色だけでは、計算に使う正確なカット率は決まりません。</p>
+<p><strong>必要なカット前の累計ダメージ ＝ 最大HP ÷（1 − カット率）</strong></p>
+<p>例えば90%カットなら、1億 ÷（1 − 0.9）＝ 10億です。表の倍率は、同じHPでカットがない敵と比べた値です。一定割合の軽減だけが働き、途中で回復や形態変化がない場合に使えます。</p>
+<table><thead><tr><th scope="col">カット率</th><th scope="col">通る割合</th><th scope="col">必要量の倍率</th><th scope="col">HP1億での累計</th></tr></thead>
+<tbody>
+<tr><th scope="row">0%</th><td>100%</td><td>1倍</td><td>1億</td></tr>
+<tr><th scope="row">50%</th><td>50%</td><td>2倍</td><td>2億</td></tr>
+<tr><th scope="row">75%</th><td>25%</td><td>4倍</td><td>4億</td></tr>
+<tr><th scope="row">80%</th><td>20%</td><td>5倍</td><td>5億</td></tr>
+<tr><th scope="row">90%</th><td>10%</td><td>10倍</td><td>10億</td></tr>
+<tr><th scope="row">95%</th><td>5%</td><td>20倍</td><td>20億</td></tr>
+<tr><th scope="row">99%</th><td>1%</td><td>100倍</td><td>100億</td></tr>
+<tr><th scope="row">99.9%</th><td>0.1%</td><td>1,000倍</td><td>1,000億</td></tr>
+</tbody></table>
+<p>90%から95%に上がると、通る割合は10%から5%に半減します。同じHPでも、倒すのに必要なダメージは2倍です。</p>
+<h2 id="formula">ダメージカット計算機</h2>
+<p>基礎HPは億単位で入力します。5000万なら0.5、1億なら1です。最大HPが分かっているときはHP倍率を1にして、カット率は90%なら90と入力してください。</p>
+<form id="hp-form">
+<fieldset>
+<legend>必要ダメージ計算</legend>
+<div class="values">
+<label>基礎HP（億）<input name="base" type="number" min="0" step="any" value="1" required></label>
+<label>HP倍率（倍）<input name="multiplier" type="number" min="0" step="any" value="1" required></label>
+<label>カット率（%）<input name="cut" type="number" min="0" max="100" step="any" value="90" required></label>
+</div>
+<output aria-live="polite">最大HP 1億 ／ 必要な累計 10億</output>
+<button type="reset">初期値に戻す</button>
+</fieldset>
+</form>
+<script>
+(() => {
+    const form = document.getElementById('hp-form');
+    const result = form.querySelector('output');
+    const format = new Intl.NumberFormat('ja-JP', {maximumSignificantDigits: 10});
+    function calculate() {
+        const hp = form.elements.base.valueAsNumber;
+        const multiplier = form.elements.multiplier.valueAsNumber;
+        const cut = form.elements.cut.valueAsNumber;
+        if (!(hp > 0 && multiplier > 0 && cut >= 0 && cut <= 100)) {
+            result.value = 'HPと倍率は0より大きい数、カット率は0～100で入力してください。';
+            return;
+        }
+        if (cut === 100) {
+            result.value = '100%カットでは、この攻撃でHPを減らせません。';
+            return;
+        }
+        const total = hp * multiplier;
+        const needed = total * 100 / (100 - cut);
+        result.value = Number.isFinite(needed) && needed > 0
+            ? '最大HP ' + format.format(total) + '億 ／ 必要な累計 ' + format.format(needed) + '億'
+            : '入力した数値の桁数を確認してください。';
+    }
+    form.addEventListener('input', calculate);
+    form.addEventListener('submit', event => { event.preventDefault(); calculate(); });
+    form.addEventListener('reset', () => requestAnimationFrame(calculate));
+    calculate();
+})();
+</script>
+<p>最大HPは基礎HPにHP倍率を掛けた値です。基礎HP20億、90%カットなら、倍率1倍で必要な累計は200億、10倍なら2000億です。</p>
+<p>HP1億で90%カットの敵とHP5億で50%カットの敵は、どちらもカット前の累計で10億必要です。</p>
+<h2 id="order">物理・魔法の計算順序とスキルの例外</h2>
+<p>赤石の民衆の<a href="../character_simulator/index.html">キャラクターシミュレーター</a>では、次の順序で1発分のダメージを計算します。</p>
+<ul>
+<li>物理攻撃では、限界突破などを含めて上限を適用し、クリティカルや物理強打などの倍率を掛けた後に、敵のダメージカットを適用します。</li>
+<li>魔法攻撃では、属性抵抗と弱化、最終ダメージの補正を計算し、敵のダメージカットを適用します。魔法クリティカルならその倍率を掛けてから上限と限界突破を計算し、魔法強打なら上限と限界突破の計算後に強打の倍率を掛けます。</li>
+</ul>
+<p>これは計算機での処理順です。ゲームの盾が示すのはモンスターが受ける割合で、補正の順序は読み取れません。</p>
+<p><a href="monster-basic.html">モンスターの基本仕様</a>にあるように、ダメージカットの影響を受けないスキルもあります。その場合は計算機のカット率を0%にします。すでに実ダメが分かる場合は、次の方法で攻撃回数を求められます。</p>
+<h2 id="hits">実ダメから何発で倒せるかを計算する</h2>
+<p>敵の残りHPを1発の実ダメで割り、端数を切り上げます。残りHPが1億で実ダメが毎回250万なら、1億 ÷ 250万 ＝ 40発です。実ダメにはすでに軽減が反映されているので、カット率はもう一度掛けません。</p>
+<p>スキル説明の「◆」に続く数値が表記ダメ、限界突破などの補正を含む数値が与ダメです。敵に実際に与えたダメージが実ダメ、自分が受けるダメージが被ダメです。</p>
+<p>画面に出るダメージと敵のHPが減る量が異なる場合は、HPが実際に減った量を使います。画面の数値との比だけでは、敵のカット率は求められません。</p>
+<h2 id="daily">デイリー討伐のボス別HP一覧</h2>
+<p>以下のHPは日本版の2026年12月時点の目安です。複数の形態があるボスは、登場時のHPだけを載せています。</p>
+<table><thead><tr><th scope="col">ボス</th><th scope="col">HP目安</th></tr></thead>
+<tbody>
+<tr><th scope="row"><img class="pet" src="design/image/monster/01370000.png" width="34" height="34" loading="lazy" alt="">アスタロト</th><td>8億</td></tr>
+<tr><th scope="row"><img class="pet" src="design/image/monster/01320000.png" width="34" height="34" loading="lazy" alt="">シュラグ</th><td>6億</td></tr>
+<tr><th scope="row"><img class="pet" src="design/image/monster/013c0000.png" width="34" height="34" loading="lazy" alt="">ファルコン</th><td>8億</td></tr>
+<tr><th scope="row"><img class="pet" src="design/image/monster/014b0000.png" width="34" height="34" loading="lazy" alt="">ゲリオ</th><td>10億</td></tr>
+<tr><th scope="row"><img class="pet" src="design/image/monster/01f50000.png" width="34" height="34" loading="lazy" alt="">セルケピア</th><td>8億5000万</td></tr>
+</tbody></table>
+<h2 id="weekly">週間討伐のボス別HP一覧</h2>
+<table><thead><tr><th scope="col">対象</th><th scope="col">Lv</th><th scope="col">HP目安</th></tr></thead>
+<tbody>
+<tr><th scope="row"><img class="pet" src="design/image/monster/01380000.png" width="34" height="34" loading="lazy" alt="">アスタロトの眷属</th><td>900</td><td>9億1560万2500</td></tr>
+<tr><th scope="row"><img class="pet" src="design/image/monster/01320000.png" width="34" height="34" loading="lazy" alt="">シュラグ</th><td>1200</td><td>16億6591万1500</td></tr>
+<tr><th scope="row"><img class="pet" src="design/image/monster/013c0000.png" width="34" height="34" loading="lazy" alt="">ファルコン</th><td>1200</td><td>15億8931万9600</td></tr>
+<tr><th scope="row"><img class="pet" src="design/image/monster/014b0000.png" width="34" height="34" loading="lazy" alt="">ゲリオ</th><td>1000</td><td>17億7487万6500</td></tr>
+<tr><th scope="row"><img class="pet" src="design/image/monster/01f50000.png" width="34" height="34" loading="lazy" alt="">セルケピア</th><td>1250</td><td>20億</td></tr>
+</tbody></table>
+<p>セルケピアはデイリーの8億5000万に対して週間は20億です。週間で実ダメが毎回100万なら、20億 ÷ 100万 ＝ 2000発が目安です。両方で実ダメが同じとは限らないため、挑戦する区分に合わせて計算してください。</p>
+<h2 id="elite">精鋭討伐・位相ボスのHPとゲージの見方</h2>
+<p>ハシュラムは初級と中級で登場時のHPが同じでも、ゲージの本数が違います。表のHPは全ゲージの合計には換算していません。</p>
+<table><thead><tr><th scope="col">対象</th><th scope="col">HP目安</th><th scope="col">表示</th></tr></thead>
+<tbody>
+<tr><th scope="row"><img class="pet" src="design/image/monster/019a0000.png" width="34" height="34" loading="lazy" alt="">ハシュラム初級</th><td>21億3700万</td><td>×1</td></tr>
+<tr><th scope="row"><img class="pet" src="design/image/monster/019a0000.png" width="34" height="34" loading="lazy" alt="">ハシュラム中級</th><td>21億3700万</td><td>×2</td></tr>
+<tr><th scope="row"><img class="pet" src="design/image/monster/018e0000.png" width="34" height="34" loading="lazy" alt="">スザルアンキール初級</th><td>15億1460万2000</td><td>×4</td></tr>
+</tbody></table>
+<p>タビアクート初級で四隅にいる敵は前座です。ボス本体のHPとは分けて考えます。</p>
+<p>ヴェノムベッセルと位相ボスも、登場直後のHPを比べられます。段階が切り替わる戦闘では各段階の必要量を足します。</p>
+<table><thead><tr><th scope="col">対象</th><th scope="col">Lv</th><th scope="col">登場時のHP</th></tr></thead>
+<tbody>
+<tr><th scope="row"><img class="pet" src="design/image/monster/01c20000.png" width="34" height="34" loading="lazy" alt="">ヴェノムベッセル</th><td>2060</td><td>10億</td></tr>
+<tr><th scope="row"><img class="pet" src="design/image/monster/01f90000.png" width="34" height="34" loading="lazy" alt="">ラリカ</th><td>2200</td><td>20億</td></tr>
+<tr><th scope="row"><img class="pet" src="design/image/monster/01b40000.png" width="34" height="34" loading="lazy" alt="">ヒペリオン</th><td>2200</td><td>20億</td></tr>
+<tr><th scope="row"><img class="pet" src="design/image/monster/01ef0000.png" width="34" height="34" loading="lazy" alt="">ヌケロン</th><td>2200</td><td>20億</td></tr>
+<tr><th scope="row"><img class="pet" src="design/image/monster/01c60000.png" width="34" height="34" loading="lazy" alt="">エルシュカ</th><td>2200</td><td>20億</td></tr>
+</tbody></table>
+<h2 id="cuts">ボス別のダメージカット率と練習用の設定</h2>
+<p>次の数値はキャラクターシミュレーターで位相ボスを選んだときの試算用の設定です。盾の「10%以下」には、1%で受ける場合も0.5%で受ける場合も含まれます。</p>
+<table><caption>位相ボスの試算値</caption><thead><tr><th scope="col">ボス</th><th scope="col">カット率</th><th scope="col">受ける割合</th></tr></thead>
+<tbody>
+<tr><th scope="row"><img class="pet" src="design/image/monster/01b40000.png" width="34" height="34" loading="lazy" alt="">ヒペリオン</th><td>99%</td><td>1%</td></tr>
+<tr><th scope="row"><img class="pet" src="design/image/monster/01ef0000.png" width="34" height="34" loading="lazy" alt="">ヌケロン</th><td>99%</td><td>1%</td></tr>
+<tr><th scope="row"><img class="pet" src="design/image/monster/01c60000.png" width="34" height="34" loading="lazy" alt="">エルシュカ（第1段階）</th><td>99%</td><td>1%</td></tr>
+<tr><th scope="row"><img class="pet" src="design/image/monster/01c70000.png" width="34" height="34" loading="lazy" alt="">エルシュカ（第2段階）</th><td>99.5%</td><td>0.5%</td></tr>
+</tbody></table>
+<p><a href="../secret/assault_challenge.html#6">栄誉の祭典のタロースレプリカント</a>では、Lv1・1250・1500・2000の順にカット率の目安が0%・70%・90%・95%です。段階によって防御力や属性抵抗も変わるため、段階間の実ダメの差にはそれらの影響も含まれます。</p>
+<h2 id="fields">通常狩場・崩壊ミラー・位相狩場の比較</h2>
+<p>通常狩場では、同じマップでも敵の種類やレベルでHPの減り方が変わります。盾の色だけでカット率を決めず、同じ敵に同じスキルを使ったときの実ダメで比べましょう。</p>
+<p><a href="../information/collapsed_mirror.html">崩壊ミラーのレベル帯別設定</a>では、被ダメージ率はLv1250～1300の帯で80%、Lv1350～1400の帯で10%です。カット率に直すと20%と90%で、同じHPなら後者の討伐に必要な累計ダメージは前者の8倍です。</p>
+<p>位相狩場でHP10億の敵に挑む場合、仮に95%カットなら必要な累計は200億です。95%はこの計算例で使う仮の値です。</p>
+<h2 id="related">関連ページ</h2>
+<ul>
+<li><a href="areaboss2026.html">デイリー・週間討伐の参加方法とボス別攻略</a></li>
+<li><a href="areaboss_selkepia.html">セルケピア攻略</a></li>
+<li><a href="../secret/tabiakut.html">タビアクート攻略</a></li>
+<li><a href="../secret/suzal_ankir.html">スザルアンキール攻略</a></li>
+<li><a href="../calculation/physical-damage-simulator.html">物理ダメージ計算機</a></li>
+<li><a href="../calculation/calculation-magic-damage.html">魔法ダメージ計算機</a></li>
+<li><a href="../history/update2025.html">2025年のアップデート履歴（6月12日）</a></li>
+</ul>
+                </article>
+                <footer class="android-footer mdl-mega-footer">
+                    <font color="red">当サイトで利用している画像及びデータは、L&K Co., Ltd.に帰属します。
+                        <br>
+                        許可無くご利用又は転用する事は出来ませんので、予めご了承下さい。
+                        <br>
+                    </font>
+                    © L&K Co., Ltd. All Rights Reserved.<br>
+                </footer>
+            </div>
+            <script src="https://sokomin.github.io/material.min.js"></script>
+        </div>
+    </div>
+</body>
+
+</html>
