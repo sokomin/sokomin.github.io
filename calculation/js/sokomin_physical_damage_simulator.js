@@ -3,7 +3,7 @@
    namespace: SokominPDamage
    - 入力収集 → 各段階計算 → 中間結果 + 最終ダメージ
    - localStorage 保存 / URLクエリ共有 / プリセット読込 / JSONコピー
-   - 計算式は暫定。仕様変更や検証中の項目あり。
+   - 入力条件に基づく概算。
    ===================================================================== */
 (function (global) {
     'use strict';
@@ -27,7 +27,7 @@
         'diagramEffectPercent', 'diagramActivationRatePercent',
         'diagramExpectedValueMode', 'diagramAlwaysActivatedMode',
         'hitType',
-        'doubleCriticalDamageIncreasePercent', 'physicalHeavyHitDamageIncreasePercent',
+        'criticalDamageIncreasePercent', 'doubleCriticalDamageIncreasePercent', 'physicalHeavyHitDamageIncreasePercent', 'bloodFieldDamagePercent',
         'finalPhysicalDamagePercent', 'heavyHitOnlyPercent',
         'capSubtractValue', 'capSubtractStage'
     ];
@@ -74,7 +74,9 @@
         diagramExpectedValueMode: false,
         diagramAlwaysActivatedMode: false,
         hitType: 'normal',
-        doubleCriticalDamageIncreasePercent: 150,
+        criticalDamageIncreasePercent: 0,
+        doubleCriticalDamageIncreasePercent: 0,
+        bloodFieldDamagePercent: 0,
         physicalHeavyHitDamageIncreasePercent: 0,
         finalPhysicalDamagePercent: 0,
         heavyHitOnlyPercent: 0,
@@ -238,9 +240,9 @@
     function calcSkillDamageMultiplier(inputs) {
         var pct =
               toNumber(inputs.skillDamagePercent, 0)
-            + normalizePercent(inputs.damageOpPercent)
-            + normalizePercent(inputs.skillCorrectionPercent)
-            + normalizePercent(inputs.guildItemCorrectionPercent);
+            + toNumber(inputs.damageOpPercent, 0)
+            + toNumber(inputs.skillCorrectionPercent, 0)
+            + toNumber(inputs.guildItemCorrectionPercent, 0);
         return (100 + pct) / 100;
     }
 
@@ -292,11 +294,11 @@
     }
 
     function calcFinalAttackMultiplier(inputs) {
-        return 1 + normalizePercent(inputs.finalAttackPowerPercent) / 100;
+        return 1 + toNumber(inputs.finalAttackPowerPercent, 0) / 100;
     }
 
     function calcVsTypeMultiplier(inputs) {
-        var pct = normalizePercent(inputs.vsTypePhysicalDamagePercent);
+        var pct = toNumber(inputs.vsTypePhysicalDamagePercent, 0);
         var cap = normalizePercent(toNumber(inputs.vsTypeCapPercent, DEFAULT_INPUTS.vsTypeCapPercent));
         var capped = Math.min(pct, cap);
         return {
@@ -315,7 +317,7 @@
     }
 
     function calcLimitBreakMultiplier(inputs) {
-        return 1 + normalizePercent(inputs.limitBreakPhysicalEffectPercent) / 100;
+        return 1 + toNumber(inputs.limitBreakPhysicalEffectPercent, 0) / 100;
     }
 
     function calcDiagramMultiplier(inputs) {
@@ -333,7 +335,7 @@
 
     function calcCriticalMultiplier(inputs) {
         switch (inputs.hitType) {
-            case 'critical':       return 2;
+            case 'critical':       return 2 * (1 + toNumber(inputs.criticalDamageIncreasePercent, 0) / 100);
             case 'doubleCritical': return 4;
             case 'heavyHit':       return 3;
             case 'normal':
@@ -343,21 +345,22 @@
 
     function calcDoubleCriticalMultiplier(inputs) {
         if (inputs.hitType !== 'doubleCritical') return 1;
-        return 1 + normalizePercent(inputs.doubleCriticalDamageIncreasePercent) / 100;
+        return 1 + toNumber(inputs.doubleCriticalDamageIncreasePercent, 0) / 100;
     }
 
     function calcHeavyHitMultiplier(inputs) {
         if (inputs.hitType !== 'heavyHit') return 1;
-        return 1 + normalizePercent(inputs.physicalHeavyHitDamageIncreasePercent) / 100;
+        return 1 + toNumber(inputs.physicalHeavyHitDamageIncreasePercent, 0) / 100;
     }
 
     function calcFinalPhysicalMultiplier(inputs) {
-        return 1 + normalizePercent(inputs.finalPhysicalDamagePercent) / 100;
+        var strong = inputs.hitType === 'heavyHit' ? toNumber(inputs.heavyHitOnlyPercent, 0) : 0;
+        return 1 + (toNumber(inputs.finalPhysicalDamagePercent, 0) + strong) / 100;
     }
 
     function calcHeavyHitOnlyMultiplier(inputs) {
         if (inputs.hitType !== 'heavyHit') return 1;
-        return 1 + normalizePercent(inputs.heavyHitOnlyPercent) / 100;
+        return 1 + toNumber(inputs.heavyHitOnlyPercent, 0) / 100;
     }
 
     function applyCapSubtract(inputs, stageName, value) {
@@ -395,7 +398,7 @@
         var b = calcBaseDamage(inputs);
         steps.push({ key: 'weaponAttack',           label: '武器攻撃力',                   value: b.weaponAttack,           note: '使用モード: ' + (WEAPON_MODE_LABEL[inputs.weaponAttackMode] || inputs.weaponAttackMode) });
         steps.push({ key: 'strengthMultiplier',     label: '力補正',                       value: b.strengthMultiplier,     note: '1 + 力 / 200' });
-        steps.push({ key: 'skillDamageMultiplier',  label: 'スキル表記ダメージ倍率',         value: b.skillDamageMultiplier,  note: '(100 + 表記% + ダメージOP% + スキル補正% + ギルド/アイテム%) / 100' });
+        steps.push({ key: 'skillDamageMultiplier',  label: 'スキル・装備等の合算倍率',         value: b.skillDamageMultiplier,  note: '(100 + スキルの物理ダメージ補正% + ダメージOP% + スキル補正% + ギルド/アイテム%) / 100' });
         steps.push({ key: 'baseDamageBeforeDefense', label: '基礎物理ダメージ（防御前）',     value: b.baseDamageBeforeDefense });
 
         // 2. 防御補正
@@ -446,7 +449,7 @@
         // 7. 物理ダメージ上限キャップ
         //   cap = ベース上限 (default 20,000) + 称号 Lv 由来 flat + その他 flat
         //   通常ヒット相当のダメ部分を min(value, cap) でクリップ → そのあとクリ倍率等を乗せる。
-        var capBase  = toNumber(inputs.physicalDamageCapBase, 20000);
+        var capBase  = toNumber(inputs.physicalDamageCapBase, 20000) || 20000;
         var capTitle = toNumber(inputs.physicalLimitDamageFlat, 0);
         var capExtra = toNumber(inputs.physicalLimitDamageFlatExtra, 0);
         var damageCap = capBase + capTitle + capExtra;
@@ -483,7 +486,7 @@
 
         // 10. クリティカル種別
         var crit = calcCriticalMultiplier(inputs);
-        steps.push({ key: 'criticalMultiplier', label: 'クリティカル種別倍率', value: crit, note: 'ダメージ種別: ' + (HIT_TYPE_LABEL[inputs.hitType] || inputs.hitType) });
+        steps.push({ key: 'criticalMultiplier', label: 'クリティカル種別倍率（致命打ダメ増加込み）', value: crit, note: 'ダメージ種別: ' + (HIT_TYPE_LABEL[inputs.hitType] || inputs.hitType) });
         current = current * crit;
         steps.push({ key: 'afterCritical', label: 'クリティカル 適用後', value: current });
 
@@ -499,17 +502,18 @@
         current = current * hup;
         steps.push({ key: 'afterHup', label: '強打ダメ増加 適用後', value: current });
 
-        // 13. 最終物理ダメージ
         var fp = calcFinalPhysicalMultiplier(inputs);
-        steps.push({ key: 'finalPhysicalMultiplier', label: '最終物理ダメージ倍率', value: fp });
-        current = current * fp;
-        steps.push({ key: 'afterFinalPhysical', label: '最終物理ダメージ 適用後', value: current });
+        var strongPct = inputs.hitType === 'heavyHit' ? toNumber(inputs.heavyHitOnlyPercent, 0) : 0;
+        steps.push({ key: 'finalPhysicalMultiplier', label: '最終物理ダメージ倍率（強打時限界増幅込み）', value: fp,
+            note: '最終物理 ' + toNumber(inputs.finalPhysicalDamagePercent, 0) + '% ＋ 強打時限界増幅 ' + strongPct + '%' });
+        steps.push({ key: 'afterFinalPhysical', label: '最終物理のみの場合', value: current * (1 + toNumber(inputs.finalPhysicalDamagePercent, 0) / 100) });
+        current *= fp;
+        steps.push({ key: 'afterHeavyHitOnly', label: '最終物理と強打時限界増幅の適用後', value: current });
 
-        // 14. 物理強打時専用補正
-        var hho = calcHeavyHitOnlyMultiplier(inputs);
-        steps.push({ key: 'heavyHitOnlyMultiplier', label: '物理強打時専用倍率', value: hho });
-        current = current * hho;
-        steps.push({ key: 'afterHeavyHitOnly', label: '物理強打時専用補正 適用後', value: current });
+        var blood = 1 + toNumber(inputs.bloodFieldDamagePercent, 0) / 100;
+        steps.push({ key: 'bloodFieldMultiplier', label: 'ブラッドレコード最終ダメージ倍率', value: blood });
+        current *= blood;
+        steps.push({ key: 'afterBloodField', label: 'ブラッドレコード 適用後', value: current });
 
         // カンスト差し引き：最終結果前
         var afterCap4 = applyCapSubtract(inputs, 'beforeFinal', current);
@@ -520,27 +524,27 @@
 
         // ---- 警告 ----
         if (inputs.defenseMode !== 'subtract') {
-            warnings.push('防御補正方式「' + inputs.defenseMode + '」は検証中です。');
+            warnings.push('Mob防御力の補正に「' + (DEFENSE_MODE_LABEL[inputs.defenseMode] || '指定の方式') + '」を使った概算です。ゲーム内のダメージと異なる場合があります。');
         } else {
-            warnings.push('防御補正方式（subtract）も含めて、Mob防御力の影響は検証中です。');
+            warnings.push('この計算ではMob防御力を差し引きます（減算方式）。ゲーム内の防御補正によって結果が変わる場合があります。');
         }
         if (inputs.capSubtractStage !== 'none') {
-            warnings.push('カンスト差し引き位置「' + inputs.capSubtractStage + '」は暫定です。実機検証で位置が変わる可能性があります。');
+            warnings.push('この計算では「' + ({ afterBase: '基礎計算後', beforeMain: '主要倍率前', afterMain: '主要倍率後', beforeFinal: '最終結果前' }[inputs.capSubtractStage] || '指定の段階') + '」でカンスト分を差し引きます。ゲーム内で差し引く位置が異なると結果も変わります。');
         }
         if (toNumber(inputs.physicalLimitDamageFlat, 0) > 0 || toNumber(inputs.physicalLimitDamageFlatExtra, 0) > 0) {
-            warnings.push('物理限界ダメージは「ダメージ上限の引き上げ (キャップ)」として効きます。ベース上限 + 称号+ + その他+ を合計して min(value, cap) でクリップしています。実機の cap 算出ロジックは検証中。');
+            warnings.push('物理限界ダメージは上限を引き上げます。基本上限に称号とその他の加算分を足し、計算値がその上限を超えた分を切り捨てます。ゲーム内の上限の求め方によっては、この値と異なる場合があります。');
         }
         if (inputs.diagramExpectedValueMode && inputs.diagramAlwaysActivatedMode) {
             warnings.push('図案書「期待値計算」と「発動済み計算」が両方ONになっています。発動済み計算が優先されます。');
         }
         if (inputs.hitType === 'doubleCritical' && normalizePercent(inputs.physicalHeavyHitDamageIncreasePercent) > 0) {
-            warnings.push('ダブルクリティカル時に HUP（物理強打ダメージ増加%）が入力されていますが、適用範囲は未検証です（初期実装では物理強打時のみ適用）。');
+            warnings.push('ダブルクリティカル時に HUP（物理強打ダメージ増加%）が入力されていますが、この計算機では HUP を物理強打にだけ適用し、ダブルクリティカルには加えません。');
         }
         if (inputs.hitType === 'heavyHit' && normalizePercent(inputs.doubleCriticalDamageIncreasePercent) > 0) {
-            warnings.push('物理強打時に WUP（ダブルクリティカルダメージ増加%）が入力されていますが、適用範囲は未検証です（初期実装ではダブルクリティカル時のみ適用）。');
+            warnings.push('物理強打時に WUP（ダブルクリティカルダメージ増加%）が入力されていますが、この計算機では WUP をダブルクリティカルにだけ適用し、物理強打には加えません。');
         }
         if (toNumber(inputs.mobDefense, 0) >= 1000000) {
-            warnings.push('Mob防御力が高い値です。位相Mob 想定の場合、防御補正方式は要検証です。');
+            warnings.push('Mob防御力が高い値です。位相Mobを想定する場合は、防御補正方式による計算値の違いにご注意ください。');
         }
         if (normalizePercent(inputs.vsTypePhysicalDamagePercent) > normalizePercent(toNumber(inputs.vsTypeCapPercent, DEFAULT_INPUTS.vsTypeCapPercent))) {
             warnings.push('VS型別物理ダメージ% が上限値を超えています。上限値で丸めて計算しています。');
@@ -601,7 +605,7 @@
         rows +=
             '<tr class="sokomin-pdamage-row-final">' +
               '<td class="sokomin-pdamage-breakdown-key">★</td>' +
-              '<td class="sokomin-pdamage-breakdown-label">最終概算ダメージ</td>' +
+              '<td class="sokomin-pdamage-breakdown-label">対Mob物理ダメージ（1段の概算）</td>' +
               '<td class="sokomin-pdamage-breakdown-value">' + escapeHtml(formatNumber(result.finalDamage)) + '</td>' +
               '<td class="sokomin-pdamage-breakdown-note"></td>' +
             '</tr>';
@@ -952,7 +956,7 @@
         calculateDamage: calculateDamage,
         normalizePercent: normalizePercent,
         DEFAULT_INPUTS: DEFAULT_INPUTS,
-        // 個別関数（検証用）
+        // 個別計算関数
         calcWeaponAttack: calcWeaponAttack,
         calcStrengthMultiplier: calcStrengthMultiplier,
         calcSkillDamageMultiplier: calcSkillDamageMultiplier,

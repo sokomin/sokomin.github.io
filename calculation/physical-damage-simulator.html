@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=960">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>物理ダメージシミュレーター　赤石の民衆</title>
     <meta name="description" content="RED STONEの物理ダメージ計算式を構成要素ごとに分解し、最終攻撃力、種族型別物理ダメージ、限界突破、クリティカル、物理強打、最終物理ダメージなどの影響を確認できる概算シミュレーターです。" />
     <meta http-equiv="Content-Style-Type" content="text/css" />
@@ -115,7 +115,7 @@
                     <!-- ===== 使い方 ===== -->
                     <div class="sokomin-pdamage-howto">
                         <strong>使い方</strong><br>
-                        ① 簡易モードで武器攻撃力・力・スキル表記ダメージなどの主要項目を入力すると、ダメージが表示されます。<br>
+                        ① 簡易モードでは武器攻撃力・力・スキルの物理ダメージ補正（%）を入力して、Mobに与える物理ダメージを1段ごとに見積もれます。<br>
                         ② 詳細モードに切り替えると、最終攻撃力%、種族型別物理ダメージ%、限界突破、図案書、ダメージ種別ごとの倍率まで指定できます。<br>
                         ③ 入力値はブラウザに自動保存されます。一度閉じて再度開いた場合も、直近の入力が復元されます。<br>
                         ④ <strong>初期値に戻す</strong>ボタンで全項目をリセットできます。<br>
@@ -124,7 +124,7 @@
 
                     <!-- ===== 結果（最上部） ===== -->
                     <div class="sokomin-pdamage-result-box">
-                        <div class="sokomin-pdamage-result-label">最終概算ダメージ</div>
+                        <div class="sokomin-pdamage-result-label">対Mob物理ダメージ（1段の概算）</div>
                         <div class="sokomin-pdamage-result-value" id="spd-result-value">-</div>
                         <div class="sokomin-pdamage-result-sub" id="spd-result-sub">ダメージ種別: 通常</div>
                     </div>
@@ -137,7 +137,7 @@
 
                     <!-- ===== 基礎ダメージ ===== -->
                     <div class="sokomin-pdamage-section">
-                        <h3>基礎ダメージ</h3>
+                        <h2>基礎ダメージ</h2>
 
                         <div class="sokomin-pdamage-form-grid">
                             <div class="sokomin-pdamage-field">
@@ -173,8 +173,8 @@
                             </div>
 
                             <div class="sokomin-pdamage-field">
-                                <label for="spd-skillDamagePercent">スキル表記ダメージ%</label>
-                                <input type="number" id="spd-skillDamagePercent" step="1" value="0">
+                                <label for="spd-skillDamagePercent">スキルの物理ダメージ補正（%）</label>
+                                <input type="number" id="spd-skillDamagePercent" aria-describedby="spd-skill-percent-help" step="1" value="0">
                             </div>
                             <div class="sokomin-pdamage-field">
                                 <label for="spd-damageOpPercent">ダメージOP%</label>
@@ -191,19 +191,11 @@
                             </div>
                         </div>
 
-                        <details class="sokomin-pdamage-details">
-                            <summary>解説：基礎ダメージとは？</summary>
-                            <p>
-                                基礎ダメージは、武器攻撃力・力・スキル表記ダメージから組み立てられる「掛け算前の素のダメージ」です。<br>
-                                スキル表記ダメージ%（例: スキル説明文に書かれている「ダメージ + 1500%」など）と、ダメージOP%・スキル補正%・ギルド石像補正・アイテム補正の合計が、ここで一度に乗ります。<br>
-                                武器以外の攻撃力（盾・バッジ・矢など）は、力補正のみが乗る形で加算されます。
-                            </p>
-                        </details>
                     </div>
 
                     <!-- ===== 防御補正 ===== -->
                     <div class="sokomin-pdamage-section sokomin-pdamage-detail-only">
-                        <h3>防御補正</h3>
+                        <h2>防御補正</h2>
 
                         <div class="sokomin-pdamage-form-grid">
                             <div class="sokomin-pdamage-field">
@@ -222,8 +214,8 @@
                             <div class="sokomin-pdamage-field">
                                 <label for="spd-defenseMode">防御補正方式</label>
                                 <select id="spd-defenseMode">
-                                    <option value="subtract" selected>減算（baseDamage − defenseValue）</option>
-                                    <option value="coefficient">係数化（baseDamage × 係数）</option>
+                                    <option value="subtract" selected>減算（基礎ダメージ − 防御補正値）</option>
+                                    <option value="coefficient">係数化（基礎ダメージ × 係数）</option>
                                     <option value="ignore">無視（防御を考慮しない）</option>
                                 </select>
                             </div>
@@ -234,19 +226,11 @@
                             </div>
                         </div>
 
-                        <details class="sokomin-pdamage-details">
-                            <summary>解説：位相Mob と通常Mob の違い</summary>
-                            <p>
-                                通常Mob では Mob防御力による減算は予測不可能な小さな補正になる場合があります。<br>
-                                位相Mob では、スキル表記ダメージ等に近い数値で防御補正が効く可能性があり、Mob防御力が数百万規模になることもあります。<br>
-                                本シミュレーターでは「減算」「係数化」「無視」の 3 通りを切り替えて確認できるようにしています。
-                            </p>
-                        </details>
                     </div>
 
                     <!-- ===== 主要倍率 ===== -->
                     <div class="sokomin-pdamage-section">
-                        <h3>主要倍率</h3>
+                        <h2>主要倍率</h2>
 
                         <div class="sokomin-pdamage-form-grid">
                             <div class="sokomin-pdamage-field">
@@ -255,7 +239,7 @@
                             </div>
                             <div class="sokomin-pdamage-field">
                                 <label for="spd-vsTypePhysicalDamagePercent">種族型別物理ダメージ%</label>
-                                <input type="number" id="spd-vsTypePhysicalDamagePercent" min="0" step="1" value="0">
+                                <input type="number" id="spd-vsTypePhysicalDamagePercent" step="1" value="0">
                             </div>
 
                             <div class="sokomin-pdamage-field">
@@ -276,7 +260,7 @@
 
                     <!-- ===== 限界突破 ===== -->
                     <div class="sokomin-pdamage-section sokomin-pdamage-detail-only">
-                        <h3>限界突破</h3>
+                        <h2>限界突破</h2>
 
                         <div class="sokomin-pdamage-form-grid">
                             <div class="sokomin-pdamage-field">
@@ -292,7 +276,7 @@
                             </div>
                             <div class="sokomin-pdamage-field">
                                 <label for="spd-physicalDamageCapBase">物理ダメ上限 (ベース)</label>
-                                <input type="number" id="spd-physicalDamageCapBase" step="1" value="20000">
+                                <input type="number" id="spd-physicalDamageCapBase" min="0" step="1" value="20000">
                             </div>
 
                             <div class="sokomin-pdamage-field">
@@ -310,21 +294,11 @@
                             </div>
                         </div>
 
-                        <details class="sokomin-pdamage-details">
-                            <summary>解説：限界突破称号の効果 (キャップモデル)</summary>
-                            <p>
-                                限界突破称号は <strong>「ダメージの加算」ではなく「ダメージ上限の引き上げ」</strong> として効きます。<br>
-                                称号なし時のダメージ上限はおおよそ <strong>20,000</strong>。限界突破Lv5 で +15,000 引き上げられて上限 <strong>35,000</strong> となります (称号なし→Lv5 で「+15,000 加算」ではなく「上限が 20,000→35,000 に広がる」のが本質)。<br>
-                                <strong>限界突破 Lv</strong> セレクタを動かすと、「物理効果%」と「上限+ (称号由来)」が自動で公式表の値にセットされます (Lv1=+3,000/+1%、Lv2=+6,000/+2%、…、Lv5=+15,000/+5%)。<br>
-                                <strong>「物理効果% (合計)」</strong>は称号 Lv 由来分のほか、支援ミニペット（最上級1.5% / 究極3%）、フェーストーン、潜在能力発現、BFOP、アルカナ補助OP（Lv15-28 = 0.6〜2.1%）、装備解放変換などからも加算されます。手動で総量を上書きしてください。<br>
-                                <strong>「その他物理限界ダメージ上限+ (称号以外)」</strong>は魔力ストーン (+20,000) ／ 変異ミニペット系 ／ フェーストーン由来の上限引き上げ等を入れる枠。称号 + その他 = 上限引き上げ量、ベース20,000 と合算したものが最終キャップになります。
-                            </p>
-                        </details>
                     </div>
 
                     <!-- ===== 図案書 ===== -->
                     <div class="sokomin-pdamage-section sokomin-pdamage-detail-only">
-                        <h3>図案書</h3>
+                        <h2>図案書</h2>
 
                         <div class="sokomin-pdamage-form-grid">
                             <div class="sokomin-pdamage-field">
@@ -346,19 +320,11 @@
                             </div>
                         </div>
 
-                        <details class="sokomin-pdamage-details">
-                            <summary>解説：図案書の効果と発動率</summary>
-                            <p>
-                                純粋5セット は +150%、勇気1段階5セット + セットOP「限界の」4箇所 は +110% といった大きな増加幅を持ちますが、<strong>常時発動するわけではありません</strong>。<br>
-                                発動率を加味した期待値を見たい場合は「発動率を期待値として計算する」、確定発動シーンの最大値を見たい場合は「発動済みとして計算する」を選んでください。<br>
-                                両方ONの場合は「発動済み」が優先されます。
-                            </p>
-                        </details>
                     </div>
 
                     <!-- ===== クリティカル・ダメージ種別 ===== -->
                     <div class="sokomin-pdamage-section">
-                        <h3>ダメージ種別とクリティカル系倍率</h3>
+                        <h2>ダメージ種別とクリティカル系倍率</h2>
 
                         <div class="sokomin-pdamage-radio-group" id="spd-hitType-group">
                             <label><input type="radio" name="spd-hitType" value="normal" checked> 通常（×1）</label>
@@ -369,8 +335,12 @@
 
                         <div class="sokomin-pdamage-form-grid sokomin-pdamage-detail-only" style="margin-top:8px;">
                             <div class="sokomin-pdamage-field">
+                                <label for="spd-criticalDamageIncreasePercent">致命打ダメ増%</label>
+                                <input type="number" id="spd-criticalDamageIncreasePercent" step="1" value="0">
+                            </div>
+                            <div class="sokomin-pdamage-field">
                                 <label for="spd-doubleCriticalDamageIncreasePercent">ダブクリダメ増加%</label>
-                                <input type="number" id="spd-doubleCriticalDamageIncreasePercent" step="1" value="150">
+                                <input type="number" id="spd-doubleCriticalDamageIncreasePercent" step="1" value="0">
                             </div>
                             <div class="sokomin-pdamage-field">
                                 <label for="spd-physicalHeavyHitDamageIncreasePercent">強打ダメ増加%</label>
@@ -378,24 +348,19 @@
                             </div>
 
                             <div class="sokomin-pdamage-field">
+                                <label for="spd-bloodFieldDamagePercent">ブラッドレコード最終ダメ%</label>
+                                <input type="number" id="spd-bloodFieldDamagePercent" step="1" value="0">
+                            </div>
+                            <div class="sokomin-pdamage-field">
                                 <label for="spd-finalPhysicalDamagePercent">最終物理ダメージ%</label>
                                 <input type="number" id="spd-finalPhysicalDamagePercent" step="1" value="0">
                             </div>
                             <div class="sokomin-pdamage-field">
-                                <label for="spd-heavyHitOnlyPercent">物理強打時専用補正%</label>
+                                <label for="spd-heavyHitOnlyPercent">強打時限界増幅%（物理強打専用）</label>
                                 <input type="number" id="spd-heavyHitOnlyPercent" step="1" value="0">
                             </div>
                         </div>
 
-                        <details class="sokomin-pdamage-details">
-                            <summary>解説：クリティカル種別とダブクリダメ・強打ダメ増加</summary>
-                            <p>
-                                通常ヒットを 1 倍として、クリティカルは 2 倍、ダブルクリティカルは 4 倍、物理強打は 3 倍が乗ります。<br>
-                                さらにダブルクリティカル時のみ ダブクリダメ増加%（初期値150%）、物理強打時のみ 強打ダメ増加% が追加で乗ります。<br>
-                                最終物理ダメージ% は、クリティカル種別を問わず最後に乗る全体倍率として扱っています。<br>
-                                物理強打時専用補正% は、物理強打時にだけ適用される追加倍率です（例: 手装備「血の渇き」固有 150%）。
-                            </p>
-                        </details>
                     </div>
 
                     <!-- ===== 操作 ===== -->
@@ -409,7 +374,7 @@
 
                     <!-- ===== 中間計算ログ ===== -->
                     <div class="sokomin-pdamage-section">
-                        <h3>中間計算ログ</h3>
+                        <h2>中間計算ログ</h2>
                         <p style="font-size:12px;color:#666;">
                             各段階の値を上から順に表示します。倍率系は「N.NNNN 倍」、加算系は数値で表示します。
                         </p>
@@ -428,9 +393,9 @@
 
                     <!-- ===== プリセット読み込み ===== -->
                     <div class="sokomin-pdamage-section sokomin-pdamage-detail-only">
-                        <h3>プリセット読み込み</h3>
+                        <h2>プリセット読み込み</h2>
                         <p style="font-size:12px;color:#666;">
-                            他環境で書き出した入力値や、代表的な検証パターンの仮値を呼び出せます。<br>
+                            他環境で書き出した入力値や、計算例の入力値を呼び出せます。<br>
                             通常の入力は自動で保存され、ブラウザを閉じて再度開いても直近の値が復元されます。
                         </p>
                         <div class="sokomin-pdamage-preset-row">
@@ -442,122 +407,192 @@
 
                     <!-- ===== 入力JSON ===== -->
                     <div class="sokomin-pdamage-section sokomin-pdamage-detail-only">
-                        <h3>入力値（JSON）</h3>
+                        <h2>入力値（JSON）</h2>
                         <p style="font-size:12px;color:#666;">
                             現在の入力値です。「入力値をJSONとしてコピー」または「共有URLをコピー」で他環境に渡せます。
                         </p>
                         <textarea class="sokomin-pdamage-json-area" id="spd-json-area" readonly></textarea>
                     </div>
 
-                    <!-- ===== 仕様説明（SEO 用に直書き） ===== -->
+                    <div class="sokomin-pdamage-section">
+                        <h2>補足・注意事項</h2>
+                        <p id="spd-skill-percent-help"><strong>スキル欄の表記ダメージと実ダメージの違い</strong><br>
+                            ゲームのスキル欄に表示される物理ダメージの範囲は、表記専用の式で計算されます。たとえば「ゴッドハンド」（スキルLv50＋21）で「15,508.99～18,610.78 × 3」と表示された場合、前半は1段分の表記、×3は段数です。この数値や、表記から逆算した倍率は入力に使いません。</p>
+                        <p>「スキルの物理ダメージ補正（%）」には、スキルの物理ダメージ増減率を入力します。武器攻撃力99、力とその他の補正が0のとき、＋1,500%なら「1500」と入力し、防御前のダメージは（1＋99）×16＝1,600です。－50%なら「-50」と入力し、（1＋99）×0.5＝50です。</p>
+                        <ul id="spd-warnings-list" aria-label="入力に応じた注意事項"></ul>
+                        <p>キャラクターシミュレーターと比べるときは、武器の最大値と防御の「減算」を選び、種族型別の上限を300%にします。敵の最終ダメージ補正減少と図案書の効果を0にして、同じ攻撃の1段を比べてください。職業固有の追加攻撃や距離による補正は含みません。物理ダメージ上限のベースが0のときは20,000として計算します。</p>
+                        <p>ダブクリダメ増加の初期値は0%です。以前の設定を読み込むと、保存した値（例：150%）が優先されます。</p>
+                        <details class="sokomin-pdamage-details">
+                            <summary>解説：基礎ダメージとは？</summary>
+                            <p>
+                                基礎ダメージは、武器攻撃力や力、スキルの物理ダメージ補正などから求める、Mobの防御を適用する前の値です。<br>
+                                スキルの物理ダメージ補正に、ダメージOP・スキル補正・ギルド石像・アイテムの各補正を足して倍率を求めます。<br>
+                                武器以外の攻撃力（盾・バッジ・矢など）は、力補正のみが乗る形で加算されます。
+                            </p>
+                        </details>
+                        <details class="sokomin-pdamage-details">
+                            <summary>解説：位相Mob と通常Mob の違い</summary>
+                            <p>
+                                通常Mob では Mob防御力による減算は予測不可能な小さな補正になる場合があります。<br>
+                                位相Mob では、スキル欄の表記ダメージに近い数値で防御補正が効く可能性があり、Mob防御力が数百万規模になることもあります。<br>
+                                本シミュレーターでは「減算」「係数化」「無視」の 3 通りを切り替えて確認できるようにしています。
+                            </p>
+                        </details>
+                        <details class="sokomin-pdamage-details">
+                            <summary>解説：限界突破称号の効果 (キャップモデル)</summary>
+                            <p>
+                                限界突破称号には、<strong>上限を掛ける前のダメージを増やす効果</strong>と、<strong>上限そのものを引き上げる効果</strong>があります。<br>
+                                称号なし時のダメージ上限はおおよそ <strong>20,000</strong>。限界突破Lv5 で +15,000 引き上げられて上限 <strong>35,000</strong> となります (称号なし→Lv5 で「+15,000 加算」ではなく「上限が 20,000→35,000 に広がる」のが本質)。<br>
+                                <strong>限界突破 Lv</strong> セレクタを動かすと、「物理効果%」と「上限+ (称号由来)」が自動で公式表の値にセットされます (Lv1=+3,000/+1%、Lv2=+6,000/+2%、…、Lv5=+15,000/+5%)。<br>
+                                <strong>「物理効果% (合計)」</strong>は称号 Lv 由来分のほか、支援ミニペット（最上級1.5% / 究極3%）、フェーストーン、潜在能力発現、BFOP、アルカナ補助OP（Lv15-28 = 0.6〜2.1%）、装備解放変換などからも加算されます。手動で総量を上書きしてください。<br>
+                                <strong>「その他物理限界ダメージ上限+ (称号以外)」</strong>は魔力ストーン (+20,000) ／ 変異ミニペット系 ／ フェーストーン由来の上限引き上げ等を入れる枠。称号 + その他 = 上限引き上げ量、ベース20,000 と合算したものが最終キャップになります。
+                            </p>
+                        </details>
+                        <details class="sokomin-pdamage-details">
+                            <summary>解説：図案書の効果と発動率</summary>
+                            <p>
+                                純粋5セット は +150%、勇気1段階5セット + セットOP「限界の」4箇所 は +110% といった大きな増加幅を持ちますが、<strong>常時発動するわけではありません</strong>。<br>
+                                発動率を加味した期待値を見たい場合は「発動率を期待値として計算する」、確定発動シーンの最大値を見たい場合は「発動済みとして計算する」を選んでください。<br>
+                                両方ONの場合は「発動済み」が優先されます。
+                            </p>
+                        </details>
+                        <details class="sokomin-pdamage-details">
+                            <summary>解説：クリティカル種別とダブクリダメ・強打ダメ増加</summary>
+                            <p>
+                                通常ヒットを 1 倍として、クリティカルは 2 倍、ダブルクリティカルは 4 倍、物理強打は 3 倍が乗ります。<br>
+                                通常クリティカルには致命打ダメ増%、ダブルクリティカルにはダブクリダメ増加%、物理強打には強打ダメ増加%をそれぞれ掛けます。<br>
+                                最終物理ダメージ%はすべての攻撃に適用します。<br>
+                                物理強打のときだけ、最終物理ダメージ%に強打時限界増幅%を足してから倍率を求めます。
+                            </p>
+                        </details>
+                    </div>
+
+                    <!-- ===== 仕様説明 ===== -->
                     <div class="sokomin-pdamage-section sokomin-pdamage-spec">
-                        <h3>各項目の仕様説明</h3>
+                        <h2>各項目の仕様説明</h2>
 
                         <p>
                             物理ダメージは単純な攻撃力だけでは決まりません。
-                            力補正、スキル表記ダメージ、最終攻撃力、種族型別物理ダメージ、クリティカル種別、最終物理ダメージなど複数の倍率が関与します。
+                            力補正、スキルの物理ダメージ補正、最終攻撃力、種族型別物理ダメージ、クリティカル種別、最終物理ダメージなど複数の倍率が関与します。
                             位相Mob など一部の敵では防御力補正が通常Mob と異なる可能性があります。
                             ダブルクリティカル、物理強打、図案書、最終物理ダメージは適用条件を区別する必要があります。
                             このシミュレーターは仕様理解と比較用であり、ゲーム内完全一致を保証しません。
-                            負のスキル表記%と、上限適用後のMobダメージカットは、<a href="../character_simulator/">キャラクターシミュレーター</a>と共通の計算モデルを採用しています。上限とカットのゲーム内での処理順は未確定です。
+                            スキルのマイナス補正と、上限適用後のMobダメージカットは、<a href="../character_simulator/">キャラクターシミュレーター</a>と共通の計算モデルを採用しています。ゲーム内でカットが上限より先に適用される場合は、計算結果と実際のダメージが異なることがあります。
                         </p>
 
-                        <h4>1. 基礎物理ダメージ</h4>
+                        <h3>1. 基礎物理ダメージ</h3>
                         <pre>基礎物理ダメージ
-  = (1 + 武器攻撃力) × (1 + 力 / 200) × スキル表記ダメージ倍率
+  = (1 + 武器攻撃力) × (1 + 力 / 200) × スキル・装備等の合算倍率
   + 武器以外の攻撃力 × (1 + 力 / 200)</pre>
                         <dl>
                             <dt>武器攻撃力</dt>
                             <dd>基本攻撃力 + 転生補正 + 解放変換による武器最大/最小攻撃力OP の合計。最小・最大・平均・任意のいずれで計算するかを選択できます。</dd>
                             <dt>力補正</dt>
-                            <dd><code>1 + 力 / 200</code>。力 200 で +1.0 倍、力 30,000 で +151 倍に相当します。</dd>
-                            <dt>スキル表記ダメージ倍率</dt>
-                            <dd><code>(100 + スキル表記% + ダメージOP% + スキル補正% + ギルド石像/アイテム%) / 100</code>。すべて加算して 100% に乗せた合算倍率です。スキル表記%は負の値も反映します（例: −50% は、他の補正がなければ 0.5 倍）。</dd>
+                            <dd><code>1 + 力 / 200</code>。力 200 で 2 倍、力 30,000 で 151 倍に相当します。</dd>
+                            <dt>スキル・装備等の合算倍率</dt>
+                            <dd><code>(100 + スキルの物理ダメージ補正% + ダメージOP% + スキル補正% + ギルド石像/アイテム%) / 100</code>。すべて加算して 100% に乗せた合算倍率です。スキルの物理ダメージ補正は負の値も反映します（例: −50% は、他の補正がなければ 0.5 倍）。</dd>
                             <dt>武器以外の攻撃力</dt>
-                            <dd>盾・バッジ・矢などの装備攻撃力。本実装では力補正のみが乗る形にしています。</dd>
+                            <dd>盾・バッジ・矢などの装備攻撃力。この計算機では力補正だけを掛けます。</dd>
                         </dl>
 
-                        <h4>2. Mob防御力補正</h4>
-                        <pre>defenseValue
+                        <h3>2. Mob防御力補正</h3>
+                        <pre>防御補正値
   = Mob防御力 × (1 - 物理防御力減少% / 100) × (1 - ターゲット最終防御力無視% / 100)</pre>
                         <p>
                             通常Mob と位相Mob で計算挙動が異なる可能性があるため、減算 / 係数化 / 無視 を切り替えられるようにしています。
                         </p>
 
-                        <h4>3. 最終攻撃力%</h4>
+                        <h3>3. 最終攻撃力%</h3>
                         <p>
                             BFOP、装備の解放変換、ロト品指、神獣バッジ、ミッションブックなどから加算で稼げる増加%。
                             <code>1 + 最終攻撃力% / 100</code> として乗ります。
                         </p>
 
-                        <h4>4. 種族型別物理ダメージ%</h4>
+                        <h3>4. 種族型別物理ダメージ%</h3>
                         <p>
                             人間型 / アンデッド型 / 悪魔型 / 神獣型 / 動物型 / ボス型など、相手の型に対する物理ダメージ増加。
                             <strong>合計の上限は 300%</strong>（初期値）です。錬成抽出、解放変換、クリーチャーパッシブ Lv50（100%）、図案書系、恩寵強化系、魔法石系から獲得します。
                         </p>
 
-                        <h4>5. 敵の最終ダメージ補正減少%</h4>
+                        <h3>5. 敵の最終ダメージ補正減少%</h3>
                         <p>
                             フェーストーン由来の獲得が代表例。<code>1 + 敵最終ダメージ補正減少% / 100</code> として攻撃側の倍率に変換しています。
                         </p>
 
-                        <h4>6. 限界突破称号 物理効果% (合計)</h4>
+                        <h3>6. 限界突破称号 物理効果% (合計)</h3>
                         <p>
                             限界突破 Lv1=1% / Lv2=2% / Lv3=3% / Lv4=4% / Lv5=5%。これに加えて支援ミニペット、フェーストーン、潜在能力発現、BFOP、アルカナ補助OP、装備解放変換などで上乗せされます。
                         </p>
 
-                        <h4>7. 物理限界ダメージ上限 (キャップ)</h4>
+                        <h3>7. 物理限界ダメージ上限 (キャップ)</h3>
                         <p>
-                            限界突破は <strong>「ダメージの加算」ではなく「ダメージ上限の引き上げ」</strong> として効きます。<br>
+                            <strong>上限の加算分</strong>は、ダメージが上限に届くときに効きます。<br>
                             ベース上限 (称号なし時) = 20,000、限界突破Lv1=+3,000 / Lv2=+6,000 / Lv3=+9,000 / Lv4=+12,000 / Lv5=+15,000 / 魔力ストーン=+20,000 / フェーストーン関連 / 変異ミニペット組み合わせなどが上限引き上げ要素です。<br>
                             最終攻撃力・種族型別・敵の最終ダメージ補正減少・限界突破称号物理効果を掛けた値が cap を超えた場合は cap でクリップされます。Mobダメージカット、図案書、クリティカル倍率などは、その後に適用します。
                         </p>
 
-                        <h4>8. Mobダメージカット%</h4>
+                        <section style="max-width:calc(100vw - 64px);overflow-wrap:anywhere">
+                            <h4>対Mobの計算例　限界突破と強打を1段ずつ比べる</h4>
+                            <p>2026年12月の計算機で、武器最大値を使い、力とMob防御を0、限界突破Lv5（物理効果5%、上限＋15,000）、基本上限20,000とします。その他の加算・増加効果はすべて0、差し引きなしで計算します。日本版で観測したダメージと比べる際は、中間計算ログの処理順をゲームの確定仕様とみなさず、同じ種類の1段を比べてください。</p>
+                            <p>武器最大値29,999なら（1＋29,999）×1.05＝31,500で、上限35,000に届きません。39,999なら42,000のうち7,000が切り捨てられます。Lv0に戻すと、後者は40,000から20,000に制限されます。</p>
+                            <p>各行はカット率、通常1段、物理強打1段、強打率50%での1段平均、11段命中時の使用合計の期待値の順です。クリティカルと追加攻撃は含めません。</p>
+                            <ul>
+                                <li>上限未満・0%　31,500 ／ 94,500 ／ 63,000 ／ 693,000</li>
+                                <li>上限未満・80%　6,300 ／ 18,900 ／ 12,600 ／ 138,600</li>
+                                <li>上限超過・0%　35,000 ／ 105,000 ／ 70,000 ／ 770,000</li>
+                                <li>上限超過・80%　7,000 ／ 21,000 ／ 14,000 ／ 154,000</li>
+                            </ul>
+                            <p>最後の例では35,000×0.2＝7,000に強打倍率3を掛けると21,000です。強打率50%は比較用の仮定です。計算機で通常と物理強打を切り替え、両方の値を足して2で割り、11倍すると使用合計の期待値になります。全段通常なら77,000、全段強打なら231,000です。</p>
+                        </section>
+                        <h3>8. Mobダメージカット%</h3>
                         <p>
                             敵側のダメージカット率。<code>1 - Mobダメージカット% / 100</code> として、最大 100% でクランプします。
                             <strong>物理ダメージ上限を適用した後</strong>に掛けます。上限 20,000 に到達した通常ヒットは、50% カットなら 10,000、90% カットなら 2,000 になります。<br>
                             90% 以上 / 75% 以上 / 50% 以上 / 50% 未満 など、Mob ごとに段階があります。
                         </p>
 
-                        <h4>9. 図案書効果</h4>
+                        <h3>9. 図案書効果</h3>
                         <p>
                             純粋5セット = +150%（クリティカル/ダブルクリティカル専用、1段階発動率40%・5段階発動率70%）、勇気1段階5セット + セットOP「限界の」4箇所 = +110%（ダブルクリティカル/物理強打 両方に適用）など。
                             発動率を期待値として乗じるか、発動扱いで乗じるかを選べます。
                         </p>
 
-                        <h4>10. クリティカル倍率</h4>
+                        <h3>10. クリティカル倍率</h3>
                         <p>
-                            通常 = 1 ／ クリティカル = 2 ／ ダブルクリティカル = 4 ／ 物理強打 = 3。
+                            通常 = 1 ／ クリティカル = 2 ／ ダブルクリティカル = 4 ／ 物理強打 = 3。通常クリティカルでは、さらに <code>1 + 致命打ダメ増% / 100</code> を掛けます。
                         </p>
 
-                        <h4>11. ダブクリダメ増加%</h4>
+                        <h3>11. ダブクリダメ増加%</h3>
                         <p>
                             ダブルクリティカル時のみ <code>1 + ダブクリダメ増加% / 100</code> として乗ります。
                             支援ミニペット、手装備固有（ブレイブハンター系 +40% 最大）、フェーストーン（4〜20%）、コスチューム影クレスト（デュアル10% / 最上級8% / 上級6%）、ユニーク超越（1〜5%）、クリーチャーパッシブ「ダブルクリティカルダメージLv50」（Lv50 で 50% + 20%）、装備解放（4解放目 5〜12%）、BFOP（5%×2箇所）などで稼げます。
                         </p>
 
-                        <h4>12. 強打ダメ増加%</h4>
+                        <h3>12. 強打ダメ増加%</h3>
                         <p>
                             物理強打時のみ <code>1 + 強打ダメ増加% / 100</code> として乗ります。
                             アルカナ補助OP（Lv15-28 = 11〜32%）、クリーチャーパッシブ「物理限界打ダメージLv50」= 100%、フェーストーン 50〜250% などが代表例。
                         </p>
 
-                        <h4>13. 最終物理ダメージ%</h4>
+                        <h3>13. 最終物理ダメージ%</h3>
                         <p>
-                            ダメージ種別を問わず、最後に乗る全体倍率。
+                            ダメージ種別を問わず適用します。
                             一部覚醒スキル、支援ミニペット組み合わせ効果（30% / 50%）、コスチューム影クレスト（上級15% / 究極20%）、フェーストーン 3〜15% などで獲得します。
                         </p>
 
-                        <h4>14. 物理強打時専用補正%</h4>
+                        <h3>14. 強打時限界増幅%（物理強打時専用補正）</h3>
                         <p>
-                            物理強打時のみ別枠で乗る固有倍率。例: 手装備「血の渇き」固有 150%。
+                            手装備「血の渇き」の固有効果が150%、最終物理ダメージが50%なら、強打時は 1＋（50＋150）÷100＝3倍、ほかの攻撃は1.5倍です。強打ダメ増加%は別に掛けます。
+                        </p>
+                        <h3>15. ブラッドレコード最終ダメ%</h3>
+                        <p>
+                            対象マップでは、最終物理ダメージの計算後に <code>1 + ブラッドレコード最終ダメ% / 100</code> を掛けます。対象外では0にします。
                         </p>
                     </div>
 
                     <!-- ===== 更新履歴 ===== -->
                     <!-- <div class="sokomin-pdamage-section">
-                        <h3>更新履歴</h3>
+                        <h2>更新履歴</h2>
                         <table class="sokomin-pdamage-history-tbl">
                             <tbody>
                                 <tr>
@@ -570,10 +605,10 @@
 
                     <!-- ===== 注意書き（一番下） ===== -->
                     <div class="sokomin-pdamage-notice">
-                        <strong>【概算・検証中】このシミュレーターについて</strong><br>
+                        <strong>このシミュレーターの計算条件</strong><br>
                         本シミュレーターは、RED STONE の物理ダメージ計算式を理解しやすくするための<strong>概算ツール</strong>です。<br>
                         ゲーム内の実ダメージと完全一致することを保証するものではありません。<br>
-                        位相Mob、防御補正、カンスト差し引き位置、図案書発動率、物理限界ダメージの加算位置などは現在<strong>検証中</strong>です。<br>
+                        位相Mob、防御補正、カンスト差し引き位置、図案書発動率、物理限界ダメージの加算位置には、この計算機独自の仮定が含まれます。<br>
                         ゲーム側の<strong>仕様変更により式が変わる可能性</strong>もあります。
                     </div>
 
