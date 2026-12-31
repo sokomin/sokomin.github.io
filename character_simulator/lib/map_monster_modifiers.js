@@ -14,7 +14,7 @@ export const MAP_MONSTER_MOD_TABLE = {
   
 };
 
-const MODIFIER_CSV_URL = './lib/data/map_monster_modifiers.csv';
+const MODIFIER_CSV_URL = './lib/data/map_monster_modifiers.csv?v=39ed9d4f9034';
 const SECRET_MODIFIER_CSV_URL = './lib/data/secret_map_monster_modifiers.csv';
 let csvModifierTable = {};
 let secretCsvModifierTable = {};
@@ -71,11 +71,16 @@ function halfDamage(hps) {
 const phaseHp = field(1_000_000_000);
 const passEnemies = {2211: phaseHp, 2216: phaseHp, 2246: phaseHp, 2242: phaseHp};
 const ruinEnemies = {2212: phaseHp, 2214: phaseHp};
+const mizuna = Object.fromEntries([2209,2213,2240,2244].map(id => [id, field(800_000_000)]));
+const hanob = Object.fromEntries([2211,2216,2246,2242].map(id => [id, field(1_333_333_333)]));
 const enemyStats = {
   605: {2210: phaseHp, 2215: phaseHp, 2241: phaseHp, 2245: phaseHp},
   607: passEnemies,
   608: passEnemies,
-  721: {2209: phaseHp, 2213: phaseHp, 2240: phaseHp, 2244: phaseHp},
+  609: hanob,
+  610: hanob,
+  721: mizuna,
+  722: mizuna,
   723: ruinEnemies,
   724: ruinEnemies,
   796: {
@@ -198,7 +203,10 @@ const enemyStats = {
   1085: halfDamage(south), 1086: halfDamage(south),
   1093: halfDamage({...mire, 2131: byLevel(1676,113880290,1725,113890890)}),
   1094: halfDamage({...mire, 2131: byLevel(1676,113880290,1725,113890890)}),
-  1095: halfDamage({...mire, 2136: byLevel(1726,115593810,1754,115599910)}),
+  1095: {
+    ...halfDamage({...mire, 2136: byLevel(1726,115593810,1754,115599910)}),
+    ...Object.fromEntries([2066,2074,2121,2122,2123,2124].map(id => [id, {hp: mire[id] * 10, damageCutPct: 74}])),
+  },
   1096: halfDamage({...mire, 2136: byLevel(1726,115593810,1754,115599910)}),
   1097: halfDamage({2161:120856050, 2163:122582560, 2164:122668880, 2165:122668880, 2166:124434910, 2167:124434910}),
   1098: halfDamage({2161:130524534, 2162:134389700, 2163:132389165, 2164:132482390, 2165:132482390}),
@@ -206,6 +214,7 @@ const enemyStats = {
 };
 
 function effectiveCut(profile, fallback) {
+  if (profile?.damageCutPct != null) return profile.damageCutPct;
   return profile?.factor == null ? fallback ?? 0 : 100 - profile.factor * 100;
 }
 

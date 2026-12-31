@@ -2,8 +2,8 @@ export const bosses = [
   {name:'ヒペリオン', expanded:true, image:'01b4', limit:1800, map:'太陽の関門', form:'本体', hp:400e9, def:4998000, res:150, cut:99.5, url:'hyperion', pause:'回避・移動', danger:'最大HP90%の一撃・連続5%'},
   {name:'ラリカ', expanded:true, image:'01f9', limit:1800, map:'鏡の宮殿', form:'登場時のゲージ', hp:202e9, def:9690000, res:140, cut:99.5, url:'larica', pause:'段階移行・鏡・分身', danger:'光・水・物理／HP吸収なし'},
   {name:'ヌケロン', image:'01ef', limit:1800, map:'クリペの墓', form:'本体', hp:10e12, def:10251000, res:350, cut:99.5, url:'nukeron', pause:'移動・段階移行', danger:'HP吸収・心臓不可。属性抵抗はマップ補正前の値'},
-  {name:'エルシュカ', image:'01c6', limit:600, map:'静寂の星棺', form:'2段階合計', hp:10e12, def:20000160, res:150, cut:99.5, url:'elshuka', pause:'回避・段階移行', danger:'カット率は第1・第2段階共通'},
-  {name:'タビアクート', image:'0172', limit:1800, group:'精鋭討伐', level:1250, down:35, attr:100, map:'ヤティカヌの深層部', form:'初級・2段階', hp:100e6, def:81792, res:520, cut:0, url:'eliteboss', folder:'secret', pause:'回避・段階移行', danger:'各段階約5,000万HP。泡の連続被弾に注意'},
+  {name:'エルシュカ', image:'01c6', limit:600, map:'静寂の星棺', form:'2形態合計', hp:4004e9, def:20000160, res:150, cut:99.5, cut2:99.75, url:'elshuka', pause:'回避・段階移行', danger:'各形態のHPは総HPの半分。討伐時間は両形態の合計'},
+  {name:'タビアクート', image:'0172', limit:1800, group:'精鋭討伐', level:1250, down:35, attr:100, map:'ヤティカヌの深層部', form:'初級・2段階', hp:2702492220, def:81792, res:520, cut:90, url:'eliteboss', folder:'secret', pause:'回避・段階移行', danger:'泡の連続被弾に注意'},
   {name:'アスタロト', image:'0137', limit:1800, group:'ウィークリー討伐', level:800, down:25, attr:40, map:'アスタロトの洞窟', form:'本体・基礎HP', hp:4445010, def:67895, res:242, cut:0, url:'areaboss_astaroth', pause:'移動・回避', danger:'Lv800の基礎HPを使用。戦闘倍率は含まない'}
 ];
 
@@ -34,7 +34,8 @@ export function createSoloReview(root, skill, calculate) {
     const heading='<img width="44" height="44" alt="" src="https://sokomin.github.io/monster/design/image/monster/'+b.image+'0000.png">'+
       '<strong>'+b.name+' ・ '+b.form+'<small>'+(b.group??'位相ボス')+' ｜ '+b.limit/60+'分（'+b.limit+'秒）</small></strong>';
     const fields=[
-      ['hp','総HP',b.hp],['def','防御',b.def],['res','属性抵抗%',b.res],['cut','カット%',b.cut],
+      ['hp','総HP',b.hp],['def','防御',b.def],['res','属性抵抗%',b.res],['cut',b.cut2 == null ? 'カット%' : '第1形態カット%',b.cut],
+      ...(b.cut2 == null ? [] : [['cut2','第2形態カット%',b.cut2]]),
       ['immune','無敵 秒',0],['transition',b.pause+' 秒',0],
       ['peak','最大被弾HP',''],['incoming','平均被ダメ/秒',''],['recovery','自己回復/秒','']
     ];
@@ -58,16 +59,22 @@ export function createSoloReview(root, skill, calculate) {
       if (fold && !fold.open) return;
       const v=Object.fromEntries(inputs.map(i=>[i.dataset.field,i.valueAsNumber]));
       const manual=inputs.some(i=>i.value!==i.defaultValue || i.validity.badInput);
-      const enemy=valid(v.def)&&valid(v.res)&&valid(v.cut)&&v.cut<=100;
+      const cutsValid=valid(v.cut)&&v.cut<=100&&(b.cut2==null || (valid(v.cut2)&&v.cut2<=100));
+      const enemy=valid(v.def)&&valid(v.res)&&cutsValid;
       const result=enemy ? calculate(v,b) : {reason:'敵条件を入力'};
-      const {dps,life,reason,level,interval,nonOverlap}=result;
+      const {life,reason,level,interval,nonOverlap}=result;
+      let dps=result.dps;
+      if (b.cut2!=null && valid(dps)) {
+        const second=calculate({...v,cut:v.cut2},b).dps;
+        dps=!valid(second) ? null : dps && second ? 2/(1/dps+1/second) : 0;
+      }
       const r=estimate({limit:b.limit,...v,dps,life});
       const time=r.duration==null ? (dps===0 ? '攻撃不能' : '時間 —')
         : seconds(r.duration)+'秒（'+(r.onTime?'余裕 ':'超過 ')+seconds(Math.abs(r.margin))+'秒）';
       const survival=r.alive==null?'最大被弾・被ダメ・回復を入力':r.alive?'入力内で維持'
         : r.burst!=null && r.burst<=0?'一撃にHP '+fmt(Math.floor(-r.burst)+1)+'不足':'回復不足';
       panel.querySelector('[role]').textContent=[
-        time+' ／ '+(manual?'手動・':'')+(valid(v.cut)&&v.cut<=100?'カット率 '+v.cut+'%':'カット率を入力'),
+        time+' ／ '+(manual?'手動・':'')+(cutsValid?'カット率 '+v.cut+'%'+(b.cut2==null?'':' → '+v.cut2+'%'):'カット率を入力'),
         '実効DPS '+fmt(dps)+' ／ 必要 '+fmt(r.required),
         'DPS差 '+signed(r.delta),
         '生存 '+survival,
