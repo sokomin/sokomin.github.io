@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<!--
+  Material Design Lite
+  Copyright 2015 Google Inc. All rights reserved.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License
+-->
+<html lang="ja">
+
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Page styles -->
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css?family=Roboto:regular,bold,italic,thin,light,bolditalic,black,medium&amp;lang=en">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+    <link rel="stylesheet" href="https://sokomin.github.io/material.indigo-pink.min.css" />
+    <link rel="stylesheet" href="../styles.css">
+    <link rel="icon" href="../design/RedStoneLogo.png" sizes="32x32">
+    <link rel="icon" href="../design/RedStoneLogo.png" sizes="192x192">
+    <link rel="apple-touch-icon-precomposed" href="../design/RedStoneLogo.png">
+    <!-- Global site tag (gtag.js) - Google Analytics -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=UA-133658114-1"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+
+        gtag('config', 'UA-133658114-1');
+    </script>
+    <script type="text/javascript" src="../design/jquery-3.4.1.min.js"></script>
+    <script>
+        function enter() {
+            if (window.event.keyCode == 13) {
+                var last_keyword = $('#search-field').val();
+                window.location.href = "https://www.google.com/search?hl=ja&hq=inurl:sokomin.github.io&ie=UTF-8&oe=UTF-8&filter=0&q=" + last_keyword;
+            }
+        }
+    </script>
+    <title>幸運のチケットの交換品一覧とコースの違い 赤石の民衆</title>
+    <meta name="description" content="RED STONEの幸運のチケット12種類と黄金の人形・改の交換品一覧。幻想の幸運チケットで選べる装備、輪廻の指輪、各コースで付く称号、金のインゴット袋の個数を掲載。" />
+    <meta http-equiv="Content-Style-Type" content="text/css">
+    <meta http-equiv="Content-Script-Type" content="text/javascript">
+    <meta name="keywords" content="RED STONE,レッドストーン,赤石の民衆,そこらの民衆,ＲＥＤ ＳＴＯＮＥ,そこみん,赤石,攻略情報,ゲーム情報,仕様,データ,攻略,幸運のチケット,黄金の人形,ロトボックス" />
+    <link rel="canonical" href="https://sokomin.github.io/information/lucky_ticket.html" />
+    
+    <script src="https://sokomin.github.io/design/copy-provenance.js" data-sk-page="information~lucky_ticket" defer></script>
+    <style>
+        .android-large-table > .main-background.korea-content {box-sizing: border-box; width: 100%; padding: 0 max(12px, 4%);}
+        .ticket-guide, .korea-content > h1 {max-width: 950px; margin-left: auto; margin-right: auto;}
+        .ticket-guide { text-align: left; overflow-wrap: anywhere;}
+        .ticket-guide h2 {font-size: 1.55em; line-height:1.5; color:#e95388; margin:1.4em 0 .5em; text-align:center; scroll-margin-top:16px;}
+        .ticket-guide table#table10 {width:100%; margin:.6em auto 1em; line-height:1.55;}
+        .ticket-guide table#table10 td, .ticket-guide table#table10 th {padding:6px; white-space:normal;}
+        .ticket-guide table#table10 td:nth-child(2) {text-align:left;}
+        .ticket-guide .icon-navigation table#table10 td {text-align:center;}
+        .ticket-guide .icon-navigation a {display:block;}
+        .ticket-guide section {scroll-margin-top:16px; padding:1em 0; text-align:center;}
+        .ticket-guide section h2 {margin:.3em 0 .6em;}
+        .ticket-guide .items {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:6px 14px;}
+        .ticket-guide .item {display:flex;align-items:center;gap:8px;line-height:1.5;text-align:left;}
+        .ticket-guide .item img {object-fit:contain;flex:none;}
+        .ticket-guide .related {text-align:center;}
+    </style>
+</head>
+<body>
+    <div class="mdl-layout mdl-js-layout mdl-layout--fixed-header">
+        <a name="container"></a>
+        <div class="android-header mdl-layout__header mdl-layout__header--waterfall">
+            <div class="mdl-layout__header-row">
+                <span class="android-title mdl-layout-title">
+                    <a href="https://sokomin.github.io/index.html">
+                        <img class="android-logo-image" src="../design/logo3.png">
+                    </a>
+                </span>
+                <!-- Add spacer, to align navigation to the right in desktop -->
+                <div class="android-header-spacer mdl-layout-spacer"></div>
+                <div
+                    class="android-search-box mdl-textfield mdl-js-textfield mdl-textfield--expandable mdl-textfield--floating-label mdl-textfield--align-right mdl-textfield--full-width">
+                    <label class="mdl-button mdl-js-button mdl-button--icon" for="search-field">
+                        <i class="material-icons">search</i>
+                    </label>
+                    <div class="mdl-textfield__expandable-holder">
+                        <input placeholder="サイト内検索(Enterで実行)" class="mdl-textfield__input" type="text"
+                            onkeypress="enter();" id="search-field">
+                    </div>
+                </div>
+                <!-- Navigation -->
+                <div class="android-navigation-container">
+                    <nav class="android-navigation mdl-navigation">
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://sokomin.github.io/index.html">ホーム</a>
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://sokomin.github.io/calculator.html">計算機</a>
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://sokomin.github.io/history.html">赤石史</a>
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://sokomin.github.io/link.html">リンク</a>
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://marshmallow-qa.com/sokoranominnsyu">お問合せ</a>
+                    </nav>
+                </div>
+                <span class="android-mobile-title mdl-layout-title">
+                    <a href="https://sokomin.github.io/index.html">
+                        <img class="android-logo-image" src="../design/logo3.png">
+                    </a>
+                </span>
+                <button class="android-more-button mdl-button mdl-js-button mdl-button--icon mdl-js-ripple-effect"
+                    id="more-button">
+                    <i class="material-icons">more_vert</i>
+                </button>
+                <ul class="mdl-menu mdl-js-menu mdl-menu--bottom-right mdl-js-ripple-effect" for="more-button">
+                    <li class="mdl-menu__item">
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://sokomin.github.io/calculator.html">計算機</a>
+                    </li>
+                    <li class="mdl-menu__item">
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://sokomin.github.io/history.html">赤石史</a>
+                    </li>
+                    <li disabled class="mdl-menu__item">
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://sokomin.github.io/link.html">リンク</a>
+                    </li>
+                    <li class="mdl-menu__item">
+                        <a class="mdl-navigation__link mdl-typography--text-uppercase"
+                            href="https://marshmallow-qa.com/sokoranominnsyu">お問合せ</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+        <div class="android-drawer mdl-layout__drawer">
+            <span class="mdl-layout-title">
+                <h2>メニュー</h2>
+            </span>
+            <nav class="mdl-navigation">
+                <a class="mdl-navigation__link sokomin-layout-item" href="../item/item.html">
+                    <strong>アイテム</strong>
+                </a>
+                <a class="mdl-navigation__link sokomin-layout-skill" href="../skill/skill.html">
+                    <strong>スキル</strong>
+                </a>
+                <a class="mdl-navigation__link sokomin-layout-pt" href="../monster/monster.html">
+                    <strong>モンスター</strong>
+                </a>
+                <a class="mdl-navigation__link sokomin-layout-pt" href="../secret/secret.html">
+                    <strong>ダンジョン</strong>
+                </a>
+                <a class="mdl-navigation__link sokomin-layout-quest" href="../quest/quest.html">
+                    <strong>クエスト</strong>
+                </a>
+                <a class="mdl-navigation__link sokomin-layout-guild" href="../guild/guild.html">
+                    <strong>ギルド</strong>
+                </a>
+                <a class="mdl-navigation__link sokomin-layout-friend" href="../korea/korea-update.html">
+                    <strong>韓国情報</strong>
+                </a>
+                <a class="mdl-navigation__link sokomin-layout-info" href="../information/information.html">
+                    <strong>雑学</strong>
+                </a>
+            </nav>
+        </div>
+        <div class="android-large-table mdl-layout__content">
+            <!--main-->
+            <a href="../index.html">トップ</a> &gt;&gt; <a href="../information/information.html">雑学</a>
+            <div class="main-background mdl-typography--text-center korea-content">
+                <br>
+                <h1>幸運のチケット</h1>
+<div class="ticket-guide" id="tickets">
+ロトボックスなどで入手した幸運のチケットをゲーム内で使うと、交換品を1つ選べます。<br>
+<nav class="index_table icon-navigation" aria-label="ページ内目次">
+<table id="table10" class="icon-navigation-table" style="max-width:640px"><tbody><tr><th colspan="3">目次</th></tr>
+<tr><td><a href="#box"><img src="../item/design/image/item/iconItem_2945.png" width="45" height="45" alt=""><br><span>▼BoxⅡの7種類</span></a></td>
+<td><a href="#other"><img src="../item/design/image/item/iconItem_0952.png" width="45" height="45" alt=""><br><span>▼その他の5種類</span></a></td>
+<td><a href="#gold"><img src="../item/design/image/item/iconItem_3443.png" width="45" height="45" alt=""><br><span>▼黄金の人形・改</span></a></td>
+</tr></tbody></table>
+</nav>
+「幻想チケ」は幻想の幸運チケットの略称です。ブラックファイヤーユニーク装備17種のうち1個、または金のインゴット袋120個を選べます。<br>
+表のチケット名を選ぶと、装備のアイコンと交換内容を確認できます。<br>
+<br>
+<h2 id="box">幸運のチケットBoxⅡの7種類</h2>
+2026年6月11日時点の交換内容です。<br>
+<a href="#gold">黄金の人形・改</a>の交換候補にも、この7種類が含まれます。<br>
+装備などの代わりに金のインゴット袋を選ぶと、右欄の個数を受け取れます。<br>
+<table id="table10">
+<colgroup><col style="width:32%"><col style="width:48%"><col style="width:20%"></colgroup>
+<thead><tr><th scope="col">チケット名</th><th scope="col">装備などの交換候補</th><th scope="col">金のインゴット袋</th></tr></thead>
+<tbody>
+<tr><td><a href="#lucky-0">幻想の幸運チケット</a><br>装備17種</td><td>ブラックファイヤーユニーク装備から1個</td><td>120個</td></tr>
+<tr><td><a href="#lucky-1">輪廻の幸運チケット</a><br>装備14種</td><td>希望・記憶・願い・思い出の指輪から対象の1個、または幸運の刻印の書5個</td><td>80個</td></tr>
+<tr><td><a href="#lucky-2">加護の幸運チケット</a><br>装備16種</td><td>称号付きの775ULT職鎧[Nx]、または幸運の神秘鏡2個</td><td>120個</td></tr>
+<tr><td><a href="#lucky-3">至高の幸運チケット・改</a><br>装備46種</td><td>称号付きのクロウ・シャイエン装備[Nx]、または幸運の神秘鏡1個</td><td>100個</td></tr>
+<tr><td><a href="#lucky-4">究極の幸運チケット・改</a><br>装備14種</td><td>称号付きのユニーク指輪[Nx]、または解放オプション変換器・改1個</td><td>60個</td></tr>
+<tr><td><a href="#lucky-5">無限の幸運チケット・改</a><br>装備26種</td><td>最終段階のインフィニティ武器[Nx]、または幸運の神秘鏡1個</td><td>80個</td></tr>
+<tr><td><a href="#lucky-6">神秘の幸運チケット・改</a><br>装備18種</td><td>称号付きのブーツ、または幸運の封印解放道具箱(ブーツ)1個</td><td>120個</td></tr>
+</tbody>
+</table>
+<br>
+<h2 id="other">その他の幸運チケット5種類</h2>
+例えば、手持ちのブーツを[Nx]化したい場合は「神秘の幸運チケット」を使います。「神秘の幸運チケット・改」では、交換候補に幸運の封印解放道具箱(ブーツ)があります。<br>
+<table id="table10">
+<colgroup><col style="width:32%"><col style="width:48%"><col style="width:20%"></colgroup>
+<thead><tr><th scope="col">チケット名</th><th scope="col">装備などの交換候補</th><th scope="col">金のインゴット袋</th></tr></thead>
+<tbody>
+<tr><td><a href="#lucky-7">奇跡の幸運チケット</a><br>装備25種</td><td>称号付きの防具、または幸運の神秘鏡2個</td><td>120個</td></tr>
+<tr><td><a href="#lucky-8">至高の幸運チケット</a><br>装備38種</td><td>称号付きの武器、または幸運の神秘鏡1個</td><td>100個</td></tr>
+<tr><td><a href="#lucky-9">究極の幸運チケット</a><br>装備15種</td><td>称号付きのユニーク指輪、または手持ちの対象指輪を[Nx]化（4枠中3枠解放）</td><td>60個</td></tr>
+<tr><td><a href="#lucky-10">無限の幸運チケット</a><br>装備24種</td><td>インフィニティ武器8[Nx]、または手持ちの対象インフィニティ武器の等級を1段階上げる</td><td>80個</td></tr>
+<tr><td><a href="#lucky-11">神秘の幸運チケット</a><br>装備13種</td><td>称号付きのブーツ、または手持ちの対象ブーツを[Nx]化（4枠中3枠解放）</td><td>80個</td></tr>
+</tbody>
+</table>
+<br>
+装備に付く称号はコースごとに異なります。例えば、加護の幸運チケットで巨神の甲冑[Nx]を選ぶと、Aなら[RED STONE]が2つ、Bなら[運比率上昇Lv2]が2つ付きます。<br>
+<section id="lucky-0"><h2>幻想の幸運チケット</h2>
+<strong>装備を選ぶ場合（17種から1個）</strong>　ブラックファイヤーユニーク<br>
+<table id="table10">
+<colgroup><col style="width:23%"><col style="width:77%"></colgroup>
+<thead><tr><th scope="col">部位</th><th scope="col">装備名</th></tr></thead>
+<tbody>
+<tr><td>首</td><td><span class="item"><img src="../item/design/image/item/iconItem_2633.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>国王の結び</span></span><span class="item"><img src="../item/design/image/item/iconItem_2642.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>八面鏡</span></span></td></tr>
+<tr><td>腰</td><td><span class="item"><img src="../item/design/image/item/iconItem_2643.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ヘクターの誇り</span></span><span class="item"><img src="../item/design/image/item/iconItem_2644.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ブルーミングコイル</span></span></td></tr>
+<tr><td>手</td><td><span class="item"><img src="../item/design/image/item/iconItem_2645.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>漢の拳</span></span><span class="item"><img src="../item/design/image/item/iconItem_2646.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>バターフィンガー</span></span></td></tr>
+<tr><td>頭</td><td><span class="item"><img src="../item/design/image/item/iconItem_2647.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>カーディナルタフト</span></span><span class="item"><img src="../item/design/image/item/iconItem_2648.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>女術師のコイフ</span></span></td></tr>
+<tr><td>鎧</td><td><span class="item"><img src="../item/design/image/item/iconItem_2649.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>タイタンの肩</span></span><span class="item"><img src="../item/design/image/item/iconItem_2634.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>色褪せ鎧</span></span><span class="item"><img src="../item/design/image/item/iconItem_2635.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シックスの狂気</span></span></td></tr>
+<tr><td>足</td><td><span class="item"><img src="../item/design/image/item/iconItem_2636.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ダオリングの護持</span></span><span class="item"><img src="../item/design/image/item/iconItem_2637.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>フェノンの壺</span></span></td></tr>
+<tr><td>背</td><td><span class="item"><img src="../item/design/image/item/iconItem_2638.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ディザスター</span></span><span class="item"><img src="../item/design/image/item/iconItem_2639.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>コンテンポラリーアルチザン</span></span></td></tr>
+<tr><td>耳</td><td><span class="item"><img src="../item/design/image/item/iconItem_2640.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>複製特異点</span></span><span class="item"><img src="../item/design/image/item/iconItem_2641.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>女神の香り</span></span></td></tr>
+</tbody>
+</table>
+<br>
+<strong>装備の代わりに受け取れるもの</strong>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_3443.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>金のインゴット袋 120個</span></span>
+</div></td></tr></tbody></table>
+<a href="#tickets">チケット一覧に戻る</a></section>
+<section id="lucky-1"><h2>輪廻の幸運チケット</h2>
+<strong>装備を選ぶ場合（14種から1個）</strong>　刻印レベル20<br>
+<table id="table10">
+<colgroup><col style="width:23%"><col style="width:77%"></colgroup>
+<thead><tr><th scope="col">コース</th><th scope="col">付与される称号など</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>[RED STONE DX]</td></tr>
+<tr><td>B</td><td>[RED STONE]＋[全異常抵抗 DX]</td></tr>
+</tbody>
+</table>
+<br>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_1620.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>希望の指輪[ファイア]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1620.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>希望の指輪[シールド]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1624.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>記憶の指輪[チャージ]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1624.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>記憶の指輪[トラップ]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1624.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>記憶の指輪[プログレス]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1623.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>記憶の指輪[トランスフォーム]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1632.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>願いの指輪[ヘラクレス]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1632.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>願いの指輪[フォーチュン]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1632.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>願いの指輪[ウィズダム]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1632.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>願いの指輪[タフ]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1628.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>思い出の指輪[エクスペリエンス]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1628.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>思い出の指輪[ソウルガード]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1628.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>思い出の指輪[バーサーカー]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1628.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>思い出の指輪[バイタリティー]</span></span>
+</div></td></tr></tbody></table>
+<strong>装備以外を選ぶ場合（いずれか1つ）</strong>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_1617.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>幸運の刻印の書 5個</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3443.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>金のインゴット袋 80個</span></span>
+</div></td></tr></tbody></table>
+<a href="#tickets">チケット一覧に戻る</a></section>
+<section id="lucky-2"><h2>加護の幸運チケット</h2>
+<strong>装備を選ぶ場合（16種から1個）</strong><br>
+<table id="table10">
+<colgroup><col style="width:23%"><col style="width:77%"></colgroup>
+<thead><tr><th scope="col">コース</th><th scope="col">付与される称号など</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>[RED STONE]×2</td></tr>
+<tr><td>B</td><td>[運比率上昇Lv2]×2</td></tr>
+<tr><td>C</td><td>[最大HP効率Lv6]×2</td></tr>
+</tbody>
+</table>
+<br>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_2945.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>巨神の甲冑[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2969.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>聖戦の遺物[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2944.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>鉄の奔流[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2960.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>女帝のストール[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2956.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>スペルカット[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2968.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ネイチャーガード[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2957.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>神々の遊び[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2970.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>暗闇に黙りし者[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2955.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>淑女の作法[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2953.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>不吉なコート[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2965.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>流星の意志[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2946.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>カスタムオーダー[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2964.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>王宮の制服[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2950.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ポケット付きコート[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_4244.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>気高い順風[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_5009.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>エレメンツベアラー[Nx]</span></span>
+</div></td></tr></tbody></table>
+<strong>装備以外を選ぶ場合（いずれか1つ）</strong>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_1588.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>幸運の神秘鏡 2個</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3443.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>金のインゴット袋 120個</span></span>
+</div></td></tr></tbody></table>
+<a href="#tickets">チケット一覧に戻る</a></section>
+<section id="lucky-3"><h2>至高の幸運チケット・改</h2>
+<strong>装備を選ぶ場合（46種から1個）</strong><br>
+<table id="table10">
+<colgroup><col style="width:23%"><col style="width:77%"></colgroup>
+<thead><tr><th scope="col">コース</th><th scope="col">付与される称号など</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>装備別（下記）</td></tr>
+<tr><td>B</td><td>装備別（下記）</td></tr>
+<tr><td>C</td><td>[攻撃速度Lv3]×2</td></tr>
+</tbody>
+</table>
+<br>
+<strong>A：[攻撃Lv10]×1　B：[力比率上昇Lv2]×1</strong>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_3555.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>クロウ・アーロンダイト[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3558.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>クロウ・グラム[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3559.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>クロウ・ロンギヌス[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3560.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>クロウ・ノヴァルーナ[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3561.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>クロウ・ハンガー[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3562.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>クロウ・ブレスラット[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3563.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>クロウ・スリング[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3564.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>クロウ・ゴールデンボウ[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3565.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>クロウ・ヌフィアホルン[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3595.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>クロウ・レビアタン[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3547.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>クロウ・ビクトリア[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3548.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>クロウ・エルダーケイン[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3550.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>クロウ・ミョルニル[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3557.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>クロウ・ルシファーの翼[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3551.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>クロウ・アカシックレコードの写本[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3552.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>クロウ・双鉄戟[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3553.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>クロウ・クロノス[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3554.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>クロウ・青龍[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3596.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>クロウ・BFG[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_4220.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>クロウ・アルゴ[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_4987.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>クロウ・ヴリトラ[Nx]</span></span>
+</div></td></tr></tbody></table>
+<strong>A：[攻撃Lv10]×1　B：[知識比率上昇Lv2]×1</strong>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_3549.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>クロウ・フェンリルの牙[Nx]</span></span>
+</div></td></tr></tbody></table>
+<strong>A：[魔力の]×1　B：[知識比率上昇Lv2]×1</strong>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_3576.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャイエン・ダイン・スライフ[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3580.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャイエン・クラウ・ソーラース[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3582.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャイエン・トリアイナ[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3581.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャイエン・アストラ[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3583.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャイエン・ヴァジュラ[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3584.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャイエン・鍛冶屋のブーツ[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3585.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャイエン・石弓[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3586.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャイエン・ユニコーンの角[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3587.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャイエン・ギャラールホルン[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3566.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャイエン・アスモデウス[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3568.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャイエン・ウムドレビ[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3569.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャイエン・ローリーナイト[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3571.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャイエン・クロスハンマー[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3572.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャイエン・レミエルの翼[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3573.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャイエン・暗黒の書[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3594.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャイエン・陰陽五行 : 太極[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3575.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャイエン・グリムリーパー[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3577.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャイエン・白虎の爪 [Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3578.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャイエン・MFG[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_4221.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャイエン・パラドックス[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_4988.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャイエン・グングニル[Nx]</span></span>
+</div></td></tr></tbody></table>
+<strong>A：[魔力の]×1　B：[力比率上昇Lv2]×1</strong>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_3567.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャイエン・コスモス[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3593.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャイエン・カイチの牙[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3579.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャイエン・モルダバイトの原石[Nx]</span></span>
+</div></td></tr></tbody></table>
+<strong>装備以外を選ぶ場合（いずれか1つ）</strong>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_1588.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>幸運の神秘鏡 1個</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3443.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>金のインゴット袋 100個</span></span>
+</div></td></tr></tbody></table>
+<a href="#tickets">チケット一覧に戻る</a></section>
+<section id="lucky-4"><h2>究極の幸運チケット・改</h2>
+<strong>装備を選ぶ場合（14種から1個）</strong><br>
+<table id="table10">
+<colgroup><col style="width:23%"><col style="width:77%"></colgroup>
+<thead><tr><th scope="col">コース</th><th scope="col">付与される称号など</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>[RED STONE]×2</td></tr>
+<tr><td>B</td><td>[健康比率上昇Lv2]×2</td></tr>
+<tr><td>C</td><td>[運比率上昇Lv2]×2</td></tr>
+</tbody>
+</table>
+<br>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_0369.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ワームブリーズ[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0370.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ホロウサークルズ[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0371.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>エーデルゴンド[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0372.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ドワーフバインダー[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0374.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>タートクラフトの婚約指輪[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0375.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ニムラスの髭[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0376.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ハードフィスト[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1055.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>太極リング[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1056.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>テスラループ[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1058.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>クレマーメビウス[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1059.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>スティングララバイ[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1060.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>黒竜の指輪[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1061.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャークフィン[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2601.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>リングオブレイン[Nx]</span></span>
+</div></td></tr></tbody></table>
+<strong>装備以外を選ぶ場合（いずれか1つ）</strong>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_4460.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>解放オプション変換器・改 1個</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3443.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>金のインゴット袋 60個</span></span>
+</div></td></tr></tbody></table>
+<a href="#tickets">チケット一覧に戻る</a></section>
+<section id="lucky-5"><h2>無限の幸運チケット・改</h2>
+<strong>装備を選ぶ場合（26種から1個）</strong><br>
+<table id="table10">
+<colgroup><col style="width:23%"><col style="width:77%"></colgroup>
+<thead><tr><th scope="col">コース</th><th scope="col">付与される称号など</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>[RED STONE]×2</td></tr>
+<tr><td>B</td><td>装備別（下記）</td></tr>
+<tr><td>C</td><td>[攻撃速度Lv3]×2</td></tr>
+</tbody>
+</table>
+<br>
+<strong>B：[攻撃Lv10]×2</strong>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_0982.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティソード‘勇気’[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0983.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティブレード‘勇猛’[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0985.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティファング‘本能’[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0986.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティクラッシャー‘怒り’[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0991.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティダガー‘死’[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1497.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティグローブ‘正義’[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0989.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティボウ‘純粋’[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0988.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティスピア‘意志’[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0992.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティスリング‘淑女’[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0994.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティウィップ‘悪夢’[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0994.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティテイル‘誘惑’[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1819.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティサイズ‘死霊’[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1670.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティクロー‘自由’[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1960.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティコード‘破滅’[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2097.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティツインサーベル‘幻影’[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2011.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティブルーム‘ペルソナ’[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2740.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティマスケット‘自我’[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_4223.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティアンカー&#x27;大胆&#x27;[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_4992.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティキャノン‘戦艦’[Nx]</span></span>
+</div></td></tr></tbody></table>
+<strong>B：[魔力の]×2</strong>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_0984.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティワンド‘反転’[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0987.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティウィング‘欲望’[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0990.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティフルート‘ラプソディー’[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0993.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティロッド‘スター’[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1959.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティバイブル‘閃光’[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2227.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティダークコア‘弦月’[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3090.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティストーン‘根源’[Nx]</span></span>
+</div></td></tr></tbody></table>
+<strong>装備以外を選ぶ場合（いずれか1つ）</strong>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_1588.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>幸運の神秘鏡 1個</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3443.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>金のインゴット袋 80個</span></span>
+</div></td></tr></tbody></table>
+<a href="#tickets">チケット一覧に戻る</a></section>
+<section id="lucky-6"><h2>神秘の幸運チケット・改</h2>
+<strong>装備を選ぶ場合（18種から1個）</strong><br>
+<table id="table10">
+<colgroup><col style="width:23%"><col style="width:77%"></colgroup>
+<thead><tr><th scope="col">コース</th><th scope="col">付与される称号など</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>装備別（下記）</td></tr>
+<tr><td>B</td><td>[RED STONE]×2</td></tr>
+<tr><td>C</td><td>[移動速度Lv5]×2</td></tr>
+</tbody>
+</table>
+<br>
+<strong>A：[攻撃Lv10]×2</strong>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_0353.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>スピリットオブコマーシャル</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0354.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>大道無門</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0355.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>千里靴</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0357.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>トリップライダー</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0358.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ザ・ストライダー</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1036.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ゴッドマザー</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1042.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>スタチューブーツ</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0358.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ニケの靴</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3377.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>巨人の足裏</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3471.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>追撃者の根性</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3461.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>サイリウム</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_4038.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>レビたんスリッパ</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_4151.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>騎士道</span></span>
+</div></td></tr></tbody></table>
+<strong>A：[魔力の]×2</strong>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_1039.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>バッサドラッヘ</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3375.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>牧神の駆け足</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3376.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ピンクシューズ</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3378.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ライダーシューズ</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_4152.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>堕落した賢者の靴</span></span>
+</div></td></tr></tbody></table>
+<strong>装備以外を選ぶ場合（いずれか1つ）</strong>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_4564.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>幸運の封印解放道具箱(ブーツ) 1個</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3443.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>金のインゴット袋 120個</span></span>
+</div></td></tr></tbody></table>
+<a href="#tickets">チケット一覧に戻る</a></section>
+<section id="lucky-7"><h2>奇跡の幸運チケット</h2>
+<strong>装備を選ぶ場合（25種から1個）</strong><br>
+<table id="table10">
+<colgroup><col style="width:23%"><col style="width:77%"></colgroup>
+<thead><tr><th scope="col">コース</th><th scope="col">付与される称号など</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>[RED STONE]×2</td></tr>
+<tr><td>B</td><td>[運比率上昇Lv2]×2</td></tr>
+<tr><td>C</td><td>[最大HP効率Lv6]×1、[Nx]化（4枠中3枠解放）</td></tr>
+</tbody>
+</table>
+<br>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_0401.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ムーンライトストーカー</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3363.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ドワーフの産物</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3364.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>神聖なる恩寵</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3365.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>地下界の光炎</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3366.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>暖かい毛皮</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1091.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>カルスのパッド</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1092.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ヴォルフラムファー</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1093.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ジャ・シーン</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1094.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>古い道士服</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1095.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>魔法騎士エリプシャン</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1096.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ビスルキルト</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1100.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ダマテルの肋骨</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1098.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>レイリーのレプリカ</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1073.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>エンジェルローブ</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1074.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ドレイクプルーム</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1075.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>サリーンイントルーダー</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1079.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>バイタルシーカー</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1502.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ティモナメイル</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1086.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ブルーベルベット</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1702.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ティモナのプライド</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1773.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>燕尾服</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2035.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>カタリナ卿の威厳</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2100.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ブラックラベル</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2231.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>デスロード</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2691.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>トラップシューター</span></span>
+</div></td></tr></tbody></table>
+<strong>装備以外を選ぶ場合（いずれか1つ）</strong>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_1588.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>幸運の神秘鏡 2個</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3443.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>金のインゴット袋 120個</span></span>
+</div></td></tr></tbody></table>
+<a href="#tickets">チケット一覧に戻る</a></section>
+<section id="lucky-8"><h2>至高の幸運チケット</h2>
+<strong>装備を選ぶ場合（38種から1個）</strong><br>
+<table id="table10">
+<colgroup><col style="width:23%"><col style="width:77%"></colgroup>
+<thead><tr><th scope="col">コース</th><th scope="col">付与される称号など</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>[攻撃Lv10]×2</td></tr>
+<tr><td>B</td><td>[知識比率上昇Lv2]×2</td></tr>
+<tr><td>C</td><td>[攻撃速度Lv3]×2</td></tr>
+</tbody>
+</table>
+<br>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_2513.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ブレイブバトルアックス[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3214.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ロウバストソード[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2810.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ブレイブブレード[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3212.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ロウバストマカナ[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0337.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>スクリューフライアー[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1017.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ロングビル[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2650.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ブレイブランス[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3211.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ロウバストランス[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2512.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ブレイブボウ[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3213.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ロウバストボウ[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2768.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ブレイブワンド[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2769.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インテリジェンスワンド[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2770.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ブレイブファング[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3215.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ロウバストパン[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2771.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ブレイブデストロイヤー[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3402.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ブレイブウィング[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2812.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インテリジェンスウィング[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3408.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ブレイブバスーン[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2525.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インテリジェンスバスーン[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1298.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ブレイブアックス[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2772.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ブレイブシュート[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3404.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ブレイブスリング[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2862.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インテリジェンススリング[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3406.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ブレイブステッキ[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2585.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インテリジェンスステッキ[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3410.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ブレイブテイル[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2526.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インテリジェンステイル[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3412.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ブレイブサイズ[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2861.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インテリジェンスサイズ[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2651.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ブレイブクロー[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2586.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インテリジェンスバイブル[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2584.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ブレイブコード[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2767.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ブレイブツインサーベル[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3216.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ロウバストピュリー[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2524.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ブレイブブルーム[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2811.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ブレイブダークコア[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2860.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ブレイブマスケット[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3217.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ロウバストストーン[Nx]</span></span>
+</div></td></tr></tbody></table>
+<strong>装備以外を選ぶ場合（いずれか1つ）</strong>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_1588.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>幸運の神秘鏡 1個</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3443.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>金のインゴット袋 100個</span></span>
+</div></td></tr></tbody></table>
+<a href="#tickets">チケット一覧に戻る</a></section>
+<section id="lucky-9"><h2>究極の幸運チケット</h2>
+<strong>装備を選ぶ場合（15種から1個）</strong><br>
+<table id="table10">
+<colgroup><col style="width:23%"><col style="width:77%"></colgroup>
+<thead><tr><th scope="col">コース</th><th scope="col">付与される称号など</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>[RED STONE]×2</td></tr>
+<tr><td>B</td><td>[全異常抵抗 DX]×2</td></tr>
+<tr><td>C</td><td>[RED STONE DX]×1</td></tr>
+</tbody>
+</table>
+<br>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_0369.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ワームブリーズ</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0370.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ホロウサークルズ</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0371.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>エーデルゴンド</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0372.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ドワーフバインダー</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0374.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>タートクラフトの婚約指輪</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0375.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ニムラスの髭</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0376.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ハードフィスト</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1055.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>太極リング</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1056.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>テスラループ</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1058.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>クレマーメビウス</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1059.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>スティングララバイ</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1060.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>黒竜の指輪</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1061.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>シャークフィン</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2601.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>リングオブレイン</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1057.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ソリティアサーパント</span></span>
+</div></td></tr></tbody></table>
+<strong>装備以外を選ぶ場合（いずれか1つ）</strong>
+<table id="table10"><tbody><tr><td><div class="items">
+<span>手持ちの対象指輪を[Nx]化（4枠中3枠解放）</span>
+<span class="item"><img src="../item/design/image/item/iconItem_3443.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>金のインゴット袋 60個</span></span>
+</div></td></tr></tbody></table>
+<a href="#tickets">チケット一覧に戻る</a></section>
+<section id="lucky-10"><h2>無限の幸運チケット</h2>
+<strong>装備を選ぶ場合（24種から1個）</strong><br>
+<table id="table10">
+<colgroup><col style="width:23%"><col style="width:77%"></colgroup>
+<thead><tr><th scope="col">コース</th><th scope="col">付与される称号など</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>[RED STONE]×2</td></tr>
+<tr><td>B</td><td>[攻撃Lv10]×2</td></tr>
+<tr><td>C</td><td>[攻撃速度Lv3]×2</td></tr>
+</tbody>
+</table>
+<br>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_1186.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティソード8[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1227.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティブレード8[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1247.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティワンド8[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1253.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティファング8[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1267.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティクラッシャー8[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1277.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティウィング8[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0470.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティダガー8[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0336.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティグローブ8[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1307.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティボウ8[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1339.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティスピア8[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1350.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティフルート8[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1372.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティスリング8[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1393.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティロッド8[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1401.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティウィップ8[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1403.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティテイル8[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1555.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティサイズ8[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1817.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティクロー8[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1764.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティコード8[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1764.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティバイブル8[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2095.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティツインサーベル8[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2003.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティブルーム8[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2225.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティダークコア8[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_2728.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティマスケット8[Nx]</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3035.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>インフィニティストーン8[Nx]</span></span>
+</div></td></tr></tbody></table>
+<strong>装備以外を選ぶ場合（いずれか1つ）</strong>
+<table id="table10"><tbody><tr><td><div class="items">
+<span>手持ちの対象インフィニティ武器の等級を1段階上げる</span>
+<span class="item"><img src="../item/design/image/item/iconItem_3443.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>金のインゴット袋 80個</span></span>
+</div></td></tr></tbody></table>
+<a href="#tickets">チケット一覧に戻る</a></section>
+<section id="lucky-11"><h2>神秘の幸運チケット</h2>
+<strong>装備を選ぶ場合（13種から1個）</strong><br>
+<table id="table10">
+<colgroup><col style="width:23%"><col style="width:77%"></colgroup>
+<thead><tr><th scope="col">コース</th><th scope="col">付与される称号など</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>[攻撃Lv10]×2</td></tr>
+<tr><td>B</td><td>[RED STONE]×2</td></tr>
+<tr><td>C</td><td>[移動速度Lv5]×2</td></tr>
+</tbody>
+</table>
+<br>
+<table id="table10"><tbody><tr><td><div class="items">
+<span class="item"><img src="../item/design/image/item/iconItem_0353.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>スピリットオブコマーシャル</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0358.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ザ・ストライダー</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0358.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ニケの靴</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_0354.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>大道無門</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1038.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>レザーヒール</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1040.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>スナイピングアペックス</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1039.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>バッサドラッヘ</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1043.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>黄金ブーツ</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_1042.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>スタチューブーツ</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3375.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>牧神の駆け足</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3376.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ピンクシューズ</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3377.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>巨人の足裏</span></span>
+<span class="item"><img src="../item/design/image/item/iconItem_3378.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>ライダーシューズ</span></span>
+</div></td></tr></tbody></table>
+<strong>装備以外を選ぶ場合（いずれか1つ）</strong>
+<table id="table10"><tbody><tr><td><div class="items">
+<span>手持ちの対象ブーツを[Nx]化（4枠中3枠解放）</span>
+<span class="item"><img src="../item/design/image/item/iconItem_3443.png" alt="" width="34" height="34" loading="lazy" decoding="async"><span>金のインゴット袋 80個</span></span>
+</div></td></tr></tbody></table>
+<a href="#tickets">チケット一覧に戻る</a></section>
+<h2 id="gold">黄金の人形・改</h2>
+幸運のチケットBoxⅡと同じ7種類のチケットから1枚を選べます。チケットの代わりに、次のいずれか1つと交換することもできます。<br>
+<ul>
+<li>金のインゴット袋 150個</li>
+<li>巨商の策略（取引不可）1個</li>
+<li>幸運の鏡の魔法書 1個</li>
+<li>ミニペット[陰]・[陽]引替券 1枚</li>
+<li>【ALL】選択コクーン 1個</li>
+</ul>
+<a href="#tickets">チケット一覧に戻る</a>
+<h2>備考</h2>
+<h3 style="font-size:1.25em">交換内容の出典</h3>日本公式ガイド　<a href="https://www.redstoneonline.jp/game/bbs/15/view?ano=157">4. 黄金の人形/幸運チケット</a>（2026年7月時点）<br>
+<div class="related"><font color="#e95388"><h4>関連</h4></font>
+<a href="premium_item.html#2">課金アイテム</a>　<a href="../item2026/item-incused-ring.html">刻印指輪</a></div>
+<br><br><br><br><br><br>
+</div>
+<footer class="android-footer mdl-mega-footer">
+                        <font color="red">
+                            当サイトで利用している画像及びデータは、L&K Co., Ltd.に帰属します。
+                            <br>
+                            許可無くご利用又は転用する事は出来ませんので、予めご了承下さい。
+                            <br>
+                        </font>
+                        © L&K Co., Ltd. All Rights Reserved.<br>
+                    </footer>
+                <!--書き換え禁止(書かなくてもおｋだが、習慣として書いとく)
+              Copyright (c) This site is created by Sokomin. All Rights Reserved.
+         -->
+            </div>
+            <script src="https://sokomin.github.io/material.min.js"></script>
+        </div>
+</body>
+
+</html>
