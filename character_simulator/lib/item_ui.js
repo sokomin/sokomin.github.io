@@ -17,6 +17,7 @@ import { makeItem, seirenUnlockedCount } from './make_item.js';
 import { loadOpConvertData } from './op_convert.js';
 
 export function createItemUI({
+  SET_EFFECT_TEXT,
   loader, $, esc, optionTemplateDisplayText, optionDisplayName, optionDisplayEffect,
   formatOpConvertNameValue, jobNameById, STAT_KEYS, scrollById, NONSTANDARD_GRADE_LIMITS,
   isNonstandardItem, nonstandardBaseLabel, NONSTANDARD_OPEN_CONVERTER_LABELS,
@@ -348,11 +349,10 @@ function buildItemDetailHtml(inv, rec, character) {
       
       const setDef = (op.rowId != null) ? getSetOpDef(op.rowId) : null;
       if (setDef) {
-        const tierLines = setDef.tiers.map((t) => `[${t.count}] ${esc(t.effects.map((e) => {
-          const tgt = (Array.isArray(e.stats) && e.stats.length) ? `${e.stats.length} 属性` : (e.statId || '?');
-          const sign = (e.value > 0) ? '+' : '';
-          return `${tgt} ${sign}${e.value}${e.displayOnly ? '※' : ''}`;
-        }).join(' / '))}`).join('  ');
+        const tierLines = setDef.tiers.map(t => {
+          const text = SET_EFFECT_TEXT[setDef.name][t.count];
+          return `[${t.count}] ${esc(text)}${t.effects.some(e => e.displayOnly) ? '※' : ''}`;
+        }).join('  ');
         html += `<span class="idp-op" style="margin-left:24px; color:#bcd9ff; font-size:11px">${esc(optionDisplayName(setDef.name, { familyId: op.familyId, rowId: op.rowId }))} — ${tierLines}</span>`;
       }
     }

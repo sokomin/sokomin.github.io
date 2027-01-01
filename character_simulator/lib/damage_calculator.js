@@ -536,6 +536,7 @@ export function createDamageCalculator({
     'sorcerer_no_higi','college_yuuga','college_mouretsu']);
 
   function equipmentSkillBonus(skill) {
+    if (manualIce(skill) && $('dmg-in-mIceSkill')?.value) return Number($('dmg-in-mIceSkill').value);
     const difficulty = Number(skill?.difficulty);
     let bonus = Number(lastSkillBonus) || 0;
     if (difficulty >= 1 && difficulty <= 5) {
@@ -1645,6 +1646,7 @@ export function createDamageCalculator({
       const range = [fmt(levelRow.magicDmgMin)];
       if (Number.isFinite(levelRow.magicDmgMax) && levelRow.magicDmgMax !== levelRow.magicDmgMin) range.push(fmt(levelRow.magicDmgMax));
       lines.push(damageLine(element, range.join('～'), 1, skill.id));
+      if (levelRow.secondRange) lines.push(damageLine(levelRow.secondAttr, levelRow.secondRange.map(v=>fmt(v)).join('～'), 1, skill.id));
     }
     const musketSpec = musketSpecForSkill(skill);
     if (musketSpec) {
@@ -1817,7 +1819,7 @@ export function createDamageCalculator({
       if (enemyHpPct == null) return { onProc: null, expected: null };
       if (enemyHpPct < 70) return { onProc: 0, expected: 0 };
       const landedDamage = (1 - pCrit - pStrong) * normal + criticalDamage + pStrong * strong;
-      const onProc = landedDamage / attackCount * 0.3;
+      const onProc = landedDamage / attackCount * 0.3 / (inputs.paired?.autoBravery ? 1.3 : 1);
       return { onProc, expected: onProc };
     }
     if (pCrit === 0) return { onProc: null, expected: 0 };
@@ -1900,9 +1902,9 @@ export function createDamageCalculator({
       for (const [part, component] of [['物理', physical], ['魔法', magic]]) {
         const drainsHp = id === 'rei' || id === 'yuuki';
         const relevant = id === 'yuumou' || id === 'sen' || drainsHp || (id === 'junsui' && part === '物理');
-        const attackCount = component?.attackCount ?? r.attackCount ?? (component?.singleHit ? 1 : null);
+        const attackCount = component?.attackCount ?? r.attackCount ?? (component?.singleHit || component?.inputs?.paired ? 1 : null);
         if (!relevant || !component || !(attackCount > 0) || r.musketSpec) continue;
-        const label = drainsHp ? 'HP吸収' : '追撃';
+        const label = drainsHp ? 'HP吸収' : component.inputs?.paired?.autoBravery ? '追撃・合算済み' : '追撃';
         add(`${name} ${label}（${part}1打）`, scrollHitEffect(id, { ...component, attackCount }, conditions));
       }
     }
@@ -2210,23 +2212,42 @@ export function createDamageCalculator({
 
   function magicHitMultiplier(hitType, inputs) {
     if (hitType === 'crit') return 2 * (1 + inputs.critDmg / 100);
+    if (hitType === 'strong' && inputs.paired) return 4 + inputs.strongDmg / 100;
     if (hitType === 'strong') return 4 * (1 + inputs.strongDmg / 100);
     return 1;
   }
 
   function currentMagicDamage(hitType, inputs, skillDmgValue, attackCount) {
-    const intB = calcIntBonus(inputs.int);
+    const intB = inputs.intBonus ?? calcIntBonus(inputs.int);
     let base = skillDmgValue * (1 + intB * (inputs.int / 200));
     base *= (100 + inputs.magicDmgPct + inputs.alchemyLv * 2 + inputs.stoneStatue + inputs.mysticWater + inputs.bladeOil) / 100;
     base *= Math.max(0, (100 - inputs.enemyResist + inputs.enemyWeaken)) / 100;
+    if (inputs.secondElement) {
+      const second = inputs.secondElement;
+      const enhance = inputs.magicDmgPct + second.enhanceDelta + inputs.alchemyLv * 2
+        + inputs.stoneStatue + inputs.mysticWater + inputs.bladeOil;
+      base += second.base * (1 + intB * (inputs.int / 200)) * (100 + enhance) / 100
+        * Math.max(0, 100 - second.resist + second.weaken) / 100;
+    }
     base *= (1 + inputs.finalDmg / 100);
     base *= Math.max(0, 1 - inputs.mobCut / 100);
     if (inputs.flareRate != null) base *= inputs.flareRate / 100;
     if (inputs.diseaseStacks) base *= 1 + 2.5 * inputs.diseaseStacks;
-
-
-    
+    if (inputs.paired) {
+      const {before, after, extra, total} = inputs.paired;
+      const main = magicLimit(base * before * magicHitMultiplier(hitType, inputs), inputs) * after;
+      base = (main + magicLimit(main * extra, inputs)) * total;
+    } else {
     if (hitType === 'crit') base *= magicHitMultiplier(hitType, inputs);
+      base = magicLimit(base, inputs);
+      if (hitType === 'strong') base *= magicHitMultiplier(hitType, inputs);
+    }
+    base *= (1 + (inputs.bloodFieldDmg || 0) / 100);
+    if (attackCount && attackCount > 1) base *= attackCount;
+    return base;
+  }
+
+  function magicLimit(base, inputs) {
     const cap = inputs.capBase || 20000;
     const rate = (inputs.limitPct || 0) / 100;
     const raisedCap = cap + inputs.limitFlat;
@@ -2235,11 +2256,6 @@ export function createDamageCalculator({
         ? raisedCap + (base - raisedCap) * rate
         : Math.min(base, raisedCap + (base - cap) * rate);
     }
-    if (hitType === 'strong') base *= magicHitMultiplier(hitType, inputs);
-
-    base *= (1 + (inputs.bloodFieldDmg || 0) / 100);
-
-    if (attackCount && attackCount > 1) base *= attackCount;
     return base;
   }
 
@@ -2300,7 +2316,33 @@ export function createDamageCalculator({
     }
     return n;
   }
-
+  const iceFields = ['Skill','Earth','Water','Common'].map(key=>'dmg-in-mIce'+key);
+  const pairedFields = ['mPreLimit','mPostLimit','mExtraRate','mAfterSum'].map(key=>'dmg-in-'+key);
+  function manualIce(skill) {
+    return skill?.id === 1226 && model === '2027-' && !$('damage-auto-sync')?.checked;
+  }
+  function pairedModifiers(skill, inputs, status) {
+    const g = lastEquipped?.grace;
+    let common = 0;
+    if (g?.common && !g.excluded && !excludesGrace(skill)) {
+      const attr = ['fire','water','wind','earth','light','dark'][g.id];
+      const resist = g.resistance ?? target?.resist?.[attr];
+      const effective = resist == null ? inputs.enemyResist
+        : resist - (status?.resByAttr?.[attr] ?? status?.res ?? 0);
+      common = 30 * (g.damageFactor ?? 1) * Math.max(0, 1 - effective / 100);
+    }
+    const hp = $('dmg-in-scrollHpPct');
+    const bravery = (activeScrollEffects.has('yuumou') || activeScrollEffects.has('sen'))
+      && $('damage-auto-sync')?.checked && hp?.validity.valid && hp.valueAsNumber >= 70;
+    const defaults = [1,1,common,bravery ? 1.3 : 1];
+    const [before,after,pct,total] = pairedFields.map((id,index)=>{
+      const field = $(id);
+      if (!field) return defaults[index];
+      if (!field.validity.valid) throw new RangeError('倍率と追加攻撃率には0以上の数値を入力してください。');
+      return field.value === '' ? defaults[index] : field.valueAsNumber;
+    });
+    return {before,after,extra:pct/100,total,autoBravery:!!bravery && !$('dmg-in-mAfterSum')?.value};
+  }
   function calculateMagicComponent(skill, lvRow, attackCount, musketSpec, status=activeStatus) {
     const inputs = readMagicInputs();
     if (status) {
@@ -2315,8 +2357,13 @@ export function createDamageCalculator({
     const thirstBonus = thirstMagicBonusPercent(inputs.thirstMax, inputs.currentCp, inputs.maxCp);
     const skillAttr = targetAttribute(skill);
     const mixedDamage = usesMixedDamage(skill);
-    let attrPct = mixedDamage ? Number($('dmg-in-mWindEnhance')?.value) || 0
-      : (skillAttr && lastEquipped ? Number(lastEquipped['attr' + capitalize(skillAttr)]) || 0 : 0);
+    const enhanceFor = attr => {
+      const fromGear = Number(lastEquipped?.['attr'+capitalize(attr)]) || 0;
+      if (!manualIce(skill)) return fromGear;
+      const value = $('dmg-in-mIce'+capitalize(attr))?.value;
+      return Number(value || fromGear) + Number($('dmg-in-mIceCommon')?.value || 0);
+    };
+    let attrPct = mixedDamage ? mixedWindEnhance() : (skillAttr ? enhanceFor(skillAttr) : 0);
     const magicEnhanceCap = 400 + (Number(lastEquipped?.magicEnhanceCapBonus) || 0);
     const baseMagicDmgPct = Math.min(inputs.magicDmgPct + thirstBonus, magicEnhanceCap);
     if (kelbyFire(skill.id)) {
@@ -2355,7 +2402,24 @@ export function createDamageCalculator({
 
     const min = Number(lvRow.magicDmgMin) || 0;
     const max = Number(lvRow.magicDmgMax) || 0;
-    const base = inputs.dmgMode === 'min' ? min : inputs.dmgMode === 'avg' ? (min + max) / 2 : max;
+    const pick = (lo,hi) => inputs.dmgMode === 'min' ? lo : inputs.dmgMode === 'avg' ? (lo+hi)/2 : hi;
+    const base = pick(min,max);
+    if (lvRow.secondRange) {
+      const attr = lvRow.secondAttr;
+      const key = capitalize(attr);
+      const automatic = weakenAuto && $('damage-auto-sync')?.checked && lastEquipped;
+      inputsAdj.secondElement = {
+        attr, base:pick(...lvRow.secondRange),
+        enhanceDelta:enhanceFor(attr) - attrPct,
+        resist:!manualResist && target?.resist?.[attr] != null
+          ? Number(target.resist[attr]) - (status?.res || 0) : inputs.enemyResist,
+        weaken:automatic ? splitWeakening(lastEquipped,key).total : inputs.enemyWeaken,
+      };
+      if (skill.id === 1226) inputsAdj.tickSeconds = 0.5;
+      if (model === '2027-') inputsAdj.paired = pairedModifiers(skill, inputsAdj, status);
+      if ((skill.id === 1226 || inputsAdj.paired) && inputs.int > 7126)
+        inputsAdj.intBonus = Math.min(1.6, 1.5 + 0.02*Math.ceil((inputs.int-7126)/400));
+    }
     const damage = hitType => musketSpec ? musketWeaponMagicFor(hitType, inputsAdj)
       : magicDamageFor(hitType, inputsAdj, base, attackCount);
     const normal = damage('normal');
@@ -2527,6 +2591,13 @@ export function createDamageCalculator({
 
   function calculateCast(graceCap = 0) {
     const skill = getSelectedSkill();
+    for (const row of document.querySelectorAll('[data-paired-magic]'))
+      row.hidden = model !== '2027-' || ![1226,1881].includes(skill?.id);
+    for (const row of document.querySelectorAll('[data-ice-manual]')) row.hidden = !manualIce(skill);
+    if (manualIce(skill) && iceFields.some(id=>$(id)?.validity.valid === false)) {
+      renderResults({na:true,msg:'スキル補正は0以上の整数、属性強化は0以上の数値を入力してください。'});
+      return;
+    }
     const { jobEffect, fixedCooldownReductionSec } = TransSkill.getDamageModifiers(currentJobId, skill?.id);
     const ranzanSettings = $('damage-ranzan-settings');
     const hasDistanceCondition = jobEffect?.damageRangeM != null;
@@ -2590,6 +2661,13 @@ export function createDamageCalculator({
     if (skill.id === 798) {
       const tick = emberBase(effectiveLv);
       lvRow = { ...lvRow, magicDmgMin:tick, magicDmgMax:tick };
+    }
+    if (skill.id === 1226 || skill.id === 1881) {
+      const spec = displayMagic[skill.id];
+      const [magicDmgMin, magicDmgMax] = spec.range(effectiveLv);
+      lvRow = { ...lvRow, magicDmgMin, magicDmgMax,
+        secondAttr:spec.attr === skill.magicAttr ? spec.second : spec.attr,
+        secondRange:(spec.secondRange || spec.range)(effectiveLv) };
     }
     if (kelbyFire(skill.id) || [884,885,886].includes(skill.id)) {
       const [magicDmgMin, magicDmgMax] = displayMagic[skill.id].range(effectiveLv);
@@ -2772,7 +2850,9 @@ export function createDamageCalculator({
       const cooldown = Number(lvRow.cooldownSec) || 0;
       const cdReduce = Number($('dmg-in-skillCdReduce')?.value) || 0;
       const effectiveCooldownSec = effectiveSkillCooldown(cooldown, cdReduce, fixedCooldownReductionSec);
-      const interval = inputsAdj.tickSeconds ?? Math.max(attackInterval, effectiveCooldownSec);
+      const interval = skill.id === 1226
+        ? Math.max(5,effectiveCooldownSec) / 10
+        : inputsAdj.tickSeconds ?? Math.max(attackInterval, effectiveCooldownSec);
       const doomDayHit = skill.id === 1262;
       const singleHit = opticalistDirectHit || maidDirectHit || demonSorceressSingleHit || alchemistDirectHit ||
         skill.id === 1249 || skill.id === 1254 || skill.id === 1870 || doomDayHit;
@@ -2806,7 +2886,8 @@ export function createDamageCalculator({
 
   
   function withGrace(r, main) {
-    const g = lastEquipped?.grace;
+    const grace = lastEquipped?.grace;
+    const g = main?.inputs?.paired && grace?.common ? {...grace,common:false} : grace;
     if (!g || !main || g.excluded || excludesGrace(getSelectedSkill())) return r;
     const fire = g.id === 0 && g.attack;
     const shock = !initialStatus && g.id === 4 && g.hit;
@@ -2838,7 +2919,8 @@ export function createDamageCalculator({
     }
     if (magic) {
       const i = magic.inputs;
-      const raw = { ...i, magicDmgPct: 0, enemyWeaken: 0, enemyResist: 0, mysticWater: 0, bladeOil: 0 };
+      const raw = { ...i, paired:undefined, magicDmgPct: 0, enemyWeaken: 0, enemyResist: 0, mysticWater: 0, bladeOil: 0 };
+      if (i.secondElement) raw.secondElement = { ...i.secondElement, enhanceDelta:0, weaken:0, resist:0 };
       const pure = base => magicDamageFor('normal', raw, base, 1);
       if (magic.musketSpec) {
         addHits(pure(magic.musketBaseSkillDmg), i.mainHits);
@@ -3055,21 +3137,27 @@ export function createDamageCalculator({
         warns.push('定義済みのスキル表記ダメージは 0 です。');
       }
       if (inp.critRate > 100) warns.push('魔法致命打率% が 100 を超えています。');
-      if ((100 - inp.enemyResist + inp.enemyWeaken) <= 0) warns.push('属性抵抗 - 弱化 が 100% 以上のため、ダメージは 0 に張り付いています。');
-      const attrLabelStr = r.skillAttr ? attrLabel(r.skillAttr) : '無';
+      const second = inp.secondElement;
+      if ((100 - inp.enemyResist + inp.enemyWeaken) <= 0 && (!second || second.resist-second.weaken>=100)) warns.push('属性抵抗 - 弱化 が 100% 以上のため、ダメージは 0 に張り付いています。');
+      const attrLabelStr = r.skillAttr ? attrLabel(r.skillAttr) + (second ? '＋'+attrLabel(second.attr) : '') : '無';
+      const intBonus = inp.intBonus ?? calcIntBonus(inp.int);
       const soulBurn = r.skillId === 1870;
       rows = [
         ['命中率', `${fmt(r.hitChance)}%`],
         ['渇きの増加率', `${fmt(r.thirstBonus)}%`],
         ['実効 Lv', `${r.effectiveLv} (= ベース ${r.baseLv}${r.skillBonus ? ' + スキル+' + r.skillBonus : ''})` +
           (r.effectiveLv > 50 ? ' ★Lv50 超え (ダメージは等差式／外挿)' : '')],
-        ...(r.doomDayHit
+        ...(r.skillId===1226 ? [['攻撃周期','0.5秒ごとに1回（5秒間で10回）']] : r.doomDayHit
           ? [['クールタイム', `${fmt(r.cooldown)} 秒`]]
           : soulBurn || r.directHit || r.demonSorceressDirectOnly ? [] : [['HIT数 / 使用間隔', `${r.attackCount || 1} HIT / ${fmt(r.interval)} 秒 (表のCT ${r.cooldown || 0} 秒)`]]),
         ['スキル属性', attrLabelStr],
-        [inp.tickSeconds ? '基礎ダメージ（1回）' : '表記ダメ (採用)', r.musketSpec
+        ...(second ? [
+          [attrLabel(r.skillAttr)+' 基礎ダメージ',fmt(r.baseSkillDmg)],
+          [attrLabel(second.attr)+' 基礎ダメージ',fmt(second.base)],
+          [attrLabel(second.attr)+' 強化・抵抗・弱化',fmt(r.attrPct+second.enhanceDelta)+'% ／ '+fmt(second.resist)+'% ／ '+fmt(second.weaken)+'%'],
+        ] : [[inp.tickSeconds ? '基礎ダメージ（1回）' : '表記ダメ (採用)', r.musketSpec
           ? `${fmtInt(r.musketBaseSkillDmg)} (= 武器${fmt(inp.weaponMax || inp.weaponMin)} × 適用${fmt(inp.atkApplyPct)}% × ダメージ${(1 + (inp.weaponDmgPct || 0) / 100).toFixed(3)}倍)`
-          : fmtInt(r.baseSkillDmg) + ` (range ${fmt(r.dmgRange.min)}〜${fmt(r.dmgRange.max)})`],
+          : fmtInt(r.baseSkillDmg) + ` (range ${fmt(r.dmgRange.min)}〜${fmt(r.dmgRange.max)})`]]),
         ...(r.musketSpec ? [
           ['マスケHIT構成', `本体 ${fmt(inp.mainHits)} HIT + 追加 ${fmt(inp.extraHits)} HIT × ${fmt(inp.extraScalePct)}%`],
           ['マスケDPS方式', inp.musketDpsMode === 'reload'
@@ -3077,11 +3165,11 @@ export function createDamageCalculator({
             : '単発間隔'],
         ] : []),
         ['知識', fmtInt(inp.int)],
-        ['知識補正係数', calcIntBonus(inp.int).toFixed(2)],
-        ['知識ダメ倍率', (1 + calcIntBonus(inp.int) * (inp.int / 200)).toFixed(3) + ' 倍'],
+        ['知識補正係数', intBonus.toFixed(2)],
+        ['知識ダメ倍率', (1 + intBonus * (inp.int / 200)).toFixed(3) + ' 倍'],
         ...(inp.command != null ? [['ケルビーの炎強化', fmt(r.attrPct) + '%'], ['突撃命令', inp.command + '%'], ['火と風の祭', inp.festival + '%']] :
           [['属性強化 (一致属性)', r.attrPct
-          ? `+${fmt(r.attrPct)}% (装備の attr${capitalize(r.skillAttr || '')} を反映)`
+          ? manualIce(getSelectedSkill()) ? '+'+fmt(r.attrPct)+'%' : `+${fmt(r.attrPct)}% (装備の${attrLabel(r.skillAttr)}属性強化を反映)`
           : (r.skillAttr ? '+0% (該当属性%なし)' : '— (属性なし魔法)')]]),
         ...(inp.painField != null ? [['魔力フィールドによる闇抵抗低下', inp.painField + '%']] : []),
         ['魔法ダメ%関連 合算', `+${fmt(inp.magicDmgPct + inp.alchemyLv * 2 + inp.stoneStatue + inp.mysticWater + inp.bladeOil)}% ` +
@@ -3096,8 +3184,13 @@ export function createDamageCalculator({
         ['魔法ダメ制限 (ベース)', fmtInt(inp.capBase || 20000)],
         ['魔法限界突破固定値', fmtInt(inp.limitFlat)],
         magicLimitBreakRow(inp.limitPct),
+        ...(inp.paired ? [
+          ['主攻撃', '補正 ×'+fmt(inp.paired.before)+' → ヒット倍率 → 限界突破 → ×'+fmt(inp.paired.after)],
+          ['追加攻撃', '主攻撃の'+fmt(100*inp.paired.extra)+'% → 限界突破'],
+          ['合算後', '×'+fmt(inp.paired.total)+' → ブラッドレコード'],
+        ] : []),
         ['ヒット倍率', `通常×1 / 魔法致命×${fmt(magicHitMultiplier('crit', inp))} / 魔法強打×${fmt(magicHitMultiplier('strong', inp))}`],
-        ...(r.doomDayHit || soulBurn ? [] : [
+        ...(r.doomDayHit || soulBurn || r.skillId===1226 ? [] : [
         ...(r.directHit ? [] : [
           ['攻撃回数', r.attackCount ? fmt(r.attackCount) : '—'],
           ...(r.demonSorceressDirectOnly ? [] :
@@ -3424,6 +3517,7 @@ export function createDamageCalculator({
       'dmg-in-mFinalDmg','dmg-in-mBloodFieldDmg','dmg-in-mMobCut',
       'dmg-in-mCritRate','dmg-in-mCritDmg','dmg-in-mStrongRate','dmg-in-mStrongDmg',
       'dmg-in-mLimitPct','dmg-in-mLimitFlat','dmg-in-mCapBase',
+      ...pairedFields, ...iceFields,
       'dmg-in-mAttackSpd','dmg-in-mDmgMode',
     ];
     for (const id of inputIds) {
@@ -3463,7 +3557,11 @@ export function createDamageCalculator({
 
   function getState() {
     const inputs = {};
-    for (const node of document.querySelectorAll('[id^="dmg-in-"]')) inputs[node.id] = node.value;
+    for (const node of document.querySelectorAll('[id^="dmg-in-"]')) {
+      if ((iceFields.includes(node.id) || pairedFields.includes(node.id)) &&
+          node.closest('tr')?.hidden && node.value === node.defaultValue) continue;
+      inputs[node.id] = node.value;
+    }
     return { auto: !!$('damage-auto-sync')?.checked, currentCpAuto, weakenAuto, skill: $('damage-skill-select')?.value || '',
       ...(target ? { manualDef, manualResist } : {}),
       ...(debuffs.auto || debuffs.rate!==100 || Object.keys(debuffs.levels).length ? {debuffs:{...debuffs,levels:{...debuffs.levels}}} : {}),
@@ -3501,7 +3599,7 @@ export function createDamageCalculator({
         ? ([...node.options].find((option) => option.defaultSelected) || node.options[0])?.value
         : node.defaultValue;
       const value = state.inputs?.[node.id] ?? (node.id.startsWith('dmg-in-ail-') ? '0' : undefined) ?? siegeInputDefaults[node.id]
-        ?? (node.id === 'dmg-in-ranzanDistance' || Object.hasOwn(scrollInputRows, node.id) ? node.defaultValue : undefined)
+        ?? (node.id === 'dmg-in-ranzanDistance' || Object.hasOwn(scrollInputRows, node.id) || pairedFields.includes(node.id) || iceFields.includes(node.id) ? node.defaultValue : undefined)
         ?? (hasZeroDefault ? 0 : preparedDb !== undefined ? initial : undefined);
       if (value == null) continue;
       if (node.tagName === 'SELECT') {
@@ -3523,6 +3621,7 @@ export function createDamageCalculator({
     const engine = createEngine(id => fragment.getElementById(id), fragment,
       { skillDb, currentJobId, currentCpAuto, weakenAuto, debuffs, ailments:manualAilments(),
         physicalRaceStat: enemy ? enemy.physicalRaceStat : target?.physicalRaceStat });
+    engine.setModel(model);
     if (enemy) {
       fragment.getElementById('damage-skill-select').value = enemy.skill;
       if (enemy.soloBoss) {

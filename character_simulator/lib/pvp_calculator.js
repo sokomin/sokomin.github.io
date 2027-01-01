@@ -210,10 +210,10 @@ export function createPvpCalculator({ $, DamageCalc, readCharacter, getEffective
       const defenseNote = active && status.def && damageResult?.mode !== 'magic' ? ' × 防御低下後 ' + pvpFmt(Math.max(0, 1 - status.def / 100), 3) : '';
       const finalNote = active ? ' × 感電 ' + pvpFmt(1 + status.shock / 100, 3) + ' × 石化 ' + pvpFmt(Math.max(0, 1 - status.stone / 100), 3) : '';
       detail.innerHTML = [
-        `A = 基準ダメージ ${pvpFmt(power)} × PVP ${pvpFmt(1 + pvpAtk / 100, 3)} × 対人 ${pvpFmt(1 + humanAtk / 100, 3)} × 最終 ${pvpFmt(1 + finalDmg / 100, 3)} = ${pvpFmt(atk)}`,
-        `D = 防御力 ${pvpFmt(defBase)} × PVP防御 ${pvpFmt(1 + pvpDef / 100, 3)} × 防御補正 ${pvpFmt(1 + defExtra / 100, 3)}${ignore ? ` × 最終防御 ${pvpFmt(1 - ignore / 100, 3)}` : ''}${defenseNote} = ${pvpFmt(def)}`,
-        `base = sqrt(A / (1 + D / A)) = ${pvpFmt(base, 2)}`,
-        `perHit = base × Lv補正 ${pvpFmt(lvCoef, 4)} × 人間型被ダメ係数 ${pvpFmt(reduceCoef, 3)}${finalNote}${absorbed ? ' − 吸収回復 ' + pvpFmt(absorbed,2) : ''}${graceExtra ? ' + 恩寵 ' + pvpFmt(graceExtra,2) : ''} = ${pvpFmt(perHit, 2)}`,
+        `補正後の攻撃力 = 基準ダメージ ${pvpFmt(power)} × PVP ${pvpFmt(1 + pvpAtk / 100, 3)} × 対人 ${pvpFmt(1 + humanAtk / 100, 3)} × 最終 ${pvpFmt(1 + finalDmg / 100, 3)} = ${pvpFmt(atk)}`,
+        `補正後の防御力 = 防御力 ${pvpFmt(defBase)} × PVP防御 ${pvpFmt(1 + pvpDef / 100, 3)} × 防御補正 ${pvpFmt(1 + defExtra / 100, 3)}${ignore ? ` × 最終防御 ${pvpFmt(1 - ignore / 100, 3)}` : ''}${defenseNote} = ${pvpFmt(def)}`,
+        `防御適用後のダメージ = √(補正後の攻撃力 ÷ (1 + 補正後の防御力 ÷ 補正後の攻撃力)) = ${pvpFmt(base, 2)}`,
+        `1HIT被ダメ = 防御適用後のダメージ × Lv補正 ${pvpFmt(lvCoef, 4)} × 人間型被ダメ係数 ${pvpFmt(reduceCoef, 3)}${finalNote}${absorbed ? ' − 吸収回復 ' + pvpFmt(absorbed,2) : ''}${graceExtra ? ' + 恩寵 ' + pvpFmt(graceExtra,2) : ''} = ${pvpFmt(perHit, 2)}`,
       ].map(esc).join('<br>');
     }
   }

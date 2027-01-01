@@ -102,7 +102,7 @@
     "./lib/costume_slots.js": "./lib/costume_slots.js?v=d6a9251039fc",
     "./lib/costume_viewer.js": "./lib/costume_viewer.js?v=5d4cca9d0d2d",
     "./lib/creature_targets.js": "./lib/creature_targets.js?v=ef17e652bd45",
-    "./lib/damage_calculator.js": "./lib/damage_calculator.js?v=37ddedda51cb",
+    "./lib/damage_calculator.js": "./lib/damage_calculator.js?v=dbd78316512e",
     "./lib/data_loader.js": "./lib/data_loader.js?v=f92132dd4429",
     "./lib/dragon_blessing.js": "./lib/dragon_blessing.js?v=ff037ae28758",
     "./lib/equipment_image_import.js": "./lib/equipment_image_import.js?v=2c1cd8dbda59",
@@ -119,7 +119,7 @@
     "./lib/inventory.js": "./lib/inventory.js?v=a92fcb9920b5",
     "./lib/inventory_view.js": "./lib/inventory_view.js?v=32e3016c102a",
     "./lib/item_api.js": "./lib/item_api.js?v=5067b0be3ff5",
-    "./lib/item_ui.js": "./lib/item_ui.js?v=c0062ebb9a19",
+    "./lib/item_ui.js": "./lib/item_ui.js?v=612635bc5927",
     "./lib/job_stats.js": "./lib/job_stats.js?v=735f4c7a7884",
     "./lib/kurone.js": "./lib/kurone.js?v=fd708465564b",
     "./lib/make_item.js": "./lib/make_item.js?v=39c42ccf34e5",
@@ -152,7 +152,7 @@
     "./lib/potential_disassembly_view.js": "./lib/potential_disassembly_view.js?v=26c91b37e692",
     "./lib/preset_codec.js": "./lib/preset_codec.js?v=6f4b7ff7bc97",
     "./lib/pvp_battle.js": "./lib/pvp_battle.js?v=5acf484e6976",
-    "./lib/pvp_calculator.js": "./lib/pvp_calculator.js?v=e81b89f8f669",
+    "./lib/pvp_calculator.js": "./lib/pvp_calculator.js?v=a539c8e1a9a8",
     "./lib/pvp_duel.js": "./lib/pvp_duel.js?v=d23e71664590",
     "./lib/pvp_profile.js": "./lib/pvp_profile.js?v=5feee32de873",
     "./lib/req_lv.js": "./lib/req_lv.js?v=e3738fb0f039",
@@ -185,9 +185,9 @@
   <link rel="modulepreload" href="./lib/market_shop_search_ui.js?v=54ca9dd0f829" fetchpriority="low">
   <link rel="modulepreload" href="./lib/market_shop_search.js?v=0680594ed8de" fetchpriority="low">
   <link rel="modulepreload" href="./lib/market_shop_date_range.js?v=86803ce1cbb6" fetchpriority="low">
-  <link rel="modulepreload" href="./lib/damage_calculator.js?v=37ddedda51cb" fetchpriority="low">
+  <link rel="modulepreload" href="./lib/damage_calculator.js?v=dbd78316512e" fetchpriority="low">
   <link rel="modulepreload" href="./lib/data_loader.js?v=f92132dd4429" fetchpriority="low">
-  <link rel="modulepreload" href="./lib/item_ui.js?v=c0062ebb9a19" fetchpriority="low">
+  <link rel="modulepreload" href="./lib/item_ui.js?v=612635bc5927" fetchpriority="low">
   <link rel="modulepreload" href="./lib/item_api.js?v=5067b0be3ff5" fetchpriority="low">
   <link rel="modulepreload" href="./lib/inventory_view.js?v=32e3016c102a" fetchpriority="low">
   <link rel="modulepreload" href="./lib/native_option_defs.js?v=73e244fb6801" fetchpriority="low">
@@ -2840,6 +2840,14 @@
                   <tr><th>魔法ダメ制限 (ベース)</th><td><input type="number" id="dmg-in-mCapBase" min="0" value="20000" step="1"></td></tr>
                   <tr><th>魔法限界突破%</th><td><input type="number" id="dmg-in-mLimitPct" value="0" step="0.1"></td></tr>
                   <tr><th><label for="dmg-in-mLimitFlat">魔法限界突破固定値</label></th><td><input type="number" id="dmg-in-mLimitFlat" value="0" step="1"></td></tr>
+                  <tr hidden data-ice-manual><th><label for="dmg-in-mIceSkill">スキル補正</label></th><td><input type="number" id="dmg-in-mIceSkill" min="0" step="1" placeholder="装備から取得"></td></tr>
+                  <tr hidden data-ice-manual><th><label for="dmg-in-mIceEarth">大地強化%</label></th><td><input type="number" id="dmg-in-mIceEarth" min="0" step="any" placeholder="装備から取得"></td></tr>
+                  <tr hidden data-ice-manual><th><label for="dmg-in-mIceWater">水強化%</label></th><td><input type="number" id="dmg-in-mIceWater" min="0" step="any" placeholder="装備から取得"></td></tr>
+                  <tr hidden data-ice-manual><th><label for="dmg-in-mIceCommon">両属性の追加強化%</label></th><td><input type="number" id="dmg-in-mIceCommon" min="0" step="any" value="0"></td></tr>
+                  <tr hidden data-paired-magic><th><label for="dmg-in-mPreLimit">限界突破前の補正倍率</label></th><td><input type="number" id="dmg-in-mPreLimit" value="1" min="0" step="any"></td></tr>
+                  <tr hidden data-paired-magic><th><label for="dmg-in-mPostLimit">主攻撃の限界突破後の倍率</label></th><td><input type="number" id="dmg-in-mPostLimit" value="1" min="0" step="any"></td></tr>
+                  <tr hidden data-paired-magic><th><label for="dmg-in-mExtraRate">追加攻撃率（抵抗反映後）%</label></th><td><input type="number" id="dmg-in-mExtraRate" min="0" step="any" placeholder="恩寵から自動"></td></tr>
+                  <tr hidden data-paired-magic><th><label for="dmg-in-mAfterSum">合算後の倍率</label></th><td><input type="number" id="dmg-in-mAfterSum" min="0" step="any" placeholder="図案書から自動"></td></tr>
                   <tr><th>攻撃速度%</th><td><input type="number" id="dmg-in-mAttackSpd" value="0" step="1"></td></tr>
                   <tr><th>使用ダメ (最大/最小/平均)</th><td>
                     <select id="dmg-in-mDmgMode" style="width:100%; background:#120c04; color:#00ff66; border:1px solid #8b6a28; font:inherit; padding:1px 4px;">
@@ -7289,11 +7297,11 @@ async function recalcAllNow({ trialTeam, trialStat, trialValues = false, strict 
       const numerator = Math.floor(16 * sec) * 100;
       const denom = 100 + atkTotal;
       const frame = denom > 0 ? Math.floor(numerator / denom) : 0;
-      frameStr = ` / ${frame}frame`;
-      frameDetail = `\n武器: ${weaponName} (${sec.toFixed(2)}秒) → ${frame} frame` +
-                    `\n  式: floor(floor(16*${sec.toFixed(2)})*100 / (100+${Math.floor(atkTotal)}))`;
+      frameStr = ` / ${frame}フレーム`;
+      frameDetail = `\n武器: ${weaponName} (${sec.toFixed(2)}秒) → ${frame}フレーム` +
+                    `\n  計算式：16 × ${sec.toFixed(2)} の小数点以下を切り捨て、100倍して (100 + ${Math.floor(atkTotal)}) で割り、小数点以下を切り捨てます。`;
     } else if (weaponSpeedCs != null) {
-      frameDetail = `\n武器: ${weaponName} (${(weaponSpeedCs/100).toFixed(2)}秒) — 早見表対象外で frame 表示なし`;
+      frameDetail = `\n武器: ${weaponName} (${(weaponSpeedCs/100).toFixed(2)}秒) — 早見表の対象外のためフレーム数は表示しません`;
     }
 
     const dt = $('dt-atkspd');
@@ -7330,9 +7338,9 @@ async function recalcAllNow({ trialTeam, trialStat, trialValues = false, strict 
       const frameTxt = isFinite(framesPerCoord) ? framesPerCoord.toFixed(3) : '∞';
       frameStr = ` / ${frameTxt}フレーム`;
       frameDetail =
-        `\n走り 1frame座標 = ${perFrame.toFixed(4)} (生 ${perFrameRaw.toFixed(4)})` +
-        `\n1座標進むframe数 = ${frameTxt}` +
-        (isCapped ? '\n★ キャップ到達 (mvspd 300% で 1.000/frame)' : '');
+        `\n走行時の1フレームあたりの移動距離 = ${perFrame.toFixed(4)} (生 ${perFrameRaw.toFixed(4)})` +
+        `\n1座標進むフレーム数 = ${frameTxt}` +
+        (isCapped ? '\n★ キャップ到達 (移動速度300%で1フレームあたり1座標)' : '');
     }
 
     const dt = $('dt-mvspd');
@@ -7387,10 +7395,10 @@ async function recalcAllNow({ trialTeam, trialStat, trialValues = false, strict 
 
       const rows = [
         ['初期 (素値)', baseV],
-        ['通常加算 (sum)', sumV],
+        ['通常加算', sumV],
         ['Lv 連動', lvLV],
         ['セットボーナス', setV],
-        ['消耗品 max', cMxV],
+        ['消耗品の最大値', cMxV],
         ...(fixCap ? [['固定値', String(fixCap)]] : []),
         ['ステータス固定', fixedDelta],
         ['補正値合計', corrTotal],
@@ -7441,7 +7449,7 @@ async function recalcAllNow({ trialTeam, trialStat, trialValues = false, strict 
       `初期ステ Lv1: ${budget.initial}\n` +
       autoLine +
       `自由配分: (Lv-1)×${budget.freePerLv} = ${budget.lvFreePts}\n` +
-      `転生 bonus (${budget.rebirthCount}回): +${budget.rebirthBn}` +
+      `転生ボーナス (${budget.rebirthCount}回): +${budget.rebirthBn}` +
       (budget.heavenStat ? '\n能力の実 +50' : '') +
       (budget.mq2Points ? '\nMQ2ステータス報酬 +' + budget.mq2Points : '') +
       overLine;
@@ -15612,6 +15620,7 @@ const ONE_CLICK_SAMPLES = {
     'angel-guide-20261227':'angel-guide-20261227',
   },
   2000: {
+    'archer-arcane-20261118':'archer-arcane-2000',
     'wizard-ice-20261118':'wizard-ice-20261227',
     'musket-heater-20261120':'musket-heater-20261228',
     'canonner-solitary-20261121':'canonner-solitary-20261227',
@@ -15620,7 +15629,7 @@ const ONE_CLICK_SAMPLES = {
 
 let oneClickEquipment;
 const PRESET_ELEMENTS = [
-  ['n_221','a_1221','a_1239','a_1830','a_1913','a_1870','a_767','a_879','n_1326','n_2060','n_2059','a_1200','a_890'],
+  ['n_221','a_1881','a_1221','a_1239','a_1830','a_1913','a_1870','a_767','a_879','n_1326','n_2060','n_2059','a_1200','a_890'],
   ['a_1177','a_1225','a_884','a_1297'],
   ['a_1164','a_1891','a_1927','n_275','n_256'],
   ['a_1919'],
@@ -18342,7 +18351,7 @@ const BloodRecord = (() => {
   let fieldLoadPromise = null;
   function loadFieldData() {
     if (fieldLoadPromise) return fieldLoadPromise;
-    fieldLoadPromise = fetch('./lib/data/blood_field_effects.json')
+    fieldLoadPromise = fetch('./lib/data/blood_field_effects.json?v=57a375183600')
       .then((r) => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
       .then((j) => { fieldData = j; return j; })
       .catch((e) => { console.warn('[BloodRecord] field data load failed:', e); fieldData = null; });
@@ -18956,7 +18965,7 @@ const OmniSkill = (() => {
       : '';
     const gradeLabel = s.grade_official ? `${s.grade} (${s.grade_official})` : (s.grade || '?');
     side.innerHTML = [
-      `<div class="omni-side-name"><span>${esc(s.name)}</span><span class="omni-side-meta">${esc(gradeLabel)} / ring ${s.ring}</span></div>`,
+      `<div class="omni-side-name"><span>${esc(s.name)}</span><span class="omni-side-meta">${esc(gradeLabel)} / リング ${s.ring}</span></div>`,
       nameOffline,
       `<div class="omni-side-meta">最大Lv ${s.max_lv} / コスト ${cost} SP × Lv${!isMapped && s.effect ? ' / (条件付きか固有効果でステ計算には未反映)' : ''}</div>`,
       `<div class="omni-side-eff${effCls}">${esc(effLines.join('\n'))}</div>`,
@@ -19500,6 +19509,7 @@ async function main() {
 }
 
 const itemUI = createItemUI({
+  SET_EFFECT_TEXT,
   loader, $, esc, optionTemplateDisplayText, optionDisplayName, optionDisplayEffect,
   formatOpConvertNameValue, jobNameById, STAT_KEYS, scrollById, NONSTANDARD_GRADE_LIMITS,
   isNonstandardItem, nonstandardBaseLabel, NONSTANDARD_OPEN_CONVERTER_LABELS,
