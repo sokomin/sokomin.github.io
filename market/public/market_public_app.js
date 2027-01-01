@@ -17,7 +17,11 @@
 
   async function loadItemDetailLinks(fetcher, end) {
     if (typeof fetcher !== "function") return {};
-    if (root.MarketYears && end) return root.MarketYears.links(fetcher, end.replaceAll("-", ""));
+    if (root.MarketYears && end) {
+      if (typeof end !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return {};
+      try { return await root.MarketYears.links(fetcher, end.replaceAll("-", "")); }
+      catch (error) { return {}; }
+    }
     try {
       const response = await fetcher(ITEM_DETAIL_ROOT + "links.json", { cache: "no-cache", priority: "low" });
       if (!response.ok) return {};
@@ -26,16 +30,26 @@
     } catch (error) { return {}; }
   }
 
-  function itemDetailHref(row, links) {
-    if (!row || !links || typeof links !== "object" || !/^[0-9a-f]{12}$/.test(row.item_key || "")) return "";
-    const identity = `${row.server}|${row.item_key}`;
+  function verifiedDetail(row, links, key) {
+    const identity = `${row.server}|${key}`;
     const detail = Object.hasOwn(links, identity) ? links[identity] : null;
     const servers = { Bridgehead: "b", Strasserad: "s", Valutish: "v", "Gold Experience": "g" };
-    if (!detail || !servers[row.server] || detail.server !== servers[row.server] || detail.key !== row.item_key || typeof detail.date !== "string" || !/^\d{8}$/.test(detail.date)) return "";
+    if (!detail || !Object.hasOwn(servers, row.server) || detail.server !== servers[row.server] || detail.key !== key || typeof detail.date !== "string" || !/^\d{8}$/.test(detail.date)) return null;
     const day = `${detail.date.slice(0, 4)}-${detail.date.slice(4, 6)}-${detail.date.slice(6, 8)}`;
     const time = Date.parse(day + "T00:00:00Z");
-    if (!Number.isFinite(time) || new Date(time).toISOString().slice(0, 10) !== day) return "";
-    if (row.server === GOLD_SERVER && rowSeason(row) !== detail.date.slice(0, 4)) return "";
+    if (!Number.isFinite(time) || new Date(time).toISOString().slice(0, 10) !== day) return null;
+    if (row.server === GOLD_SERVER && rowSeason(row) !== detail.date.slice(0, 4)) return null;
+    return detail;
+  }
+
+  function itemDetailHref(row, links) {
+    if (!row || !links || typeof links !== "object" || !/^[0-9a-f]{12}$/.test(row.item_key || "")) return "";
+    let detail = verifiedDetail(row, links, row.item_key);
+    if (Object.hasOwn(row, "detail_key") && typeof row.detail_key === "string" && /^[0-9a-f]{12}$/.test(row.detail_key)) {
+      const other = verifiedDetail(row, links, row.detail_key);
+      if (other && (!detail || other.date > detail.date)) detail = other;
+    }
+    if (!detail) return "";
     return "item-detail.html?" + new URLSearchParams({ server: detail.server, date: detail.date, key: detail.key });
   }
 
@@ -212,23 +226,23 @@
     return value > 0 ? `+${magnitude}% ↑` : value < 0 ? `-${magnitude}% ↓` : "0% →";
   }
 
-  function sortedRows(data, state, searchIndex = null, changes = null) {
-    const items = data.items || [];
+  function sortedRows(data, state, searchIndex = null, changes = null, report = {}) {
     const query = state.query;
-    const filterRows = (matchesText) => items.filter((row) => {
-      const key = rowKey(row);
-      const text = searchIndex && searchIndex.has(key) ? searchIndex.get(key) : itemSearchText(row);
-      return matchesText(text) &&
-        (state.server === "all" || row.server === state.server) &&
-        (state.server !== GOLD_SERVER || !state.goldSeason || rowSeason(row) === state.goldSeason) &&
-        (state.category === "all" || row.category === state.category) &&
-        (!state.favoritesOnly || state.favorites?.has(key)) &&
-        (state.recent === "all" || row.has_recent);
-    });
-    let rows = filterRows((text) => !query || text.includes(query));
-    if (!rows.length && query && /\s/.test(query)) {
-      const terms = query.trim().split(/\s+/);
-      if (terms.length > 1) rows = filterRows((text) => terms.every((term) => text.includes(term)));
+    let rows = (data.items || []).filter(row =>
+      (state.server === "all" || row.server === state.server) &&
+      (state.server !== GOLD_SERVER || !state.goldSeason || rowSeason(row) === state.goldSeason) &&
+      (state.category === "all" || row.category === state.category) &&
+      (!state.favoritesOnly || state.favorites?.has(rowKey(row))) &&
+      (state.recent === "all" || row.has_recent));
+    if (query && root.MarketItemSearch) {
+      rows = root.MarketItemSearch.select(rows, query, report);
+    } else if (query) {
+      const text = row => searchIndex?.get(rowKey(row)) ?? itemSearchText(row);
+      const matches = rows.filter(row => text(row).includes(query));
+      if (!matches.length && /\s/.test(query)) {
+        const terms = query.trim().split(/\s+/);
+        rows = rows.filter(row => terms.every(term => text(row).includes(term)));
+      } else rows = matches;
     }
     const change = changeSort(state.sort);
     if (change) {
@@ -468,7 +482,7 @@
   }
 
   function start() {
-    const store = new root.ProgressiveMarketDataStore({ baseUrl: "public" });
+    const store = new root.ProgressiveMarketDataStore({ baseUrl: "public", indexedHistory: true });
     const state = {
       query: "",
       server: "",
@@ -529,26 +543,28 @@
       searchIndex.clear();
       changeIndexes.clear();
       chartAnchors.clear();
-      for (const row of data.items || []) {
-        searchIndex.set(rowKey(row), itemSearchText(row));
-      }
-      for (const row of data.trends || []) {
-        const key = rowKey(row);
-        if (!trendsByServerItem.has(key)) trendsByServerItem.set(key, []);
-        trendsByServerItem.get(key).push(row);
-      }
-      for (const rows of trendsByServerItem.values()) {
-        rows.sort((a, b) => String(a.period_order).localeCompare(String(b.period_order)));
-      }
-      for (const row of data.daily_trends || []) {
-        const key = rowKey(row);
-        if (!dailyTrendsByServerItem.has(key)) dailyTrendsByServerItem.set(key, []);
-        dailyTrendsByServerItem.get(key).push(row);
-      }
-      for (const rows of dailyTrendsByServerItem.values()) {
-        rows.sort((a, b) => String(a.period_order).localeCompare(String(b.period_order)));
+      if (!root.MarketItemSearch) {
+        for (const row of data.items || []) searchIndex.set(rowKey(row), itemSearchText(row));
       }
       indexedData = data;
+    }
+
+    function seriesFor(row, daily) {
+      const data = currentDetailData();
+      const selected = store.seriesFor?.(data, row.item_key, daily);
+      if (selected) return selected.filter(point => rowKey(point) === rowKey(row));
+      const index = daily ? dailyTrendsByServerItem : trendsByServerItem;
+      if (!index.size) {
+        const series = daily ? data.daily_trends : data.trends;
+        for (const point of series || []) {
+          const key = rowKey(point);
+          let group = index.get(key);
+          if (!group) index.set(key, group = []);
+          group.push(point);
+        }
+      }
+      // selectChartRows orders the displayed series by observation date.
+      return index.get(rowKey(row)) || [];
     }
 
     function orderedServers() {
@@ -659,15 +675,12 @@
         byId("detailBody").innerHTML = `<div class="market-empty">一覧からアイテムを選択してください。</div>`;
         return;
       }
-      const key = rowKey(row);
-      const longTrends = trendsByServerItem.get(key) || [];
-      const dailyTrends = dailyTrendsByServerItem.get(key) || [];
+      const trends = seriesFor(row, state.periodMode === "daily");
       const anchorKey = state.server + ":" + state.goldSeason;
       if (state.chartRange !== "all" && !chartAnchors.has(anchorKey)) {
         chartAnchors.set(anchorKey, chartAnchor(currentDetailData(), state));
       }
       const options = { range: state.chartRange, anchor: chartAnchors.get(anchorKey), item: row };
-      const trends = state.periodMode === "daily" ? dailyTrends : longTrends;
       const trendOnlyPrice = row.reference_is_trend_only ? " is-trend-only" : "";
       const referenceFallback = Number(row.stack_max || 1) > 1 ? "露店データなし" : "推移のみ";
       const shoutUnitNote = row.shout_unit_uncertain
@@ -685,7 +698,7 @@
           <dt>集計件数</dt><dd>${yen.format(row.has_recent ? row.recent_count : row.trend_count)}件</dd>
         </dl>
         ${renderPriceChart(trends, options)}
-        ${state.periodMode === "daily" ? renderDailyTable(selectChartRows(dailyTrends, state.chartRange, options.anchor, row)) : ""}
+        ${state.periodMode === "daily" ? renderDailyTable(selectChartRows(trends, state.chartRange, options.anchor, row)) : ""}
         ${shoutUnitNote}
       `;
     }
@@ -698,13 +711,23 @@
         changeIndexes.set(metric, buildPriceChangeIndex(data, metric));
       }
       const changes = metric && indexed ? changeIndexes.get(metric) : new Map();
-      const rows = sortedRows(data, state, indexed ? searchIndex : null, changes);
+      const report = {};
+      const rows = sortedRows(data, state, indexed ? searchIndex : null, changes, report);
       urlState.validate(rows);
+      const selected = rows.find(row => rowKey(row) === state.selectedKey) || rows[0];
+      state.selectedKey = selected ? rowKey(selected) : "";
       const shown = rows.slice(0, DISPLAY_LIMIT);
+      // A comparison or shared URL can point below the normal first 500 rows.
+      const pinned = urlState.hasItem() && selected && !shown.includes(selected);
+      if (pinned) {
+        shown.pop();
+        shown.unshift(selected);
+      }
       visibleRows = shown;
-      byId("marketCount").textContent = rows.length > DISPLAY_LIMIT
+      const countText = rows.length > DISPLAY_LIMIT
         ? `${yen.format(rows.length)}件中 ${yen.format(DISPLAY_LIMIT)}件表示`
         : `${yen.format(rows.length)}件`;
+      byId("marketCount").textContent = (report.near ? "表記が近い候補 " : "") + countText + (pinned ? "（指定品を先頭に表示）" : "");
       const meta = store.bootstrap.meta || {};
       const windowMeta = activeWindowMeta(meta, state);
       byId("marketSource").textContent = `直近半年: ${windowMeta.recent_cutoff || ""} 以降 / 更新: ${windowMeta.latest_signal_date || ""}`;
@@ -731,13 +754,7 @@
         byId("marketRows").innerHTML = `<tr><th>相場一覧</th></tr><tr><td><div class="market-empty">該当するアイテムがありません。</div></td></tr>`;
       }
 
-      let selected = rows.find((row) => rowKey(row) === state.selectedKey);
-      if (!selected && rows[0]) {
-        state.selectedKey = rowKey(rows[0]);
-        selected = rows[0];
-      }
       const detailData = currentDetailData();
-      if (!selected) state.selectedKey = "";
       const detailRow = selected && (data === detailData ? selected :
         detailData.items.find((row) => rowKey(row) === state.selectedKey) || selected);
       renderDetail(detailRow || null);
@@ -764,6 +781,7 @@
       try {
         if (interactiveMode()) await ensureFullData("読み込み中", server, ticket);
         if (server === state.server && ticket === revision) {
+          byId("marketLoadStatus").textContent = "";
           renderGoldSeasonOptions();
           renderTable();
         }
@@ -811,9 +829,10 @@
       const replay = root.marketEarly?.handoff(store.bootstrap.meta);
       state.server = store.bootstrap.servers.includes("Bridgehead") ? "Bridgehead" : store.bootstrap.servers[0];
       byId("marketLoadStatus").textContent = "";
-      await restoreLocation();
-      replay?.();
+      const restored = restoreLocation();
       refreshItemDetailLinks();
+      await restored;
+      replay?.();
     }
 
     let detailLinkRevision = 0;
@@ -844,26 +863,45 @@
       if (favoriteClick(event)) return;
       const rowElement = event.target.closest("tr[data-key]");
       if (!rowElement) return;
-      state.selectedKey = rowElement.dataset.key;
-      urlState.write("push", true);
-      renderTable();
       const server = state.server;
       const ticket = ++revision;
+      const loaded = store.loadedFor(server);
+      const sameList = loaded && currentListData() === loaded;
+      state.selectedKey = rowElement.dataset.key;
+      urlState.write("push", true);
+      const row = sameList && visibleRows.find(item => rowKey(item) === state.selectedKey);
+      if (row && rowElement.classList && indexedData === loaded) {
+        byId("marketRows").querySelector("tr.is-selected")?.classList.remove("is-selected");
+        rowElement.classList.add("is-selected");
+        renderDetail(row);
+        return;
+      }
+      renderTable();
+      if (loaded && indexedData === loaded) return;
       ensureFullData("読み込み中", server, ticket)
         .then(() => { if (server === state.server && ticket === revision) renderTable(); })
         .catch((error) => { if (ticket === revision) showError(error); });
     });
+    let composingServer = "";
     function onSearchInput(event) {
       root.clearTimeout(searchTimer);
       if (event.isComposing) {
         ++revision;
+        // Use IME conversion time for the selected server only. Do not render
+        // interim text or alter the URL. Confirmation reuses the same request
+        // and handles a failed load using the normal interactive error path.
+        if (event.target.value && state.server && composingServer !== state.server) {
+          composingServer = state.server;
+          if (!store.loadedFor(state.server)) store.loadServer(state.server).catch(() => {});
+        }
         return;
       }
+      composingServer = "";
       state.query = event.target.value.normalize("NFKC").trim().toLowerCase();
       state.selectedKey = "";
       const ticket = ++revision;
       urlState.write();
-      searchTimer = root.setTimeout(() => applyInteractiveChange(ticket), 65);
+      searchTimer = root.setTimeout(() => applyInteractiveChange(ticket), 0);
     }
     byId("marketSearch").addEventListener("input", onSearchInput);
     byId("marketSearch").addEventListener("compositionend", onSearchInput);
@@ -917,7 +955,6 @@
         .catch((error) => { if (ticket === revision) showError(error); });
     });
     byId("marketForceReload").addEventListener("click", async () => {
-      refreshItemDetailLinks();
       const button = byId("marketForceReload");
       button.disabled = true;
       byId("marketLoadStatus").textContent = "更新中";
@@ -925,6 +962,7 @@
       const requestedServer = state.server;
       try {
         const data = await store.forceReload(requestedServer);
+        refreshItemDetailLinks();
         // A newer input may already have rendered this same response.
         if (state.server !== requestedServer || !data || indexedData === data && ticket !== revision) return;
         state.server = store.bootstrap.servers.includes(requestedServer) ? requestedServer : store.bootstrap.servers[0];

@@ -82,9 +82,9 @@
       names.add(column.name);
       const indexes = column.indexes;
       if ((indexes && indexes.length !== rows.length) || (!indexes && column.values.length !== rows.length)) throw new Error("column count mismatch");
-      const missing = new Set(column.missing || []);
+      const missing = column.missing?.length ? new Set(column.missing) : null;
       for (let i = 0; i < rows.length; i++) {
-        if (missing.has(i)) continue;
+        if (missing && missing.has(i)) continue;
         const index = indexes ? indexes[i] : i;
         if (!Number.isInteger(index) || index < 0 || index >= column.values.length) throw new Error("invalid dictionary index");
         rows[i][column.name] = column.values[index];
@@ -93,8 +93,55 @@
     return rows;
   }
 
-  function decodeDataset(data) {
+  // Check every dictionary index up front. A normal lookup needs just one
+  // item's series, while exports, period filters and comparisons need all rows.
+  const histories = new WeakMap();
+  function indexSeries(data, field, value) {
+    if (value?.encoding !== "columns_v1" || !Array.isArray(value.columns) ||
+        value.columns.some(c => c.missing?.length) || !value.columns.some(c => c.name === "item_key")) return false;
+    const {count, columns} = value;
+    if (!Number.isInteger(count) || count < 0) throw new Error("invalid columns");
+    const names = new Set();
+    for (const {name, values, indexes} of columns) {
+      if (names.has(name)) throw new Error("duplicate column");
+      names.add(name);
+      if (!Array.isArray(values) || (indexes ? !Array.isArray(indexes) || indexes.length !== count : values.length !== count))
+        throw new Error("column count mismatch");
+      if (indexes) {
+        for (const i of indexes) {
+          if (!Number.isInteger(i) || i < 0 || i >= values.length) throw new Error("invalid dictionary index");
+        }
+      }
+    }
+    const keys = columns.find(c => c.name === "item_key");
+    const offsets = new Map();
+    for (let i = 0; i < count; i++) {
+      const key = keys.values[keys.indexes ? keys.indexes[i] : i];
+      let group = offsets.get(key);
+      if (!group) offsets.set(key, group = []);
+      group.push(i);
+    }
+    const rows = new Array(count);
+    function read(i) {
+      if (rows[i]) return rows[i];
+      const row = {};
+      for (const column of columns) row[column.name] = column.values[column.indexes ? column.indexes[i] : i];
+      return rows[i] = row;
+    }
+    if (!histories.has(data)) histories.set(data, {});
+    histories.get(data)[field] = key => (offsets.get(key) || []).map(read);
+    Object.defineProperty(data, field, {enumerable:true, configurable:true, get() {
+      for (let i = 0; i < count; i++) read(i);
+      Object.defineProperty(data, field, {enumerable:true, configurable:true, writable:true, value:rows});
+      delete histories.get(data)[field];
+      return rows;
+    }});
+    return true;
+  }
+
+  function decodeDataset(data, indexed = false) {
     for (const key of Object.keys(data)) {
+      if (indexed && (key === "trends" || key === "daily_trends") && indexSeries(data, key, data[key])) continue;
       const format = data[key]?.encoding;
       if (format === "columns_v1" || format === "columns_v2") data[key] = decodeMarketColumns(data[key]);
     }
@@ -133,6 +180,7 @@
       this.serverData = new Map();
       this.inFlight = new Map();
       this.metrics = {};
+      this.indexedHistory = options.indexedHistory === true;
     }
 
     loadScript(fileName, force, revision) {
@@ -195,6 +243,10 @@
       return this.serverData.get(server) || null;
     }
 
+    seriesFor(data, key, daily) {
+      return histories.get(data)?.[daily ? "daily_trends" : "trends"]?.(key);
+    }
+
     async loadServer(server, options = {}) {
       if (!this.manifest || !this.manifest.servers[server]) {
         throw new Error(`unknown market server: ${server}`);
@@ -212,7 +264,7 @@
         // A reload may have replaced this request while the script was in transit.
         if (this.inFlight.get(server) !== task) return this.loadedFor(server);
         const encoded = root.MARKET_PUBLIC_SERVER_DATA && root.MARKET_PUBLIC_SERVER_DATA[server];
-        const value = encoded && decodeDataset(encoded);
+        const value = encoded && decodeDataset(encoded, this.indexedHistory);
         if (!value || !value.meta || value.meta.progressive_version !== (record.version || this.manifest.version)) {
           throw new Error(`server data version does not match manifest: ${server}`);
         }

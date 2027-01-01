@@ -19,6 +19,7 @@
   workerUrl.search = scriptUrl.search;
   const countFormat = new Intl.NumberFormat("ja-JP");
   let worker;
+  let preparing = false;
   let requestId = 0;
   let query = "";
   let page = 1;
@@ -81,7 +82,7 @@
     return row;
   }
 
-  function render({ id, rows, unavailable, total, page: selected, pages, top, asOf, latestObserved }) {
+  function render({ id, rows, unavailable, total, page: selected, pages, top, asOf, latestObserved, near }) {
     if (id !== requestId) return;
     page = selected;
     const latest = Date.parse(`${latestObserved}T00:00:00Z`);
@@ -95,7 +96,7 @@
     if (!total && unavailable.length === servers.length) status.textContent = "";
     else if (!total) status.textContent = unavailable.length ? "取得できたサーバーに該当するアイテムがありません。" : "該当するアイテムがありません。";
     else if (top) status.textContent = "";
-    else status.textContent = `${countFormat.format(total)}件`;
+    else status.textContent = `${near ? "表記が近い候補 " : ""}${countFormat.format(total)}件`;
     pagination.hidden = pages <= 1;
     pageNumber.textContent = `${page} / ${pages}`;
     previous.disabled = page <= 1;
@@ -105,6 +106,7 @@
   function workerFailed() {
     worker?.terminate();
     worker = undefined;
+    preparing = false;
     render({ id: requestId, rows: [], unavailable: servers, total: 0, page: 1, pages: 1 });
   }
 
@@ -133,6 +135,11 @@
     request(1);
   });
   input.addEventListener("input", () => {
+    // Start on the first nonempty input. IME edits do not submit a query.
+    if (input.value.trim() && worker && !preparing) {
+      preparing = true;
+      worker.postMessage({ prepare:true, query:"" });
+    }
     if (!input.value && query) {
       query = "";
       request(1);

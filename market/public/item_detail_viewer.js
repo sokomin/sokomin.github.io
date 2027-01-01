@@ -46,6 +46,11 @@
     if (item.available) labels.push(`解放 ${item.opened}/${item.available}`);
     return labels.map((v) => `<span class="detail-badge">${esc(v)}</span>`).join("");
   }
+  function displayName(item) {
+    const value = String(item.display_name || item.name || "");
+    return Number.isSafeInteger(item.item_id) && item.item_id >= 8940 && item.item_id <= 8951
+      ? value.replace(/ \[(?=\s*(?:\(\+\d+\))?$)/, "") : value;
+  }
   function renderOffer(item, selected, query, target = item) {
     if (excludedPrice(item.price)) return "";
     const params = new URLSearchParams(query);
@@ -57,7 +62,7 @@
     const range = allDates && offers.length > 1;
     const price = range || goldValue(lowest.price) !== goldValue(item.price) ? priceText(lowest.price) + "～" + priceText(item.price) : priceText(item.price);
     const date = range ? dateRangeText(item.firstDate, item.lastDate) : dateText(item.date);
-    return `<li><a class="detail-offer${selected ? " is-selected" : ""}" href="?${esc(params.toString())}" data-offer="${esc(target.id)}" data-date="${esc(target.date || "")}"${selected ? ' aria-current="true"' : ""}><span class="detail-offer-name">${esc(item.display_name)}</span><strong class="detail-offer-price">${esc(price)}</strong><span class="detail-badges">${badges(target)}${offers.length > 1 ? `<span class="detail-badge">${offers.length.toLocaleString("ja-JP")}出品</span>` : ""}${date ? `<span class="detail-badge">${esc(date)}</span>` : ""}</span></a></li>`;
+    return `<li><a class="detail-offer${selected ? " is-selected" : ""}" href="?${esc(params.toString())}" data-offer="${esc(target.id)}" data-date="${esc(target.date || "")}"${selected ? ' aria-current="true"' : ""}><span class="detail-offer-name">${esc(displayName(item))}</span><strong class="detail-offer-price">${esc(price)}</strong><span class="detail-badges">${badges(target)}${offers.length > 1 ? `<span class="detail-badge">${offers.length.toLocaleString("ja-JP")}出品</span>` : ""}${date ? `<span class="detail-badge">${esc(date)}</span>` : ""}</span></a></li>`;
   }
   const SKILL_TITLE_JOBS = [
     "剣士", "戦士", "ウィザード", "ウルフマン", "ビショップ", "追放天使",
@@ -87,11 +92,16 @@
     }).join("");
     const date = item.date.replace(/^(....)(..)(..)$/, "$1/$2/$3");
     const sales = offers.map((offer) => `<div class="detail-sale"><span>販売価格${offer.quantity > 1 ? ` / ${esc(offer.quantity.toLocaleString("ja-JP"))}個` : ""}</span><strong>${esc(priceText(offer.price))}</strong></div>`).join("");
-    return `<article class="detail-tooltip">${sales}<p class="detail-capture-date">${esc(SERVERS[item.server] || "")} / ${esc(date)}</p><h2>${esc(item.display_name)}</h2><p class="detail-item-type">${esc(item.item_type)}</p>${groups}${(item.notes || []).map((note) => `<p class="detail-note">${esc(note)}</p>`).join("")}</article>`;
+    return `<article class="detail-tooltip">${sales}<p class="detail-capture-date">${esc(SERVERS[item.server] || "")} / ${esc(date)}</p><h2>${esc(displayName(item))}</h2><p class="detail-item-type">${esc(item.item_type)}</p>${groups}${(item.notes || []).map((note) => `<p class="detail-note">${esc(note)}</p>`).join("")}</article>`;
   }
-  function matchingOffers(items, sokominDetailState) {
+  function matchingOffers(items, sokominDetailState, report = {}) {
     const query = String(sokominDetailState.query || "").normalize("NFKC").toLowerCase();
-    return items.filter((item) => !excludedPrice(item.price) && (!sokominDetailState.key || item.item_key === sokominDetailState.key) && (!sokominDetailState.complexOnly || item.complex) && (!query || `${item.display_name} ${item.item_type}`.normalize("NFKC").toLowerCase().includes(query)));
+    const filtered = items.filter(item => !excludedPrice(item.price) &&
+      (!sokominDetailState.key || item.item_key === sokominDetailState.key) &&
+      (!sokominDetailState.complexOnly || item.complex));
+    if (!query) return filtered;
+    if (root.MarketItemSearch) return root.MarketItemSearch.select(filtered, query, report);
+    return filtered.filter(item => `${item.display_name} ${item.item_type} ${item.search_terms || ""}`.normalize("NFKC").toLowerCase().includes(query));
   }
   function verifyDetail(item, offer, server, date) {
     return item?.schema === 1 && !excludedPrice(item.price) && item.id === offer.id && item.item_id === offer.item_id && item.item_key === offer.item_key && item.server === server && item.date === date && item.price?.amount === offer.price.amount && item.price?.currency === offer.price.currency && item.quantity === offer.quantity && Array.isArray(item.groups);
@@ -111,13 +121,18 @@
     }
     return JSON.stringify(canonical(value));
   }
-  async function mapLimited(values, callback) {
+  async function mapLimited(values, callback, active) {
     const results = new Array(values.length);
     let next = 0;
     await Promise.all(Array.from({ length: Math.min(4, values.length) }, async () => {
-      while (next < values.length) {
+      while (next < values.length && active()) {
         const index = next++;
-        results[index] = await callback(values[index]);
+        try {
+          results[index] = await callback(values[index]);
+        } catch (error) {
+          next = values.length;
+          throw error;
+        }
       }
     }));
     return results;
@@ -131,6 +146,11 @@
     let captures = [], items = [], shown = [], minDetailRevision = 0, catalogRevision = 0, loadingCatalog = false;
     const shownLinks = new Map();
     const details = new Map(), catalogs = new Map();
+    const pending = new Map();
+    function request(path) {
+      if (!pending.has(path)) pending.set(path, json(path).finally(() => pending.delete(path)));
+      return pending.get(path);
+    }
     function readFilters(query) {
       sokominDetailState.key = validKey(query.get("key")) ? query.get("key") : "";
       sokominDetailState.id = validId(query.get("id")) ? query.get("id") : "";
@@ -202,8 +222,9 @@
             historyIndex = index.periods;
           }
           const normalize = text => text.normalize("NFKC").toLowerCase();
-          const periods = Object.entries(historyIndex).filter(([,entry]) =>
-            entry.names.some(name => normalize(name).includes(normalize(query))));
+          const periods = Object.entries(historyIndex).filter(([,entry]) => root.MarketItemSearch
+            ? root.MarketItemSearch.select(entry.names.map(name => ({name})), query).length
+            : entry.names.some(name => normalize(name).includes(normalize(query))));
           const batches = await mapLimited(periods, ([period,entry]) => historyPeriod(period,entry,signal));
           if (signal.aborted) return;
           const rows = batches.flat();
@@ -250,11 +271,11 @@
       try {
         const records = await mapLimited(dayOffers, async (row) => {
           const cacheKey = `${server}/${date}/${row.id}`;
-          const item = details.get(cacheKey) || await json(`${server}/${date}/items/${row.id}.json`);
+          const item = details.get(cacheKey) || await request(`${server}/${date}/items/${row.id}.json`);
           if (!verifyDetail(item, row, server, date)) throw new Error("detail mismatch");
           details.set(cacheKey, item);
           return item;
-        });
+        }, () => ticket === minDetailRevision);
         if (ticket !== minDetailRevision) return;
         if (records.length > 1) {
           const identity = variantIdentity(records[0]);
@@ -270,28 +291,40 @@
     function drawOffers() {
       shownLinks.clear();
       const query = urlState();
+      const linked = Boolean(sokominDetailState.key);
+      byId("detailSearch").placeholder = linked ? "リンク先の品名・称号" : "アイテム名・称号";
+      const empty = linked ? "リンク先の品に一致しません。「全件表示」で絞り込みを解除できます。" : "該当するアイテムがありません。";
       byId("detailOffers").innerHTML = shown.map((group) => {
         const active = selected(group);
         const target = active || group;
         shownLinks.set(`${target.date}/${target.id}`, { group, target });
         return renderOffer(group, Boolean(active), query, target);
-      }).join("") || '<li class="detail-empty">該当するアイテムがありません。</li>';
+      }).join("") || `<li class="detail-empty">${empty}</li>`;
     }
     function renderList(historyRows = null) {
       cancelHistory();
       if (loadingCatalog) return;
-      const matched = groupOffers(matchingOffers(historyRows || items, sokominDetailState), sokominDetailState.date === "all");
-      if (!historyRows && !matched.length && !loadingCatalog && sokominDetailState.server === "s"
-          && sokominDetailState.query.trim() && !sokominDetailState.key && !byId("detailStatus").textContent) {
+      const report = {};
+      const matched = groupOffers(matchingOffers(historyRows || items, sokominDetailState, report), sokominDetailState.date === "all");
+      const requested = sokominDetailState.id && matched.find(selected);
+      if (!historyRows && (!matched.length || (sokominDetailState.id && !requested)) &&
+          sokominDetailState.server === "s" && sokominDetailState.query.trim() &&
+          !sokominDetailState.key && !byId("detailStatus").textContent) {
         searchHistory(sokominDetailState.query.trim());
+        if (sokominDetailState.id) return;
+      }
+      if (annual && sokominDetailState.id && !requested) {
+        invalidLocation();
+        return;
       }
       shown = sokominDetailState.limit ? matched.slice(0, sokominDetailState.limit) : matched;
-      byId("offerCount").textContent = shown.length < matched.length ? `${shown.length.toLocaleString("ja-JP")} / ${matched.length.toLocaleString("ja-JP")}件` : `${shown.length.toLocaleString("ja-JP")}件`;
-      const offer = matched.find(selected) || shown[0];
+      const countText = shown.length < matched.length ? `${shown.length.toLocaleString("ja-JP")} / ${matched.length.toLocaleString("ja-JP")}件` : `${shown.length.toLocaleString("ja-JP")}件`;
+      byId("offerCount").textContent = report.near ? "表記が近い候補 " + countText : countText;
+      const offer = requested || shown[0];
       if (offer) selectOffer(offer, selected(offer) || offer);
       else { ++minDetailRevision; sokominDetailState.id = ""; sokominDetailState.offerDate = ""; byId("detailPanel").innerHTML = ""; writeLocation(true); drawOffers(); }
     }
-    async function loadDay() {
+    async function loadDay(early) {
       cancelHistory();
       const ticket = ++catalogRevision;
       ++minDetailRevision;
@@ -310,12 +343,15 @@
           const cacheKey = `${server}/${day}`;
           let data = catalogs.get(cacheKey);
           if (!data) {
-            data = await json(`${server}/${day}/catalog.json`);
+            const path = `${server}/${day}/catalog.json`;
+            data = await (early?.path === path ? early.task : request(path));
             if (data.schema !== 1 || data.server !== server || data.date !== day || !Array.isArray(data.items)) throw new Error("catalog mismatch");
+            data = data.items.filter((item) => validId(item.id) && validKey(item.item_key) && !excludedPrice(item.price))
+              .map((item) => ({ ...item, server, date: day }));
             catalogs.set(cacheKey, data);
           }
-          return data.items.filter((item) => validId(item.id) && validKey(item.item_key) && !excludedPrice(item.price)).map((item) => ({ ...item, server, date: day }));
-        });
+          return data;
+        }, () => ticket === catalogRevision);
         if (ticket !== catalogRevision) return;
         items = lists.flat();
         loadingCatalog = false;
@@ -343,14 +379,52 @@
       selectOffer(selection.group, selection.target, true);
     });
     function filterChanged() { sokominDetailState.id = ""; sokominDetailState.offerDate = ""; writeLocation(); renderList(); }
-    byId("detailSearch").addEventListener("input", (event) => { sokominDetailState.query = event.target.value; filterChanged(); });
+    function onSearchInput(event) {
+      if (event.isComposing || sokominDetailState.query === event.target.value) return;
+      sokominDetailState.query = event.target.value;
+      filterChanged();
+    }
+    byId("detailSearch").addEventListener("input", onSearchInput);
+    byId("detailSearch").addEventListener("compositionend", onSearchInput);
     byId("complexOnly").addEventListener("change", (event) => { sokominDetailState.complexOnly = event.target.checked; filterChanged(); });
     byId("detailLimit").addEventListener("change", (event) => { sokominDetailState.limit = event.target.value === "all" ? 0 : 100; filterChanged(); });
     byId("detailReset").addEventListener("click", () => { sokominDetailState.key = ""; sokominDetailState.query = ""; sokominDetailState.complexOnly = false; sokominDetailState.limit = 0; byId("detailSearch").value = ""; byId("complexOnly").checked = false; byId("detailLimit").value = "all"; filterChanged(); });
     byId("captureServer").addEventListener("change", (event) => { sokominDetailState.server = event.target.value; sokominDetailState.key = ""; sokominDetailState.id = ""; sokominDetailState.offerDate = ""; updateDates(); writeLocation(); loadDay(); });
     byId("captureDate").addEventListener("change", (event) => { sokominDetailState.date = event.target.value; sokominDetailState.id = ""; sokominDetailState.offerDate = ""; writeLocation(); loadDay(); });
+    function invalidLocation() {
+      cancelHistory();
+      ++catalogRevision;
+      ++minDetailRevision;
+      loadingCatalog = false;
+      shown = [];
+      shownLinks.clear();
+      byId("offerCount").textContent = "";
+      byId("detailOffers").innerHTML = "";
+      byId("detailPanel").innerHTML = "";
+      byId("detailStatus").innerHTML = '指定された出品を確認できません。<button type="button" id="captureRetry">再読み込み</button>';
+      byId("captureRetry").addEventListener("click", () => root.location.reload());
+    }
+    function validLocation(query, servers) {
+      const day = query.get("date"), server = query.get("server");
+      if (["server", "date", "id", "key", "offerDate"].some(key => query.getAll(key).length > 1) ||
+          (query.has("server") && !servers.includes(server)) ||
+          (query.has("key") && !validKey(query.get("key"))) ||
+          (query.has("id") && !validId(query.get("id")))) return false;
+      if (query.has("offerDate") && (day !== "all" || !query.has("id") ||
+          !captures.some(c => c.date === query.get("offerDate") && c.server === server))) return false;
+      if (query.has("date") && day !== "all") {
+        const matches = captures.filter(c => c.date === day && (!server || c.server === server));
+        if (!matches.length) return false;
+        if (!server && !matches.some(c => c.server === sokominDetailState.server)) sokominDetailState.server = matches[0].server;
+      }
+      return true;
+    }
     root.addEventListener("popstate", () => {
       const query = new URLSearchParams(root.location.search);
+      if (annual && !validLocation(query, captures.map(c => c.server))) {
+        items = [];
+        return invalidLocation();
+      }
       sokominDetailState.server = Object.hasOwn(SERVERS, query.get("server")) ? query.get("server") : sokominDetailState.server;
       sokominDetailState.date = query.get("date") || "";
       readFilters(query);
@@ -359,6 +433,15 @@
     async function initialize() {
       byId("detailStatus").textContent = "読み込み中";
       try {
+        // Read the specified catalog in parallel. Do not use it until the annual
+        // index confirms the server and date. Never prefetch every day or item.
+        let early;
+        const server = params.get("server"), day = params.get("date");
+        if (annual && /^[bsv]$/.test(server) && /^\d{8}$/.test(day)) {
+          const path = `${server}/${day}/catalog.json`;
+          early = {path, task:request(path)};
+          early.task.catch(() => {}); // loadDay reports a failure for a confirmed date.
+        }
         const data = await json("catalog.json");
         const warning = byId("annualStatus");
         if (warning) warning.textContent = data.partial ? "一部の年の記録を取得できませんでした。再読み込みしてください。" : "";
@@ -366,10 +449,12 @@
         captures = data.captures.filter((c) => Object.hasOwn(SERVERS, c.server) && /^\d{8}$/.test(c.date)).sort((a, b) => b.date.localeCompare(a.date));
         const servers = [...new Set(captures.map((c) => c.server))];
         if (!servers.length) throw new Error("empty captures");
+        // Do not silently replace the seller's server or day in a shared detail URL.
+        if (annual && !validLocation(params, servers)) return invalidLocation();
         if (!servers.includes(sokominDetailState.server)) sokominDetailState.server = servers[0];
         byId("captureServer").innerHTML = servers.map((s) => `<option value="${s}">${SERVERS[s]}</option>`).join("");
         byId("captureServer").value = sokominDetailState.server;
-        updateDates(); writeLocation(true); await loadDay();
+        updateDates(); writeLocation(true); await loadDay(early);
       } catch (error) {
         byId("detailStatus").innerHTML = '取得日を読み込めませんでした。<button type="button" id="captureRetry">再読み込み</button>';
         byId("captureRetry").addEventListener("click", initialize);

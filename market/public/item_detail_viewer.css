@@ -2,12 +2,16 @@
 #itemDetailApp{box-sizing:border-box;width:100%;max-width:1120px;margin:24px auto;text-align:left;padding:0 20px;color:#252525;font-family:Arial,"Meiryo",sans-serif}
 #itemDetailApp h1{font-size:26px;line-height:1.4;margin:16px 0}
 .detail-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:16px;background:#f5f3ed;border:1px solid #ddd8c8;border-radius:4px}
-.detail-toolbar label{display:flex;align-items:center;gap:6px;font-size:14px}
+.detail-toolbar label{display:flex;align-items:center;gap:6px;font-size:14px;max-width:100%}
+#captureServer,#captureDate{min-width:8.2em}
 .detail-toolbar select,.detail-toolbar input[type="search"]{padding:7px 9px;border:1px solid #bcb8ac;border-radius:3px;background:white;color:#222;font:inherit}
-.detail-toolbar input[type="search"]{width:245px}
+.detail-toolbar input[type="search"]{width:245px;min-width:0}
 .detail-toolbar button,#detailPanel button,#detailStatus button{padding:7px 12px;cursor:pointer}
 .detail-summary{display:flex;justify-content:space-between;align-items:center;margin:12px 0;min-height:24px}
-.detail-columns{display:grid;grid-template-columns:minmax(300px,1fr) minmax(360px,1fr);gap:24px;align-items:start}
+.detail-columns{display:grid;grid-template-columns:minmax(300px,1fr) minmax(360px,1fr);gap:24px;align-items:start;align-content:start}
+/* Keep the notes below the fold while the catalog or first offer is loading. */
+#detailStatus:not(:has(button))+.detail-columns:has(#detailOffers:empty),
+.detail-columns:has(.detail-loading){min-height:75vh}
 .detail-offers{list-style:none;margin:0;padding:0;max-height:75vh;overflow:auto;border:1px solid #d4d0c5;border-radius:4px;background:#fff}
 .detail-offers>li{margin:0;border-bottom:1px solid #e8e5dd}
 .detail-offers>li:last-child{border-bottom:0}
@@ -35,5 +39,5 @@
 .detail-slot{color:#b3a677}
 .detail-note{color:#e7b69e;border-top:1px solid #4f4531;padding-top:12px;font-size:12px;margin-top:16px}
 .detail-loading,.detail-empty{padding:20px;color:#666}
-#detailStatus{font-size:14px;color:#9b3329}
-@media(max-width:720px){.detail-columns{grid-template-columns:1fr}.detail-offers{max-height:40vh}.detail-toolbar input[type="search"]{width:190px}}
+#detailStatus{font-size:14px;color:#9b3329;min-height:24px;margin:0}
+@media(max-width:772px){.detail-columns{grid-template-columns:minmax(0,1fr)}.detail-offers{max-height:40vh}.detail-toolbar input[type="search"]{width:190px}}
