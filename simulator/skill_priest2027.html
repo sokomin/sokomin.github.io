@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<!--
+  Material Design Lite
+  Copyright 2015 Google Inc. All rights reserved.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License
+-->
+<!-- Terms of use for original articles and guides on Redstone Sokomin: https://sokomin.github.io/information/p.html -->
+<html lang="ja">
+    <head>
+        <meta charset="utf-8" />
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <!-- Page styles -->
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:regular,bold,italic,thin,light,bolditalic,black,medium&amp;lang=en">
+        <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+        <link rel="stylesheet" href="https://sokomin.github.io/material.indigo-pink.min.css" />
+        <link rel="stylesheet" href="../styles.css">
+        <link rel="icon" href="../design/RedStoneLogo.png" sizes="32x32">
+        <link rel="icon" href="../design/RedStoneLogo.png" sizes="192x192">
+        <link rel="apple-touch-icon-precomposed" href="../design/RedStoneLogo.png">
+        <!-- Global site tag (gtag.js) - Google Analytics -->
+        <script async src="https://www.googletagmanager.com/gtag/js?id=UA-133658114-1"></script>
+        <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+
+        gtag('config', 'UA-133658114-1');
+        </script>
+        <script type="text/javascript" src="../design/jquery-3.4.1.min.js"></script>
+        <script>
+        function enter() {
+            if (window.event.keyCode == 13) {
+                var last_keyword = $('#search-field').val();
+                window.location.href = "https://www.google.com/search?hl=ja&hq=inurl:sokomin.github.io&ie=UTF-8&oe=UTF-8&filter=0&q=" + last_keyword;
+            }
+        }
+        </script>
+        <title>ビショップ・追放天使 スキルシミュレータ 2027 | 赤石の民衆</title>
+        <meta name="description" content="RED STONEのビショップと追放天使のスキル振りを計算。前提スキルを自動で補い、通常・覚醒・超越の必要SPと必要レベルを確認できます。">
+        <link rel="canonical" href="https://sokomin.github.io/simulator/skill_priest2027.html">
+        <link rel="stylesheet" href="skill-planner-2027.css">
+        <script defer src="js2027/skill-planner.js"></script>
+    </head>
+    <body>
+        <div class="mdl-layout mdl-js-layout mdl-layout--fixed-header">
+            <a name="container"></a>
+            <div class="android-header mdl-layout__header mdl-layout__header--waterfall">
+                <div class="mdl-layout__header-row">
+                    <span class="android-title mdl-layout-title">
+                        <a href="https://sokomin.github.io/index.html">
+                            <img class="android-logo-image" src="../design/logo3.png">
+                        </a>
+                    </span>
+                    <!-- Add spacer, to align navigation to the right in desktop -->
+                    <div class="android-header-spacer mdl-layout-spacer"></div>
+                    <div class="android-search-box mdl-textfield mdl-js-textfield mdl-textfield--expandable mdl-textfield--floating-label mdl-textfield--align-right mdl-textfield--full-width">
+                        <label class="mdl-button mdl-js-button mdl-button--icon" for="search-field">
+                            <i class="material-icons">search</i>
+                        </label>
+                        <div class="mdl-textfield__expandable-holder">
+                            <input
+                                placeholder="サイト内検索(Enterで実行)"
+                                class="mdl-textfield__input"
+                                type="text"
+                                onkeypress="enter();"
+                                id="search-field"
+                            >
+                        </div>
+                    </div>
+                    <!-- Navigation -->
+                    <div class="android-navigation-container">
+                        <nav class="android-navigation mdl-navigation">
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/index.html">ホーム</a>
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/calculator.html">計算機</a>
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/history.html">赤石史</a>
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/link.html">リンク</a>
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://marshmallow-qa.com/sokoranominnsyu">お問合せ</a>
+                        </nav>
+                    </div>
+                    <span class="android-mobile-title mdl-layout-title">
+                        <a href="https://sokomin.github.io/index.html">
+                            <img class="android-logo-image" src="../design/logo3.png">
+                        </a>
+                    </span>
+                    <button class="android-more-button mdl-button mdl-js-button mdl-button--icon mdl-js-ripple-effect" id="more-button">
+                        <i class="material-icons">more_vert</i>
+                    </button>
+                    <ul class="mdl-menu mdl-js-menu mdl-menu--bottom-right mdl-js-ripple-effect" for="more-button">
+                        <li class="mdl-menu__item">
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/calculator.html">計算機</a>
+                        </li>
+                        <li class="mdl-menu__item">
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/history.html">赤石史</a>
+                        </li>
+                        <li disabled class="mdl-menu__item">
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://sokomin.github.io/link.html">リンク</a>
+                        </li>
+                        <li class="mdl-menu__item">
+                            <a class="mdl-navigation__link mdl-typography--text-uppercase" href="https://marshmallow-qa.com/sokoranominnsyu">お問合せ</a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+            <div class="android-drawer mdl-layout__drawer">
+                <span class="mdl-layout-title">
+                    <h2>メニュー</h2>
+                </span>
+                <nav class="mdl-navigation">
+                    <a class="mdl-navigation__link sokomin-layout-item" href="../item/item.html">
+                        <strong>アイテム</strong>
+                    </a>
+                    <a class="mdl-navigation__link sokomin-layout-skill" href="../skill/skill.html">
+                        <strong>スキル</strong>
+                    </a>
+                    <a class="mdl-navigation__link sokomin-layout-pt" href="../monster/monster.html">
+                        <strong>モンスター</strong>
+                    </a>
+                    <a class="mdl-navigation__link sokomin-layout-pt" href="../secret/secret.html">
+                        <strong>ダンジョン</strong>
+                    </a>
+                    <a class="mdl-navigation__link sokomin-layout-quest" href="../quest/quest.html">
+                        <strong>クエスト</strong>
+                    </a>
+                    <a class="mdl-navigation__link sokomin-layout-guild" href="../guild/guild.html">
+                        <strong>ギルド</strong>
+                    </a>
+                    <a class="mdl-navigation__link sokomin-layout-friend" href="../korea/korea-update.html">
+                        <strong>韓国情報</strong>
+                    </a>
+                    <a class="mdl-navigation__link sokomin-layout-info" href="../information/information.html">
+                        <strong>雑学</strong>
+                    </a>
+                </nav>
+            </div>
+            <div class="android-large-table mdl-layout__content" data-first-view>
+                <nav class="breadcrumb" aria-label="パンくず" data-breadcrumb style="text-align: left;">
+                    <a href="../index.html">トップ</a> &gt;&gt; <a href="../skill/skill.html">スキル</a>
+                    &gt;&gt; <span aria-current="page">ビショップ・追放天使 スキルシミュレータ 2027</span>
+                </nav>
+                <div class="main-background mdl-typography--text-center korea-content sp-background">
+<main class="sp-planner" id="sp-planner" data-tree="4eb3af149bad858c8970" data-pair="skill_priest2027">
+<h1>ビショップ・追放天使 <span>スキルシミュレータ 2027</span></h1>
+<nav class="sp-nav" aria-label="シミュレータの目次">
+<a href="#sp-normal">通常</a><a href="#sp-awake">覚醒</a>
+<a href="#sp-transcend">超越</a><a href="#sp-help">SPの計算</a>
+<a href="skill_priest2023.html">2023年版</a>
+</nav>
+<div class="sp-totals" hidden>
+<div class="sp-result">
+<span>必要SP <strong id="SkillPointText"></strong></span>
+<span>必要Lv <strong id="SkillLvText"></strong></span>
+<label>目標Lv <input id="sp-goal" inputmode="numeric" placeholder="任意" autocomplete="off"></label>
+<span id="sp-rest" hidden></span>
+</div>
+<div class="sp-tools">
+<button type="button" id="sp-undo" disabled>元に戻す</button>
+<button type="button" id="sp-save">保存</button>
+<button type="button" id="sp-load">読込</button>
+<button type="button" id="sp-reset">振り直し</button>
+</div>
+<p id="sp-note" role="status"></p>
+</div>
+<div class="sp-controls" hidden>
+<div class="sp-settings">
+<label>初期職 <select id="sp-start"><option value="bis">ビショップ</option><option value="angel">追放天使</option></select></label>
+<label>覚醒 <select id="sp-type"><option value="0">なし</option><option value="1248">ディバインエクソシスト</option><option value="1253">セイクリッドディフェンダー</option><option value="1257">グロリアスエイダー</option><option value="1261">ホーリーミッショナリー</option><option value="1265">セイントパニッシャー</option><option value="1269">スピリットガイド</option></select></label>
+</div>
+<details id="sp-grants">
+<summary>転生・クエスト補正 <span id="sp-rewards"></span></summary>
+<div class="sp-settings">
+<label>転生回数 <select id="Rebirth"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
+<label>天上界スキル報酬 <select id="MQ1Skill"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select> 回</label>
+<label>MQ2スキル報酬 <select id="MQ2Skill"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option></select> 回</label>
+<label>クエスト補正 <input name="a21" id="sp-quest" type="text" inputmode="text" value="0" autocomplete="off"> SP</label>
+</div>
+<p>クエストで得たSPを入力します。ほかの用途に残しておきたいSPはマイナスで指定できます。</p>
+</details>
+<div class="sp-summary"><span id="sp-costs"></span><span id="sp-condition"></span></div>
+<div class="sp-filter">
+<input id="sp-search" type="search" aria-label="スキル名・略称で絞り込み" placeholder="スキル名・略称" autocomplete="off">
+<select id="sp-job" aria-label="表示する職業"><option value="">両職</option><option value="bis">ビショップ</option><option value="angel">追放天使</option></select>
+<label><input type="checkbox" id="sp-only"> 習得済み</label>
+<span id="sp-hits" role="status"></span><button id="sp-clear" type="button" hidden>絞り込みを解除</button>
+</div>
+<p class="sp-tip">アイコンで最大SLvに。名前でスキル表へ。</p>
+</div>
+<section id="sp-normal" class="sp-block">
+<h2>通常スキル</h2>
+<div class="sp-columns">
+<section class="sp-job" data-class="bis">
+<h3><img src="/sokomin_repository/db/worldMap/worldMap_0005.png" alt="" width="25" height="19">ビショップ<span>SLv</span><span>必要SP</span></h3>
+<div class="sp-group" data-branch="0">
+<ul>
+<li class="sp-row" id="sp-100" data-key="100" data-slot="1" data-job="bis" data-rank="1" data-group="0" data-kind="normal" data-needs="" data-aliases="殴り">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップの殴打をSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0100.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-100">殴打</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-100" aria-label="殴打の習得条件" hidden>条件</button>
+<select class="sp-level" id="id1" name="1" aria-label="ビショップの殴打のSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-100"><b>難易度1</b>　必要スキル　なし<div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-101" data-key="101" data-slot="2" data-job="bis" data-rank="2" data-group="0" data-kind="normal" data-needs="100:6" data-aliases="ソーン">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップのソーンスマッシングをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0101.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-101">ソーンスマッシング</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-101" aria-label="ソーンスマッシングの習得条件" hidden>条件</button>
+<select class="sp-level" id="id2" name="2" aria-label="ビショップのソーンスマッシングのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-101"><b>難易度2</b>　必要スキル　<a href="#sp-100">殴打[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-102" data-key="102" data-slot="3" data-job="bis" data-rank="3" data-group="0" data-kind="normal" data-needs="101:6" data-aliases="エクソ エクソシズム">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップのエクソシズムエンカウンターをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0102.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-102">エクソシズムエンカウンター</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-102" aria-label="エクソシズムエンカウンターの習得条件" hidden>条件</button>
+<select class="sp-level" id="id3" name="3" aria-label="ビショップのエクソシズムエンカウンターのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-102"><b>難易度3</b>　必要スキル　<a href="#sp-101">ソーンスマッシング[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-103" data-key="103" data-slot="4" data-job="bis" data-rank="4" data-group="0" data-kind="normal" data-needs="102:6,123:6" data-aliases="ゴッハン">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップのゴッドハンドをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0103.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-103">ゴッドハンド</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-103" aria-label="ゴッドハンドの習得条件" hidden>条件</button>
+<select class="sp-level" id="id4" name="4" aria-label="ビショップのゴッドハンドのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-103"><b>難易度4</b>　必要スキル　<a href="#sp-102">エクソシズムエンカウンター[6]</a>　<a href="#sp-123">聖霊盾術[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-104" data-key="104" data-slot="5" data-job="bis" data-rank="1" data-group="0" data-kind="normal" data-needs="121:3" data-aliases="ホリブロ">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップのホーリーブロッキングをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0104.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-104">ホーリーブロッキング</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-104" aria-label="ホーリーブロッキングの習得条件" hidden>条件</button>
+<select class="sp-level" id="id5" name="5" aria-label="ビショップのホーリーブロッキングのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-104"><b>難易度1</b>　必要スキル　<a href="#sp-121">異端審問[3]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-105" data-key="105" data-slot="6" data-job="bis" data-rank="2" data-group="0" data-kind="normal" data-needs="104:6" data-aliases="シルフラ">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップのシールドフラッシュをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0105.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-105">シールドフラッシュ</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-105" aria-label="シールドフラッシュの習得条件" hidden>条件</button>
+<select class="sp-level" id="id6" name="6" aria-label="ビショップのシールドフラッシュのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-105"><b>難易度2</b>　必要スキル　<a href="#sp-104">ホーリーブロッキング[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-106" data-key="106" data-slot="7" data-job="bis" data-rank="2" data-group="0" data-kind="normal" data-needs="105:6,122:3" data-aliases="ターン TU">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップのターンアンデッドをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0106.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-106">ターンアンデッド</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-106" aria-label="ターンアンデッドの習得条件" hidden>条件</button>
+<select class="sp-level" id="id7" name="7" aria-label="ビショップのターンアンデッドのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-106"><b>難易度2</b>　必要スキル　<a href="#sp-105">シールドフラッシュ[6]</a>　<a href="#sp-122">祈祷[3]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-107" data-key="107" data-slot="8" data-job="bis" data-rank="3" data-group="0" data-kind="normal" data-needs="104:6,116:6" data-aliases="セイシ">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップのセイントシールドをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0107.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-107">セイントシールド</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-107" aria-label="セイントシールドの習得条件" hidden>条件</button>
+<select class="sp-level" id="id8" name="8" aria-label="ビショップのセイントシールドのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-107"><b>難易度3</b>　必要スキル　<a href="#sp-104">ホーリーブロッキング[6]</a>　<a href="#sp-116">ブレッシング[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-108" data-key="108" data-slot="9" data-job="bis" data-rank="5" data-group="0" data-kind="normal" data-needs="107:12,119:6,124:6" data-aliases="ミラー">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップのミラータワーをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0108.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-108">ミラータワー</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-108" aria-label="ミラータワーの習得条件" hidden>条件</button>
+<select class="sp-level" id="id9" name="9" aria-label="ビショップのミラータワーのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-108"><b>難易度5</b>　必要スキル　<a href="#sp-107">セイントシールド[12]</a>　<a href="#sp-119">プロテクティングエレメンタル[6]</a>　<a href="#sp-124">賛美[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-109" data-key="109" data-slot="10" data-job="bis" data-rank="1" data-group="0" data-kind="normal" data-needs="" data-aliases="ヒール">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップのヒーリングをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0109.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-109">ヒーリング</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-109" aria-label="ヒーリングの習得条件" hidden>条件</button>
+<select class="sp-level" id="id10" name="10" aria-label="ビショップのヒーリングのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-109"><b>難易度1</b>　必要スキル　なし<div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-110" data-key="110" data-slot="11" data-job="bis" data-rank="3" data-group="0" data-kind="normal" data-needs="109:12" data-aliases="フルヒ フルヒール">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップのフルヒーリングをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0110.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-110">フルヒーリング</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-110" aria-label="フルヒーリングの習得条件" hidden>条件</button>
+<select class="sp-level" id="id11" name="11" aria-label="ビショップのフルヒーリングのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-110"><b>難易度3</b>　必要スキル　<a href="#sp-109">ヒーリング[12]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-111" data-key="111" data-slot="12" data-job="bis" data-rank="5" data-group="0" data-kind="normal" data-needs="110:12,124:6" data-aliases="リザ 蘇生">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップのリザレクションをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0111.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-111">リザレクション</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-111" aria-label="リザレクションの習得条件" hidden>条件</button>
+<select class="sp-level" id="id12" name="12" aria-label="ビショップのリザレクションのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-111"><b>難易度5</b>　必要スキル　<a href="#sp-110">フルヒーリング[12]</a>　<a href="#sp-124">賛美[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-112" data-key="112" data-slot="13" data-job="bis" data-rank="1" data-group="0" data-kind="normal" data-needs="109:3" data-aliases="">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップのリペントをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0112.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-112">リペント</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-112" aria-label="リペントの習得条件" hidden>条件</button>
+<select class="sp-level" id="id13" name="13" aria-label="ビショップのリペントのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-112"><b>難易度1</b>　必要スキル　<a href="#sp-109">ヒーリング[3]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-113" data-key="113" data-slot="14" data-job="bis" data-rank="2" data-group="0" data-kind="normal" data-needs="112:6,122:3" data-aliases="リカバリ">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップのリカバリーをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0113.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-113">リカバリー</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-113" aria-label="リカバリーの習得条件" hidden>条件</button>
+<select class="sp-level" id="id14" name="14" aria-label="ビショップのリカバリーのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-113"><b>難易度2</b>　必要スキル　<a href="#sp-112">リペント[6]</a>　<a href="#sp-122">祈祷[3]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-114" data-key="114" data-slot="15" data-job="bis" data-rank="4" data-group="0" data-kind="normal" data-needs="113:12,123:6" data-aliases="レスト">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップのレストレイションをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0114.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-114">レストレイション</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-114" aria-label="レストレイションの習得条件" hidden>条件</button>
+<select class="sp-level" id="id15" name="15" aria-label="ビショップのレストレイションのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-114"><b>難易度4</b>　必要スキル　<a href="#sp-113">リカバリー[12]</a>　<a href="#sp-123">聖霊盾術[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-115" data-key="115" data-slot="16" data-job="bis" data-rank="5" data-group="0" data-kind="normal" data-needs="112:24,113:18,114:6,123:12" data-aliases="PTH PTヒール パーティヒール">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップのパーティーヒーリングをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0115.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-115">パーティーヒーリング</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-115" aria-label="パーティーヒーリングの習得条件" hidden>条件</button>
+<select class="sp-level" id="id16" name="16" aria-label="ビショップのパーティーヒーリングのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-115"><b>難易度5</b>　必要スキル　<a href="#sp-112">リペント[24]</a>　<a href="#sp-113">リカバリー[18]</a>　<a href="#sp-114">レストレイション[6]</a>　<a href="#sp-123">聖霊盾術[12]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-116" data-key="116" data-slot="17" data-job="bis" data-rank="2" data-group="0" data-kind="normal" data-needs="121:6" data-aliases="ブレ ブレス">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップのブレッシングをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0116.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-116">ブレッシング</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-116" aria-label="ブレッシングの習得条件" hidden>条件</button>
+<select class="sp-level" id="id17" name="17" aria-label="ビショップのブレッシングのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-116"><b>難易度2</b>　必要スキル　<a href="#sp-121">異端審問[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-117" data-key="117" data-slot="18" data-job="bis" data-rank="3" data-group="0" data-kind="normal" data-needs="116:6,122:6" data-aliases="エビ エビル">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップのプロテクティングエビルをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0117.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-117">プロテクティングエビル</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-117" aria-label="プロテクティングエビルの習得条件" hidden>条件</button>
+<select class="sp-level" id="id18" name="18" aria-label="ビショップのプロテクティングエビルのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-117"><b>難易度3</b>　必要スキル　<a href="#sp-116">ブレッシング[6]</a>　<a href="#sp-122">祈祷[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-118" data-key="118" data-slot="19" data-job="bis" data-rank="4" data-group="0" data-kind="normal" data-needs="116:12,123:6" data-aliases="リゼネ リジェネ">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップのリゼネレイションをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0118.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-118">リゼネレイション</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-118" aria-label="リゼネレイションの習得条件" hidden>条件</button>
+<select class="sp-level" id="id19" name="19" aria-label="ビショップのリゼネレイションのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-118"><b>難易度4</b>　必要スキル　<a href="#sp-116">ブレッシング[12]</a>　<a href="#sp-123">聖霊盾術[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-119" data-key="119" data-slot="20" data-job="bis" data-rank="4" data-group="0" data-kind="normal" data-needs="116:12,117:6" data-aliases="エレメ エレメンタル">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップのプロテクティングエレメンタルをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0119.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-119">プロテクティングエレメンタル</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-119" aria-label="プロテクティングエレメンタルの習得条件" hidden>条件</button>
+<select class="sp-level" id="id20" name="20" aria-label="ビショップのプロテクティングエレメンタルのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-119"><b>難易度4</b>　必要スキル　<a href="#sp-116">ブレッシング[12]</a>　<a href="#sp-117">プロテクティングエビル[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-120" data-key="120" data-slot="21" data-job="bis" data-rank="5" data-group="0" data-kind="normal" data-needs="117:12,119:6,123:6" data-aliases="">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップの神聖をSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0728.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-120">神聖</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-120" aria-label="神聖の習得条件" hidden>条件</button>
+<select class="sp-level" id="id21" name="21" aria-label="ビショップの神聖のSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-120"><b>難易度5</b>　必要スキル　<a href="#sp-117">プロテクティングエビル[12]</a>　<a href="#sp-119">プロテクティングエレメンタル[6]</a>　<a href="#sp-123">聖霊盾術[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-121" data-key="121" data-slot="22" data-job="bis" data-rank="1" data-group="0" data-kind="normal" data-needs="" data-aliases="">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップの異端審問をSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0727.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-121">異端審問</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-121" aria-label="異端審問の習得条件" hidden>条件</button>
+<select class="sp-level" id="id22" name="22" aria-label="ビショップの異端審問のSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-121"><b>難易度1</b>　必要スキル　なし<div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-122" data-key="122" data-slot="23" data-job="bis" data-rank="2" data-group="0" data-kind="normal" data-needs="121:6" data-aliases="">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップの祈祷をSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0122.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-122">祈祷</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-122" aria-label="祈祷の習得条件" hidden>条件</button>
+<select class="sp-level" id="id23" name="23" aria-label="ビショップの祈祷のSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-122"><b>難易度2</b>　必要スキル　<a href="#sp-121">異端審問[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-123" data-key="123" data-slot="24" data-job="bis" data-rank="3" data-group="0" data-kind="normal" data-needs="122:6" data-aliases="">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップの聖霊盾術をSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0496.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-123">聖霊盾術</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-123" aria-label="聖霊盾術の習得条件" hidden>条件</button>
+<select class="sp-level" id="id24" name="24" aria-label="ビショップの聖霊盾術のSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-123"><b>難易度3</b>　必要スキル　<a href="#sp-122">祈祷[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-124" data-key="124" data-slot="25" data-job="bis" data-rank="4" data-group="0" data-kind="normal" data-needs="123:6" data-aliases="">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="ビショップの賛美をSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0124.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_n_skill2027.html#guide-124">賛美</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-124" aria-label="賛美の習得条件" hidden>条件</button>
+<select class="sp-level" id="id25" name="25" aria-label="ビショップの賛美のSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-124"><b>難易度4</b>　必要スキル　<a href="#sp-123">聖霊盾術[6]</a><div class="sp-reason"></div></div>
+</li>
+</ul></div>
+</section>
+<section class="sp-job" data-class="angel">
+<h3><img src="/sokomin_repository/db/worldMap/worldMap_0006.png" alt="" width="27" height="21">追放天使<span>SLv</span><span>必要SP</span></h3>
+<div class="sp-group" data-branch="0">
+<ul>
+<li class="sp-row" id="sp-125" data-key="125" data-slot="26" data-job="angel" data-rank="1" data-group="0" data-kind="normal" data-needs="" data-aliases="テレキネ">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使のテレキネシスをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0125.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-125">テレキネシス</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-125" aria-label="テレキネシスの習得条件" hidden>条件</button>
+<select class="sp-level" id="id26" name="26" aria-label="追放天使のテレキネシスのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-125"><b>難易度1</b>　必要スキル　なし<div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-126" data-key="126" data-slot="27" data-job="angel" data-rank="1" data-group="0" data-kind="normal" data-needs="125:3" data-aliases="ブレハン ブレハマ">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使のブレスドハンマーをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0126.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-126">ブレスドハンマー</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-126" aria-label="ブレスドハンマーの習得条件" hidden>条件</button>
+<select class="sp-level" id="id27" name="27" aria-label="追放天使のブレスドハンマーのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-126"><b>難易度1</b>　必要スキル　<a href="#sp-125">テレキネシス[3]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-127" data-key="127" data-slot="28" data-job="angel" data-rank="2" data-group="0" data-kind="normal" data-needs="126:6" data-aliases="ヘブプレ ヘブンリー ヘブンリープレッシング">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使のヘブンリープレシングをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0127.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-127">ヘブンリープレシング</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-127" aria-label="ヘブンリープレシングの習得条件" hidden>条件</button>
+<select class="sp-level" id="id28" name="28" aria-label="追放天使のヘブンリープレシングのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-127"><b>難易度2</b>　必要スキル　<a href="#sp-126">ブレスドハンマー[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-128" data-key="128" data-slot="29" data-job="angel" data-rank="2" data-group="0" data-kind="normal" data-needs="125:6" data-aliases="フェザニ フェザニー 羽">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使のフェザーニードルをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0128.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-128">フェザーニードル</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-128" aria-label="フェザーニードルの習得条件" hidden>条件</button>
+<select class="sp-level" id="id29" name="29" aria-label="追放天使のフェザーニードルのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-128"><b>難易度2</b>　必要スキル　<a href="#sp-125">テレキネシス[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-129" data-key="129" data-slot="30" data-job="angel" data-rank="3" data-group="0" data-kind="normal" data-needs="128:6,127:6" data-aliases="ホリサ ホリサク ホリサー ホリサークル ホリサクル HS">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使のホーリーサークルをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0129.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-129">ホーリーサークル</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-129" aria-label="ホーリーサークルの習得条件" hidden>条件</button>
+<select class="sp-level" id="id30" name="30" aria-label="追放天使のホーリーサークルのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-129"><b>難易度3</b>　必要スキル　<a href="#sp-128">フェザーニードル[6]</a>　<a href="#sp-127">ヘブンリープレシング[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-130" data-key="130" data-slot="31" data-job="angel" data-rank="4" data-group="0" data-kind="normal" data-needs="128:12,129:6" data-aliases="血羽 血翼 ブラ羽 ブラディ ブラッディウイング ブラッディーウィング">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使のブラッディウィングをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0130.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-130">ブラッディウィング</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-130" aria-label="ブラッディウィングの習得条件" hidden>条件</button>
+<select class="sp-level" id="id31" name="31" aria-label="追放天使のブラッディウィングのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-130"><b>難易度4</b>　必要スキル　<a href="#sp-128">フェザーニードル[12]</a>　<a href="#sp-129">ホーリーサークル[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-131" data-key="131" data-slot="32" data-job="angel" data-rank="1" data-group="0" data-kind="normal" data-needs="109:3" data-aliases="ホルパ ホルパー">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使のホールドパーソンをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0131.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-131">ホールドパーソン</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-131" aria-label="ホールドパーソンの習得条件" hidden>条件</button>
+<select class="sp-level" id="id32" name="32" aria-label="追放天使のホールドパーソンのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-131"><b>難易度1</b>　必要スキル　<a href="#sp-109">ビショップのヒーリング[3]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-132" data-key="132" data-slot="33" data-job="angel" data-rank="2" data-group="0" data-kind="normal" data-needs="131:6,146:6" data-aliases="ヒール">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使のヒーリングをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0132.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-132">ヒーリング</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-132" aria-label="ヒーリングの習得条件" hidden>条件</button>
+<select class="sp-level" id="id33" name="33" aria-label="追放天使のヒーリングのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-132"><b>難易度2</b>　必要スキル　<a href="#sp-131">ホールドパーソン[6]</a>　<a href="#sp-146">回想[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-133" data-key="133" data-slot="34" data-job="angel" data-rank="2" data-group="0" data-kind="normal" data-needs="131:6,125:6" data-aliases="ホルモ ホルモン">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使のホールドモンスターをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0133.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-133">ホールドモンスター</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-133" aria-label="ホールドモンスターの習得条件" hidden>条件</button>
+<select class="sp-level" id="id34" name="34" aria-label="追放天使のホールドモンスターのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-133"><b>難易度2</b>　必要スキル　<a href="#sp-131">ホールドパーソン[6]</a>　<a href="#sp-125">テレキネシス[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-134" data-key="134" data-slot="35" data-job="angel" data-rank="3" data-group="0" data-kind="normal" data-needs="136:6,147:6" data-aliases="ディスペ ディスペル マジディス">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使のマジックディスペリングをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0134.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-134">マジックディスペリング</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-134" aria-label="マジックディスペリングの習得条件" hidden>条件</button>
+<select class="sp-level" id="id35" name="35" aria-label="追放天使のマジックディスペリングのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-134"><b>難易度3</b>　必要スキル　<a href="#sp-136">サンクチュアリ[6]</a>　<a href="#sp-147">回顧[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-135" data-key="135" data-slot="36" data-job="angel" data-rank="3" data-group="0" data-kind="normal" data-needs="134:3,129:3,148:3" data-aliases="エバン エヴァン エヴァンジェリズム">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使のエバンジェリズムをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0135.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-135">エバンジェリズム</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-135" aria-label="エバンジェリズムの習得条件" hidden>条件</button>
+<select class="sp-level" id="id36" name="36" aria-label="追放天使のエバンジェリズムのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-135"><b>難易度3</b>　必要スキル　<a href="#sp-134">マジックディスペリング[3]</a>　<a href="#sp-129">ホーリーサークル[3]</a>　<a href="#sp-148">想起[3]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-136" data-key="136" data-slot="37" data-job="angel" data-rank="2" data-group="0" data-kind="normal" data-needs="132:3,146:6" data-aliases="サンク 卵 タマゴ">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使のサンクチュアリをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0136.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-136">サンクチュアリ</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-136" aria-label="サンクチュアリの習得条件" hidden>条件</button>
+<select class="sp-level" id="id37" name="37" aria-label="追放天使のサンクチュアリのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-136"><b>難易度2</b>　必要スキル　<a href="#sp-132">ヒーリング[3]</a>　<a href="#sp-146">回想[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-137" data-key="137" data-slot="38" data-job="angel" data-rank="3" data-group="0" data-kind="normal" data-needs="136:6" data-aliases="エバキュ エバキュエーション エヴァキュ">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使のエバキュエイションをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0137.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-137">エバキュエイション</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-137" aria-label="エバキュエイションの習得条件" hidden>条件</button>
+<select class="sp-level" id="id38" name="38" aria-label="追放天使のエバキュエイションのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-137"><b>難易度3</b>　必要スキル　<a href="#sp-136">サンクチュアリ[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-138" data-key="138" data-slot="39" data-job="angel" data-rank="4" data-group="0" data-kind="normal" data-needs="136:12,137:6,148:3" data-aliases="コル コール">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使のコーリングをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0138.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-138">コーリング</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-138" aria-label="コーリングの習得条件" hidden>条件</button>
+<select class="sp-level" id="id39" name="39" aria-label="追放天使のコーリングのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-138"><b>難易度4</b>　必要スキル　<a href="#sp-136">サンクチュアリ[12]</a>　<a href="#sp-137">エバキュエイション[6]</a>　<a href="#sp-148">想起[3]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-139" data-key="139" data-slot="40" data-job="angel" data-rank="5" data-group="0" data-kind="normal" data-needs="137:12,138:6,149:3" data-aliases="タウポ タウンポート">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使のタウンポータルをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0139.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-139">タウンポータル</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-139" aria-label="タウンポータルの習得条件" hidden>条件</button>
+<select class="sp-level" id="id40" name="40" aria-label="追放天使のタウンポータルのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-139"><b>難易度5</b>　必要スキル　<a href="#sp-137">エバキュエイション[12]</a>　<a href="#sp-138">コーリング[6]</a>　<a href="#sp-149">郷愁[3]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-140" data-key="140" data-slot="41" data-job="angel" data-rank="1" data-group="0" data-kind="normal" data-needs="" data-aliases="ディクティングエビル ディテク 探知">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使のディテクティングエビルをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0140.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-140">ディテクティングエビル</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-140" aria-label="ディテクティングエビルの習得条件" hidden>条件</button>
+<select class="sp-level" id="id41" name="41" aria-label="追放天使のディテクティングエビルのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-140"><b>難易度1</b>　必要スキル　なし<div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-141" data-key="141" data-slot="42" data-job="angel" data-rank="2" data-group="0" data-kind="normal" data-needs="140:6,146:6" data-aliases="デストロ">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使のデストロイングアンデッドをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0141.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-141">デストロイングアンデッド</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-141" aria-label="デストロイングアンデッドの習得条件" hidden>条件</button>
+<select class="sp-level" id="id42" name="42" aria-label="追放天使のデストロイングアンデッドのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-141"><b>難易度2</b>　必要スキル　<a href="#sp-140">ディテクティングエビル[6]</a>　<a href="#sp-146">回想[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-142" data-key="142" data-slot="43" data-job="angel" data-rank="3" data-group="0" data-kind="normal" data-needs="141:6,147:6" data-aliases="デストロ アンホリ アンホーリー">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使のデストロイングアンホーリーをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0142.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-142">デストロイングアンホーリー</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-142" aria-label="デストロイングアンホーリーの習得条件" hidden>条件</button>
+<select class="sp-level" id="id43" name="43" aria-label="追放天使のデストロイングアンホーリーのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-142"><b>難易度3</b>　必要スキル　<a href="#sp-141">デストロイングアンデッド[6]</a>　<a href="#sp-147">回顧[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-143" data-key="143" data-slot="44" data-job="angel" data-rank="4" data-group="0" data-kind="normal" data-needs="142:6,127:12" data-aliases="サンクン サンライ">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使のサンクンライトニングをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0143.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-143">サンクンライトニング</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-143" aria-label="サンクンライトニングの習得条件" hidden>条件</button>
+<select class="sp-level" id="id44" name="44" aria-label="追放天使のサンクンライトニングのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-143"><b>難易度4</b>　必要スキル　<a href="#sp-142">デストロイングアンホーリー[6]</a>　<a href="#sp-127">ヘブンリープレシング[12]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-144" data-key="144" data-slot="45" data-job="angel" data-rank="5" data-group="0" data-kind="normal" data-needs="132:18,136:18,142:12,149:6" data-aliases="ホリクロ ホリク ホリクロス HC">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使のホーリークロスをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0144.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-144">ホーリークロス</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-144" aria-label="ホーリークロスの習得条件" hidden>条件</button>
+<select class="sp-level" id="id45" name="45" aria-label="追放天使のホーリークロスのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-144"><b>難易度5</b>　必要スキル　<a href="#sp-132">ヒーリング[18]</a>　<a href="#sp-136">サンクチュアリ[18]</a>　<a href="#sp-142">デストロイングアンホーリー[12]</a>　<a href="#sp-149">郷愁[6]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-145" data-key="145" data-slot="46" data-job="angel" data-rank="5" data-group="0" data-kind="normal" data-needs="131:24,133:18,143:6,148:12" data-aliases="ジャッジ ジャッジメン ジャッジメント ジャッジメントデー ジャッジメントディ JD">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使のジャッジメントデイをSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0145.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-145">ジャッジメントデイ</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-145" aria-label="ジャッジメントデイの習得条件" hidden>条件</button>
+<select class="sp-level" id="id46" name="46" aria-label="追放天使のジャッジメントデイのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-145"><b>難易度5</b>　必要スキル　<a href="#sp-131">ホールドパーソン[24]</a>　<a href="#sp-133">ホールドモンスター[18]</a>　<a href="#sp-143">サンクンライトニング[6]</a>　<a href="#sp-148">想起[12]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-146" data-key="146" data-slot="47" data-job="angel" data-rank="1" data-group="0" data-kind="normal" data-needs="121:3" data-aliases="">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使の回想をSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0146.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-146">回想</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-146" aria-label="回想の習得条件" hidden>条件</button>
+<select class="sp-level" id="id47" name="47" aria-label="追放天使の回想のSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-146"><b>難易度1</b>　必要スキル　<a href="#sp-121">ビショップの異端審問[3]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-147" data-key="147" data-slot="48" data-job="angel" data-rank="2" data-group="0" data-kind="normal" data-needs="122:3" data-aliases="">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使の回顧をSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0147.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-147">回顧</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-147" aria-label="回顧の習得条件" hidden>条件</button>
+<select class="sp-level" id="id48" name="48" aria-label="追放天使の回顧のSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-147"><b>難易度2</b>　必要スキル　<a href="#sp-122">ビショップの祈祷[3]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-148" data-key="148" data-slot="49" data-job="angel" data-rank="3" data-group="0" data-kind="normal" data-needs="123:3" data-aliases="">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使の想起をSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0148.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-148">想起</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-148" aria-label="想起の習得条件" hidden>条件</button>
+<select class="sp-level" id="id49" name="49" aria-label="追放天使の想起のSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-148"><b>難易度3</b>　必要スキル　<a href="#sp-123">ビショップの聖霊盾術[3]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-149" data-key="149" data-slot="50" data-job="angel" data-rank="4" data-group="0" data-kind="normal" data-needs="124:3" data-aliases="">
+<button type="button" class="sp-max" title="SLv50にする" aria-label="追放天使の郷愁をSLv50にする" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0149.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_n_skill2027.html#guide-149">郷愁</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-149" aria-label="郷愁の習得条件" hidden>条件</button>
+<select class="sp-level" id="id50" name="50" aria-label="追放天使の郷愁のSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-149"><b>難易度4</b>　必要スキル　<a href="#sp-124">ビショップの賛美[3]</a><div class="sp-reason"></div></div>
+</li>
+</ul></div>
+</section>
+</div>
+</section>
+<section id="sp-awake" class="sp-block">
+<h2>覚醒スキル <small>Lv300から</small></h2>
+<p>覚醒タイプを選ぶと専用パッシブを取得します。自分の系統の3種をすべて習得すると、同じ職の別系統の強化スキルも選べます。</p>
+<div class="sp-columns">
+<section class="sp-job" data-class="bis">
+<h3><img src="/sokomin_repository/db/worldMap/worldMap_0005.png" alt="" width="25" height="19">ビショップ<span>SLv</span><span>必要SP</span></h3>
+<div class="sp-group" data-branch="1248">
+<h4>ディバインエクソシスト</h4>
+<ul>
+<li class="sp-row sp-passive" id="sp-1248" data-key="1248" data-slot="69" data-job="bis" data-rank="0" data-group="1248" data-kind="passive" data-needs="" data-aliases=""><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0729.png"><a class="sp-name" href="../skill/bis_awake_skill2027.html#guide-1248">栄誉の告知</a><span class="sp-passive-state">専用パッシブ</span></li>
+<li class="sp-row" id="sp-1245" data-key="1245" data-slot="51" data-job="bis" data-rank="3" data-group="1248" data-kind="exclusive" data-needs="102:50" data-aliases="覚醒エクソ">
+<button type="button" class="sp-max" title="習得する" aria-label="ビショップのエクソシズムリチュアルを習得する" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0102.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_awake_skill2027.html#guide-1245">エクソシズムリチュアル</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-1245" aria-label="エクソシズムリチュアルの習得条件" hidden>条件</button>
+<select class="sp-level" id="id51" name="51" aria-label="ビショップのエクソシズムリチュアルのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-1245"><b>専用強化スキル</b>　必要スキル　<a href="#sp-102">エクソシズムエンカウンター[50]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-1246" data-key="1246" data-slot="52" data-job="bis" data-rank="2" data-group="1248" data-kind="shared" data-needs="101:50" data-aliases="覚醒ソーン">
+<button type="button" class="sp-max" title="習得する" aria-label="ビショップのソーンシャタリングを習得する" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0101.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_awake_skill2027.html#guide-1246">ソーンシャタリング</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-1246" aria-label="ソーンシャタリングの習得条件" hidden>条件</button>
+<select class="sp-level" id="id52" name="52" aria-label="ビショップのソーンシャタリングのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-1246"><b>強化スキル</b>　必要スキル　<a href="#sp-101">ソーンスマッシング[50]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-1247" data-key="1247" data-slot="53" data-job="bis" data-rank="4" data-group="1248" data-kind="shared" data-needs="118:50" data-aliases="">
+<button type="button" class="sp-max" title="習得する" aria-label="ビショップのアタナシオスを習得する" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0118.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_awake_skill2027.html#guide-1247">アタナシオス</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-1247" aria-label="アタナシオスの習得条件" hidden>条件</button>
+<select class="sp-level" id="id53" name="53" aria-label="ビショップのアタナシオスのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-1247"><b>強化スキル</b>　必要スキル　<a href="#sp-118">リゼネレイション[50]</a><div class="sp-reason"></div></div>
+</li>
+</ul></div>
+<div class="sp-group" data-branch="1253">
+<h4>セイクリッドディフェンダー</h4>
+<ul>
+<li class="sp-row sp-passive" id="sp-1253" data-key="1253" data-slot="70" data-job="bis" data-rank="0" data-group="1253" data-kind="passive" data-needs="" data-aliases=""><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0497.png"><a class="sp-name" href="../skill/bis_awake_skill2027.html#guide-1253">崇高な復讐</a><span class="sp-passive-state">専用パッシブ</span></li>
+<li class="sp-row" id="sp-1249" data-key="1249" data-slot="54" data-job="bis" data-rank="2" data-group="1253" data-kind="exclusive" data-needs="105:50" data-aliases="覚醒シルフラ">
+<button type="button" class="sp-max" title="習得する" aria-label="ビショップのシールドグレアを習得する" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0105.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_awake_skill2027.html#guide-1249">シールドグレア</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-1249" aria-label="シールドグレアの習得条件" hidden>条件</button>
+<select class="sp-level" id="id54" name="54" aria-label="ビショップのシールドグレアのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-1249"><b>専用強化スキル</b>　必要スキル　<a href="#sp-105">シールドフラッシュ[50]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-1251" data-key="1251" data-slot="55" data-job="bis" data-rank="2" data-group="1253" data-kind="shared" data-needs="106:50" data-aliases="覚醒TU">
+<button type="button" class="sp-max" title="習得する" aria-label="ビショップのコンバートファナティックを習得する" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0106.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_awake_skill2027.html#guide-1251">コンバートファナティック</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-1251" aria-label="コンバートファナティックの習得条件" hidden>条件</button>
+<select class="sp-level" id="id55" name="55" aria-label="ビショップのコンバートファナティックのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-1251"><b>強化スキル</b>　必要スキル　<a href="#sp-106">ターンアンデッド[50]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-1252" data-key="1252" data-slot="56" data-job="bis" data-rank="1" data-group="1253" data-kind="shared" data-needs="104:50" data-aliases="覚醒ホリブロ">
+<button type="button" class="sp-max" title="習得する" aria-label="ビショップのホーリーショックブロッキングを習得する" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0104.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_awake_skill2027.html#guide-1252">ホーリーショックブロッキング</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-1252" aria-label="ホーリーショックブロッキングの習得条件" hidden>条件</button>
+<select class="sp-level" id="id56" name="56" aria-label="ビショップのホーリーショックブロッキングのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-1252"><b>強化スキル</b>　必要スキル　<a href="#sp-104">ホーリーブロッキング[50]</a><div class="sp-reason"></div></div>
+</li>
+</ul></div>
+<div class="sp-group" data-branch="1257">
+<h4>グロリアスエイダー</h4>
+<ul>
+<li class="sp-row sp-passive" id="sp-1257" data-key="1257" data-slot="71" data-job="bis" data-rank="0" data-group="1257" data-kind="passive" data-needs="" data-aliases=""><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0498.png"><a class="sp-name" href="../skill/bis_awake_skill2027.html#guide-1257">光輝の証</a><span class="sp-passive-state">専用パッシブ</span></li>
+<li class="sp-row" id="sp-1254" data-key="1254" data-slot="57" data-job="bis" data-rank="5" data-group="1257" data-kind="exclusive" data-needs="120:50" data-aliases="神聖 神聖覚醒">
+<button type="button" class="sp-max" title="習得する" aria-label="ビショップの神聖の顕現を習得する" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0728.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_awake_skill2027.html#guide-1254">神聖の顕現</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-1254" aria-label="神聖の顕現の習得条件" hidden>条件</button>
+<select class="sp-level" id="id57" name="57" aria-label="ビショップの神聖の顕現のSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-1254"><b>専用強化スキル</b>　必要スキル　<a href="#sp-120">神聖[50]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-1255" data-key="1255" data-slot="58" data-job="bis" data-rank="5" data-group="1257" data-kind="shared" data-needs="108:50" data-aliases="覚醒ミラー">
+<button type="button" class="sp-max" title="習得する" aria-label="ビショップのミラーオベリスクを習得する" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0108.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_awake_skill2027.html#guide-1255">ミラーオベリスク</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-1255" aria-label="ミラーオベリスクの習得条件" hidden>条件</button>
+<select class="sp-level" id="id58" name="58" aria-label="ビショップのミラーオベリスクのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-1255"><b>強化スキル</b>　必要スキル　<a href="#sp-108">ミラータワー[50]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-1256" data-key="1256" data-slot="59" data-job="bis" data-rank="4" data-group="1257" data-kind="shared" data-needs="119:50" data-aliases="覚醒エレメ">
+<button type="button" class="sp-max" title="習得する" aria-label="ビショップのエレメンタルハーモニーを習得する" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0119.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/bis_awake_skill2027.html#guide-1256">エレメンタルハーモニー</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-1256" aria-label="エレメンタルハーモニーの習得条件" hidden>条件</button>
+<select class="sp-level" id="id59" name="59" aria-label="ビショップのエレメンタルハーモニーのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-1256"><b>強化スキル</b>　必要スキル　<a href="#sp-119">プロテクティングエレメンタル[50]</a><div class="sp-reason"></div></div>
+</li>
+</ul></div>
+</section>
+<section class="sp-job" data-class="angel">
+<h3><img src="/sokomin_repository/db/worldMap/worldMap_0006.png" alt="" width="27" height="21">追放天使<span>SLv</span><span>必要SP</span></h3>
+<div class="sp-group" data-branch="1261">
+<h4>ホーリーミッショナリー</h4>
+<ul>
+<li class="sp-row sp-passive" id="sp-1261" data-key="1261" data-slot="72" data-job="angel" data-rank="0" data-group="1261" data-kind="passive" data-needs="" data-aliases=""><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0499.png"><a class="sp-name" href="../skill/angel_awake_skill2027.html#guide-1261">弱点把握</a><span class="sp-passive-state">専用パッシブ</span></li>
+<li class="sp-row" id="sp-1258" data-key="1258" data-slot="60" data-job="angel" data-rank="3" data-group="1261" data-kind="exclusive" data-needs="135:50" data-aliases="ゴスペ 覚醒エバン">
+<button type="button" class="sp-max" title="習得する" aria-label="追放天使のゴスペルキリグマを習得する" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0135.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_awake_skill2027.html#guide-1258">ゴスペルキリグマ</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-1258" aria-label="ゴスペルキリグマの習得条件" hidden>条件</button>
+<select class="sp-level" id="id60" name="60" aria-label="追放天使のゴスペルキリグマのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-1258"><b>専用強化スキル</b>　必要スキル　<a href="#sp-135">エバンジェリズム[50]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-1259" data-key="1259" data-slot="61" data-job="angel" data-rank="2" data-group="1261" data-kind="shared" data-needs="128:50" data-aliases="ホリフェ 覚醒フェザニ">
+<button type="button" class="sp-max" title="習得する" aria-label="追放天使のホーリーフェザーニードルを習得する" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0128.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_awake_skill2027.html#guide-1259">ホーリーフェザーニードル</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-1259" aria-label="ホーリーフェザーニードルの習得条件" hidden>条件</button>
+<select class="sp-level" id="id61" name="61" aria-label="追放天使のホーリーフェザーニードルのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-1259"><b>強化スキル</b>　必要スキル　<a href="#sp-128">フェザーニードル[50]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-1260" data-key="1260" data-slot="62" data-job="angel" data-rank="2" data-group="1261" data-kind="shared" data-needs="127:50" data-aliases="リペントブレシング 覚醒ヘブプレ">
+<button type="button" class="sp-max" title="習得する" aria-label="追放天使のリペントプレシングを習得する" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0127.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_awake_skill2027.html#guide-1260">リペントプレシング</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-1260" aria-label="リペントプレシングの習得条件" hidden>条件</button>
+<select class="sp-level" id="id62" name="62" aria-label="追放天使のリペントプレシングのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-1260"><b>強化スキル</b>　必要スキル　<a href="#sp-127">ヘブンリープレシング[50]</a><div class="sp-reason"></div></div>
+</li>
+</ul></div>
+<div class="sp-group" data-branch="1265">
+<h4>セイントパニッシャー</h4>
+<ul>
+<li class="sp-row sp-passive" id="sp-1265" data-key="1265" data-slot="73" data-job="angel" data-rank="0" data-group="1265" data-kind="passive" data-needs="" data-aliases=""><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0500.png"><a class="sp-name" href="../skill/angel_awake_skill2027.html#guide-1265">双翼の光</a><span class="sp-passive-state">専用パッシブ</span></li>
+<li class="sp-row" id="sp-1262" data-key="1262" data-slot="63" data-job="angel" data-rank="5" data-group="1265" data-kind="exclusive" data-needs="145:50" data-aliases="ドゥームディ ドゥームズデイ ドゥームズディ 覚醒ジャッジ 覚醒JD">
+<button type="button" class="sp-max" title="習得する" aria-label="追放天使のドゥームデイを習得する" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0145.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_awake_skill2027.html#guide-1262">ドゥームデイ</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-1262" aria-label="ドゥームデイの習得条件" hidden>条件</button>
+<select class="sp-level" id="id63" name="63" aria-label="追放天使のドゥームデイのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-1262"><b>専用強化スキル</b>　必要スキル　<a href="#sp-145">ジャッジメントデイ[50]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-1263" data-key="1263" data-slot="64" data-job="angel" data-rank="3" data-group="1265" data-kind="shared" data-needs="142:50" data-aliases="サブミ サブミアンホリ 覚醒アンホリ">
+<button type="button" class="sp-max" title="習得する" aria-label="追放天使のサブミッションアンホーリーを習得する" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0142.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_awake_skill2027.html#guide-1263">サブミッションアンホーリー</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-1263" aria-label="サブミッションアンホーリーの習得条件" hidden>条件</button>
+<select class="sp-level" id="id64" name="64" aria-label="追放天使のサブミッションアンホーリーのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-1263"><b>強化スキル</b>　必要スキル　<a href="#sp-142">デストロイングアンホーリー[50]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-1264" data-key="1264" data-slot="65" data-job="angel" data-rank="3" data-group="1265" data-kind="shared" data-needs="134:50" data-aliases="マジエク 覚醒ディスペ 覚醒ディスペル">
+<button type="button" class="sp-max" title="習得する" aria-label="追放天使のマジックエクスペリングを習得する" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0134.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_awake_skill2027.html#guide-1264">マジックエクスペリング</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-1264" aria-label="マジックエクスペリングの習得条件" hidden>条件</button>
+<select class="sp-level" id="id65" name="65" aria-label="追放天使のマジックエクスペリングのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-1264"><b>強化スキル</b>　必要スキル　<a href="#sp-134">マジックディスペリング[50]</a><div class="sp-reason"></div></div>
+</li>
+</ul></div>
+<div class="sp-group" data-branch="1269">
+<h4>スピリットガイド</h4>
+<ul>
+<li class="sp-row sp-passive" id="sp-1269" data-key="1269" data-slot="74" data-job="angel" data-rank="0" data-group="1269" data-kind="passive" data-needs="" data-aliases=""><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0501.png"><a class="sp-name" href="../skill/angel_awake_skill2027.html#guide-1269">天上の祝福</a><span class="sp-passive-state">専用パッシブ</span></li>
+<li class="sp-row" id="sp-1266" data-key="1266" data-slot="66" data-job="angel" data-rank="5" data-group="1269" data-kind="exclusive" data-needs="139:50" data-aliases="覚醒タウポ">
+<button type="button" class="sp-max" title="習得する" aria-label="追放天使のセイントウェイを習得する" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0139.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_awake_skill2027.html#guide-1266">セイントウェイ</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-1266" aria-label="セイントウェイの習得条件" hidden>条件</button>
+<select class="sp-level" id="id66" name="66" aria-label="追放天使のセイントウェイのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-1266"><b>専用強化スキル</b>　必要スキル　<a href="#sp-139">タウンポータル[50]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-1267" data-key="1267" data-slot="67" data-job="angel" data-rank="2" data-group="1269" data-kind="shared" data-needs="136:50" data-aliases="ホリスピ 覚醒サンク">
+<button type="button" class="sp-max" title="習得する" aria-label="追放天使のホーリースピリッツを習得する" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0136.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_awake_skill2027.html#guide-1267">ホーリースピリッツ</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-1267" aria-label="ホーリースピリッツの習得条件" hidden>条件</button>
+<select class="sp-level" id="id67" name="67" aria-label="追放天使のホーリースピリッツのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-1267"><b>強化スキル</b>　必要スキル　<a href="#sp-136">サンクチュアリ[50]</a><div class="sp-reason"></div></div>
+</li>
+<li class="sp-row" id="sp-1268" data-key="1268" data-slot="68" data-job="angel" data-rank="3" data-group="1269" data-kind="shared" data-needs="137:50" data-aliases="トランポ 覚醒エバキュ">
+<button type="button" class="sp-max" title="習得する" aria-label="追放天使のトランスポーテーションを習得する" disabled><img width="30" height="30" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0137.png"></button>
+<div class="sp-label"><a class="sp-name" href="../skill/angel_awake_skill2027.html#guide-1268">トランスポーテーション</a><small class="sp-auto" hidden>自動</small></div>
+<button type="button" class="sp-need" aria-expanded="false" aria-controls="sp-info-1268" aria-label="トランスポーテーションの習得条件" hidden>条件</button>
+<select class="sp-level" id="id68" name="68" aria-label="追放天使のトランスポーテーションのSLv" hidden></select>
+<span class="sp-cost"></span>
+<div class="sp-info" id="sp-info-1268"><b>強化スキル</b>　必要スキル　<a href="#sp-137">エバキュエイション[50]</a><div class="sp-reason"></div></div>
+</li>
+</ul></div>
+</section>
+</div>
+</section>
+<details id="sp-transcend">
+<summary>超越スキル <span id="sp-trans-sum"></span></summary>
+<p>3転Lv900で「潜在意識の解放」を完了すると使えます。予備枠は付け替え用のSPを計算します。</p>
+<div class="sp-trans" hidden data-trans="0">
+<span><img width="24" height="24" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0648.png">スロット1 <small>Lv900</small></span>
+<select aria-label="スロット1の等級" id="id900"><option value="0">ノーマル</option><option value="1">レア</option><option value="2">ユニーク</option></select>
+<select aria-label="スロット1のSLv" id="id901"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option></select>
+<span class="sp-cost">0</span>
+</div>
+<div class="sp-trans" hidden data-trans="1">
+<span><img width="24" height="24" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0653.png">スロット2 <small>Lv1000</small></span>
+<select aria-label="スロット2の等級" id="id1000"><option value="0">ノーマル</option><option value="1">レア</option><option value="2">ユニーク</option></select>
+<select aria-label="スロット2のSLv" id="id1001"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option></select>
+<span class="sp-cost">0</span>
+</div>
+<div class="sp-trans" hidden data-trans="2">
+<span><img width="24" height="24" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0647.png">スロット3 <small>Lv1200</small></span>
+<select aria-label="スロット3の等級" id="id1200"><option value="0">ノーマル</option><option value="1">レア</option><option value="2">ユニーク</option></select>
+<select aria-label="スロット3のSLv" id="id1201"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option></select>
+<span class="sp-cost">0</span>
+</div>
+<div class="sp-trans" hidden data-trans="3">
+<span><img width="24" height="24" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0652.png">スロット4 <small>プレミア</small></span>
+<select aria-label="スロット4の等級" id="id1100"><option value="0">ノーマル</option><option value="1">レア</option><option value="2">ユニーク</option></select>
+<select aria-label="スロット4のSLv" id="id1101"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option></select>
+<span class="sp-cost">0</span>
+</div>
+<div class="sp-trans" hidden data-trans="4">
+<span><img width="24" height="24" loading="lazy" alt="" src="../skill/design/image/skill/iconSkill_0651.png">予備枠 <small>付け替え用</small></span>
+<select aria-label="予備枠の等級" id="id1300"><option value="0">ノーマル</option><option value="1">レア</option><option value="2">ユニーク</option></select>
+<select aria-label="予備枠のSLv" id="id1301"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option></select>
+<span class="sp-cost">0</span>
+</div>
+<p>レアはSLv1まで。領域展開・視野展開・生命の息吹・集中鍛錬はユニーク、早まる時空改はレアの消費SPで計算します。</p>
+</details>
+<div id="sp-foot" hidden><b>必要SP <span id="SkillPointText_M"></span>　必要Lv <span id="SkillLvText_M"></span></b>
+<button type="button" id="sp-again">振り直し</button> <a href="#sp-planner">上に戻る</a></div>
+<details id="sp-help">
+<summary>SPの計算方法と使い方</summary>
+<p>スキルを選ぶと、前提となるスキルも必要なSLvまで自動で上がります。選び直すと、手動で振った分を残して計算し直します。</p>
+<p>初期職の基本スキルはSLv1から始まります。必要SPの合計からは、その1SPを差し引きます。通常スキルの必要SPは「難易度 × SLv ×（SLv＋1）÷ 2 ＋ 初回分」です。初回分は難易度1から順に0、1、5、20、45です。</p>
+<p>覚醒には専用強化スキルの元になる通常スキルがSLv50必要です。自分の系統は1種3,500SP、別系統は1種7,000SPです。ペパーミントフラワーの硝子ビンは専用強化で0個、同じ系統の強化で2個、別系統の強化で4個使います。</p>
+<p>必要LvはSPを満たすレベルと、選んだ覚醒・超越の解放レベルのうち高い方です。目標Lvを入れるとそのレベルの残りSPも分かります。転生やクエストの達成条件は別に確認してください。</p>
+<p>転生で増えるSPは1～5転で累計100、300、600、1,000、1,500です。天上界の報酬は1回100SP、MQ2の報酬は1回1,000SPに加え、5回ごとに4,000SPを加算します。</p>
+<p>「振り直し」は通常・覚醒と転生・天上界・MQ2の設定を初期化し、超越とクエスト補正は残します。覚醒タイプの変更で外れたスキルや振り直し前の状態には「元に戻す」で戻れます。</p>
+<p>「保存」を押すと、このブラウザーに職の組み合わせごとに1件保存できます。もう一度保存すると上書きします。「読込」で保存した振り分けを復元できます。</p>
+<p><a href="../quest/awakeningquest.html">覚醒クエストと習得条件</a>　<a href="../skill/trans-skill2022.html">超越スキルの必要SP</a></p>
+</details>
+</main>
+                    <footer class="android-footer mdl-mega-footer">
+                        <font color="red">当サイトで利用している画像及びデータは、L&K Co., Ltd.に帰属します。
+                            <br>
+                            許可無くご利用又は転用する事は出来ませんので、予めご了承下さい。
+                            <br>
+                        </font>
+                        © L&K Co., Ltd. All Rights Reserved.<br>
+                    </footer>
+                </div>
+            </div>
+                <script src="https://sokomin.github.io/material.min.js"></script>
+            </div>
+        </body>
+    </html>
