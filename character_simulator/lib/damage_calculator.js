@@ -2326,7 +2326,7 @@ export function createDamageCalculator({
   const linkFields = ['Mode','Frost','Area','Stage','Interval','Wind','Weak'].map(k=>'dmg-in-link'+k);
   const linkValue = key => $('dmg-in-link'+key)?.value;
   function linkAvailable(skill) {
-    return model === '2027-' && currentJobId === waterAwakening.job && waterAwakening.skills.includes(skill?.id);
+    return currentJobId === waterAwakening.job && waterAwakening.skills.includes(skill?.id);
   }
   function linkEnabled(skill) {
     return linkAvailable(skill) && ['field','passive'].includes(linkValue('Mode'));
@@ -2395,7 +2395,7 @@ export function createDamageCalculator({
         const second = element(part.second);
         hitInputs.secondElement = { ...second, base:pick(range), enhanceDelta:second.enhance-enhance };
       }
-      const hit = kind => currentMagicDamage(kind,hitInputs,pick(range),1)*stone;
+      const hit = kind => magicDamageFor(kind,hitInputs,pick(range),1)*stone;
       const values = ['normal','crit','strong'].map(hit);
       const shock = part.shockRate ? mean(...values.map(v=>Math.floor(v*part.shockRate))) : 0;
       return { normal:values[0], crit:values[1], strong:values[2], expected:mean(...values), shock };
@@ -2428,7 +2428,7 @@ export function createDamageCalculator({
   }
 
   function manualIce(skill) {
-    return (skill?.id === 1226 || linkEnabled(skill)) && model === '2027-' && !$('damage-auto-sync')?.checked;
+    return (skill?.id === 1226 || linkEnabled(skill)) && !$('damage-auto-sync')?.checked;
   }
   function graceResistance(g, attr, magic, status) {
     const reduction = status?.resByAttr?.[attr] ?? status?.res ?? 0;
@@ -2537,7 +2537,7 @@ export function createDamageCalculator({
       if (skill.id === 1226) inputsAdj.tickSeconds = 0.5;
     }
     if (lvRow.secondRange || linkEnabled(skill)) {
-      if (model === '2027-') inputsAdj.paired = pairedModifiers(skill, inputsAdj, status);
+      inputsAdj.paired = pairedModifiers(skill, inputsAdj, status);
       if ((skill.id === 1226 || inputsAdj.paired) && inputs.int > 7126)
         inputsAdj.intBonus = Math.min(1.6, 1.5 + 0.02*Math.ceil((inputs.int-7126)/400));
     }
@@ -2714,7 +2714,7 @@ export function createDamageCalculator({
     const skill = getSelectedSkill();
     syncLinkControls(skill);
     for (const row of document.querySelectorAll('[data-paired-magic]'))
-      row.hidden = model !== '2027-' || (![1226,1881].includes(skill?.id) && !linkEnabled(skill));
+      row.hidden = ![1226,1881].includes(skill?.id) && !linkEnabled(skill);
     for (const row of document.querySelectorAll('[data-ice-manual]')) row.hidden = !manualIce(skill);
     if (manualIce(skill) && iceFields.some(id=>$(id)?.validity.valid === false)) {
       renderResults({na:true,msg:'スキル補正は0以上の整数、属性強化は0以上の数値を入力してください。'});
