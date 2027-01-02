@@ -15,7 +15,7 @@
   <link rel="preload" as="style" href="https://sokomin.github.io/material.indigo-pink.min.css">
   <link rel="preload" as="style" href="../styles.css">
   <link rel="preload" as="style" href="./site-layout.css">
-  <link rel="preload" as="style" href="./simulator.css?v=d38db6d7ff67">
+  <link rel="preload" as="style" href="./simulator.css?v=1558da34c244">
   <script>
     (() => {
       if (location.pathname === '/character_simulator/index.html') {
@@ -102,7 +102,7 @@
     "./lib/costume_slots.js": "./lib/costume_slots.js?v=d6a9251039fc",
     "./lib/costume_viewer.js": "./lib/costume_viewer.js?v=5d4cca9d0d2d",
     "./lib/creature_targets.js": "./lib/creature_targets.js?v=ef17e652bd45",
-    "./lib/damage_calculator.js": "./lib/damage_calculator.js?v=d15c7359720f",
+    "./lib/damage_calculator.js": "./lib/damage_calculator.js?v=e44df85903e5",
     "./lib/data_loader.js": "./lib/data_loader.js?v=f92132dd4429",
     "./lib/dragon_blessing.js": "./lib/dragon_blessing.js?v=ff037ae28758",
     "./lib/equipment_image_import.js": "./lib/equipment_image_import.js?v=2c1cd8dbda59",
@@ -161,6 +161,7 @@
     "./lib/set_op_bonus.js": "./lib/set_op_bonus.js?v=adad55ac46a7",
     "./lib/share.js": "./lib/share.js?v=799a1b65070e",
     "./lib/share_view.js": "./lib/share_view.js?v=7f135b6065af",
+    "./lib/skill_links.js": "./lib/skill_links.js?v=1635e1174aaa",
     "./lib/skill_document.js": "./lib/skill_document.js?v=d53bf330a9e7",
     "./lib/slot_resolver.js": "./lib/slot_resolver.js?v=19a6b780c226",
     "./lib/solo95.js": "./lib/solo95.js?v=6dd2c1067e2f",
@@ -185,7 +186,7 @@
   <link rel="modulepreload" href="./lib/market_shop_search_ui.js?v=54ca9dd0f829" fetchpriority="low">
   <link rel="modulepreload" href="./lib/market_shop_search.js?v=0680594ed8de" fetchpriority="low">
   <link rel="modulepreload" href="./lib/market_shop_date_range.js?v=86803ce1cbb6" fetchpriority="low">
-  <link rel="modulepreload" href="./lib/damage_calculator.js?v=d15c7359720f" fetchpriority="low">
+  <link rel="modulepreload" href="./lib/damage_calculator.js?v=e44df85903e5" fetchpriority="low">
   <link rel="modulepreload" href="./lib/data_loader.js?v=f92132dd4429" fetchpriority="low">
   <link rel="modulepreload" href="./lib/item_ui.js?v=612635bc5927" fetchpriority="low">
   <link rel="modulepreload" href="./lib/item_api.js?v=5067b0be3ff5" fetchpriority="low">
@@ -282,7 +283,7 @@
   <link rel="stylesheet" href="./site-layout.css">
   <script defer src="https://sokomin.github.io/material.min.js"></script>
 
-  <link rel="stylesheet" href="./simulator.css?v=d38db6d7ff67">
+  <link rel="stylesheet" href="./simulator.css?v=1558da34c244">
 </head>
 <body>
 <div id="initial-spinner" role="status" aria-label="読み込み中"></div>
@@ -2888,6 +2889,31 @@
                 <div class="damage-dps" id="damage-dps-single">
                   <span id="damage-dps-label">DPS (1秒あたり)</span> <span id="damage-dps-value">-</span>
                 </div>
+                <section id="skill-links" hidden aria-label="水WIZのスキル連携">
+                  <table class="damage-input-table"><tbody>
+                    <tr><th><label for="dmg-in-linkMode">水WIZのスキル連携</label></th>
+                      <td><select id="dmg-in-linkMode">
+                        <option value="off">なし</option>
+                        <option value="field">アイスフィールド内</option>
+                        <option value="passive">範囲外（氷柱20%）</option>
+                      </select></td></tr>
+                  </tbody><tbody id="link-controls" hidden>
+                    <tr><th><label for="dmg-in-linkFrost">フロストシャード</label></th>
+                      <td><select id="dmg-in-linkFrost"><option value="0">未命中・他の敵</option><option value="1">命中した敵（5秒間）</option></select></td></tr>
+                    <tr><th><label for="dmg-in-linkArea">エレクトリックエリア</label></th>
+                      <td><select id="dmg-in-linkArea"><option value="off">なし</option><option value="first">発動・感電前</option><option value="active">発動・感電中（10%）</option></select></td></tr>
+                    <tr><th><label for="dmg-in-linkStage">キャノンの段階</label></th>
+                      <td><select id="dmg-in-linkStage"><option value="100">100%</option><option value="80">80%</option><option value="120">120%</option></select></td></tr>
+                    <tr><th><label for="dmg-in-linkInterval">キャノンの間隔（秒）</label></th>
+                      <td><input type="number" id="dmg-in-linkInterval" min="0.001" step="any" placeholder="攻撃速度から算出"></td></tr>
+                    <tr id="link-wind-enhance"><th><label for="dmg-in-linkWind">風強化%</label></th>
+                      <td><input type="number" id="dmg-in-linkWind" min="0" step="any" placeholder="装備から取得"></td></tr>
+                    <tr id="link-wind-weaken"><th><label for="dmg-in-linkWeak">風弱化合計%</label></th>
+                      <td><input type="number" id="dmg-in-linkWeak" min="0" step="any" placeholder="弱化入力と同じ"></td></tr>
+                  </tbody></table>
+                  <output id="link-error" role="alert"></output>
+                  <div id="link-breakdown" hidden></div>
+                </section>
                 <output id="damage-grace-result"></output>
                 <output id="damage-ailment-result"></output>
                 <div class="damage-expected" id="damage-hp-drain" hidden>
@@ -19573,6 +19599,17 @@ function initDamagePin() {
       const node = $('damage-pin-' + id);
       if (node.textContent !== text) node.textContent = text;
     };
+    const linked = DamageCalc.getLastResult()?.linked;
+    if (linked) {
+      const amount = n => Math.round(n).toLocaleString('en-US');
+      set('label', '連携DPS');
+      set('value', amount(linked.dps));
+      set('first', 'キャノン連携 1回');
+      set('first-value', amount(linked.cast));
+      set('second', '設置攻撃DPS');
+      set('second-value', amount(linked.periodic));
+      return;
+    }
     set('label', (mixed ? '直撃合計 ' : '') + $('damage-expected-label').textContent);
     set('value', value);
     set('first', mixed ? '物理' : $('dmg-rlabel-normal').textContent);
@@ -19581,7 +19618,7 @@ function initDamagePin() {
     set('second-value', $(mixed ? 'dmg-mix-wind-expected' : 'damage-dps-value').textContent);
   }
   const observer = new MutationObserver(sync);
-  for (const id of ['damage-expected-single', 'damage-result-mixed', 'damage-dps-single', 'damage-result-tbody']) {
+  for (const id of ['damage-expected-single', 'damage-result-mixed', 'damage-dps-single', 'damage-result-tbody','link-breakdown']) {
     observer.observe($(id), {childList:true, subtree:true, attributeFilter:['hidden']});
   }
   sync();

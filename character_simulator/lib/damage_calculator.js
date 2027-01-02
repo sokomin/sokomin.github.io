@@ -1,5 +1,6 @@
 import { skillDamageIssue, effectiveSkillAttackCount } from './ui_state_safety.js';
 import { magicHitChancePercent, thirstMagicBonusPercent } from './set_op_bonus.js';
+import { combineSkills, waterAwakening } from './skill_links.js';
 import { renderDamageUnits } from './hunt95.js';
 
 export function splitWeakening(stats, element) {
@@ -2322,8 +2323,112 @@ export function createDamageCalculator({
   }
   const iceFields = ['Skill','Earth','Water','Common'].map(key=>'dmg-in-mIce'+key);
   const pairedFields = ['mPreLimit','mPostLimit','mExtraRate','mAfterSum'].map(key=>'dmg-in-'+key);
+  const linkFields = ['Mode','Frost','Area','Stage','Interval','Wind','Weak'].map(k=>'dmg-in-link'+k);
+  const linkValue = key => $('dmg-in-link'+key)?.value;
+  function linkAvailable(skill) {
+    return model === '2027-' && currentJobId === waterAwakening.job && waterAwakening.skills.includes(skill?.id);
+  }
+  function linkEnabled(skill) {
+    return linkAvailable(skill) && ['field','passive'].includes(linkValue('Mode'));
+  }
+  function syncLinkControls(skill) {
+    const box = $('skill-links');
+    if (!box || seed) return;
+    box.hidden = !linkAvailable(skill);
+    $('link-controls').hidden = !linkEnabled(skill);
+    const wind = linkValue('Area') !== 'off' && !$('damage-auto-sync')?.checked;
+    $('link-wind-enhance').hidden = $('link-wind-weaken').hidden = !wind;
+  }
+
+  function waterLinks(skill, magic, level) {
+    const input = magic.inputs;
+    const auto = $('damage-auto-sync')?.checked;
+    const field = linkValue('Mode') === 'field';
+    const area = linkValue('Area') !== 'off';
+    const optional = (key, fallback) => {
+      const node = $('dmg-in-link'+key);
+      if (!node.validity.valid) throw new RangeError(key === 'Interval'
+        ? '発動間隔には0.001秒以上の数値を入力してください。' : '風強化と風弱化には0以上の数値を入力してください。');
+      return node.value === '' ? fallback : node.valueAsNumber;
+    };
+    const interval = optional('Interval', 1 / (1 + input.attackSpd / 100));
+    const grace = lastEquipped?.grace;
+    const shockRate = Math.max(linkValue('Area') === 'active' ? 10 : 0, activeStatus?.shock || 0,
+      !initialStatus && grace?.id === 4 && grace.hit && !grace.excluded && !excludesGrace(skill) ? 10 : 0) / 100;
+    const parts = waterAwakening.parts({
+      field, frost:linkValue('Frost') === '1', area, shockRate, level,
+      stage:Number(linkValue('Stage')) / 100,
+    });
+    const attributes = {};
+    function element(attr) {
+      if (attributes[attr]) return attributes[attr];
+      const key = capitalize(attr);
+      let enhance = Number(lastEquipped?.['attr'+key]) || 0;
+      let weaken = auto && weakenAuto && lastEquipped ? splitWeakening(lastEquipped,key).total : input.enemyWeaken;
+      if (!auto) {
+        if (attr === 'wind') {
+          enhance = optional('Wind',enhance);
+          weaken = optional('Weak',weaken);
+        } else {
+          const raw = $('dmg-in-mIce'+key).value;
+          if (raw !== '') enhance = Number(raw);
+        }
+        enhance += Number($('dmg-in-mIceCommon').value);
+      }
+      const reduction = activeStatus?.resByAttr?.[attr] ?? activeStatus?.res ?? 0;
+      const resist = !manualResist && target?.resist?.[attr] != null
+        ? Number(target.resist[attr]) - reduction : input.enemyResist;
+      return attributes[attr] = { enhance, resist, weaken };
+    }
+    const pStrong = clamp01(input.strongRate / 100);
+    const pCrit = clamp01(input.critRate / 100) * (1 - pStrong);
+    const mean = (normal,crit,strong) =>
+      ((1-pStrong-pCrit)*normal + pCrit*crit + pStrong*strong) * magic.hitChance / 100;
+    const pick = ([lo,hi]) => input.dmgMode === 'min' ? lo : input.dmgMode === 'max' ? hi : (lo+hi)/2;
+    const stone = Math.max(0,1-(activeStatus?.stone || 0)/100);
+    return combineSkills(parts, interval, part => {
+      const {enhance,resist,weaken} = element(part.attr);
+      const range = part.range || displayMagic[part.id].range(part.level);
+      const hitInputs = { ...input, magicDmgPct:magic.baseMagicDmgPct+enhance, enemyResist:resist,
+        enemyWeaken:weaken, secondElement:null, tickSeconds:null, flareRate:(part.stage ?? 1)*100 };
+      if (part.second) {
+        const second = element(part.second);
+        hitInputs.secondElement = { ...second, base:pick(range), enhanceDelta:second.enhance-enhance };
+      }
+      const hit = kind => currentMagicDamage(kind,hitInputs,pick(range),1)*stone;
+      const values = ['normal','crit','strong'].map(hit);
+      const shock = part.shockRate ? mean(...values.map(v=>Math.floor(v*part.shockRate))) : 0;
+      return { normal:values[0], crit:values[1], strong:values[2], expected:mean(...values), shock };
+    });
+  }
+
+  function renderLinks(r) {
+    if (seed || !$('skill-links')) return;
+    const out = $('link-breakdown');
+    const link = r?.linked;
+    $('link-error').textContent = r?.linkError || '';
+    out.hidden = !link;
+    if (!link) { out.textContent = ''; return; }
+    const entries = [
+      ['連携DPS（効果中）', fmtInt(link.dps)],
+      ['キャノン連携 1回（期待打数 '+fmt(link.hits)+'）',fmtInt(link.cast)],
+      ['うち感電',fmtInt(link.shock)],
+      ['キャノン間隔',fmt(link.interval)+'秒'],
+      ['設置攻撃のみのDPS',fmtInt(link.periodic)],
+      ['うち感電',fmtInt(link.periodicShock)],
+    ];
+    const details = link.rows.map(row => {
+      const unit = row.trigger === 'periodic' ? '毎'+row.period+'秒' : row.trigger === 'setup' ? '付与時のみ' : row.count+'打';
+      return '<tr><th>'+esc(row.label)+'<br>'+unit+(row.chance<1?'・'+fmt(row.chance*100)+'%':'')+
+        '</th><td>'+fmtInt(row.normal)+'</td><td>'+fmtInt(row.strong)+'</td><td>'+fmtInt(row.value+row.extra)+'</td></tr>';
+    }).join('');
+    out.innerHTML = '<dl class="damage-units">'+entries.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')+
+      '</dl><table class="damage-result-table"><thead><tr><th>攻撃</th><th>通常1打</th><th>強打1打</th><th>期待値</th></tr></thead><tbody>'+
+      details+'</tbody></table>';
+  }
+
   function manualIce(skill) {
-    return skill?.id === 1226 && model === '2027-' && !$('damage-auto-sync')?.checked;
+    return (skill?.id === 1226 || linkEnabled(skill)) && model === '2027-' && !$('damage-auto-sync')?.checked;
   }
   function graceResistance(g, attr, magic, status) {
     const reduction = status?.resByAttr?.[attr] ?? status?.res ?? 0;
@@ -2430,6 +2535,8 @@ export function createDamageCalculator({
         weaken:automatic ? splitWeakening(lastEquipped,key).total : inputs.enemyWeaken,
       };
       if (skill.id === 1226) inputsAdj.tickSeconds = 0.5;
+    }
+    if (lvRow.secondRange || linkEnabled(skill)) {
       if (model === '2027-') inputsAdj.paired = pairedModifiers(skill, inputsAdj, status);
       if ((skill.id === 1226 || inputsAdj.paired) && inputs.int > 7126)
         inputsAdj.intBonus = Math.min(1.6, 1.5 + 0.02*Math.ceil((inputs.int-7126)/400));
@@ -2605,8 +2712,9 @@ export function createDamageCalculator({
 
   function calculateCast(graceCap = 0) {
     const skill = getSelectedSkill();
+    syncLinkControls(skill);
     for (const row of document.querySelectorAll('[data-paired-magic]'))
-      row.hidden = model !== '2027-' || ![1226,1881].includes(skill?.id);
+      row.hidden = model !== '2027-' || (![1226,1881].includes(skill?.id) && !linkEnabled(skill));
     for (const row of document.querySelectorAll('[data-ice-manual]')) row.hidden = !manualIce(skill);
     if (manualIce(skill) && iceFields.some(id=>$(id)?.validity.valid === false)) {
       renderResults({na:true,msg:'スキル補正は0以上の整数、属性強化は0以上の数値を入力してください。'});
@@ -2675,6 +2783,10 @@ export function createDamageCalculator({
     if (skill.id === 798) {
       const tick = emberBase(effectiveLv);
       lvRow = { ...lvRow, magicDmgMin:tick, magicDmgMax:tick };
+    }
+    if (linkEnabled(skill) && skill.id !== 1226) {
+      const [magicDmgMin, magicDmgMax] = displayMagic[skill.id].range(effectiveLv);
+      lvRow = { ...lvRow, magicDmgMin, magicDmgMax };
     }
     if (skill.id === 1226 || skill.id === 1881) {
       const spec = displayMagic[skill.id];
@@ -2857,6 +2969,14 @@ export function createDamageCalculator({
         renderResults(physical);
       }
     } else {
+      if (linkEnabled(skill) && !sampleCast) {
+        try {
+          magic.linked = waterLinks(skill,magic,effectiveLv);
+        } catch (error) {
+          if (!(error instanceof RangeError)) throw error;
+          magic.linkError = error.message;
+        }
+      }
       const inputsAdj = magic.inputs;
       const attackInterval = musketSpec && inputsAdj.musketDpsMode === 'reload'
         ? musketReloadSeconds(inputsAdj.attackSpd) / Math.max(1, inputsAdj.bulletCount || 1)
@@ -3040,6 +3160,7 @@ export function createDamageCalculator({
       sampleCast(r && !r.na ? r : null);
       return;
     }
+    renderLinks(r);
     if (!seed && refreshCombatRows) refreshCombatRows(mainDamage);
     if (!seed && usesDistanceStage(Number($('damage-special')?.dataset?.skill))) renderFlareComparison(mainDamage);
     const summary = $('damage-ailment-result');
@@ -3062,12 +3183,12 @@ export function createDamageCalculator({
       $('damage-hp-drain-value').textContent = drain == null ? '' : fmt(drain);
     }
     const expectedLabel = $('damage-expected-label');
-    const expectedText = r?.ammoProc ? '期待値 発動1回' : r?.singleHit ? '期待値 1発' : '期待値 1回';
+    const expectedText = r?.linked ? '選択スキル単独の期待値' : r?.ammoProc ? '期待値 発動1回' : r?.singleHit ? '期待値 1発' : '期待値 1回';
     if (expectedLabel && expectedLabel.textContent !== expectedText) expectedLabel.textContent = expectedText;
     const singleColumn = $('damage-single-column');
     const singleColumnText = r?.directHit ? '1発のダメージ' : '1回の使用ダメージ（全HIT）';
     if (singleColumn.textContent !== singleColumnText) singleColumn.textContent = singleColumnText;
-    const dpsLabel = r?.dpsPerHit != null ? '1 HIT換算DPS' : 'DPS (1秒あたり)';
+    const dpsLabel = r?.linked ? '選択スキル単独のDPS' : r?.dpsPerHit != null ? '1 HIT換算DPS' : 'DPS (1秒あたり)';
     if ($('damage-dps-label').textContent !== dpsLabel) $('damage-dps-label').textContent = dpsLabel;
     const set = (id, v) => { const n = $(id); if (n) n.textContent = (v == null) ? '-' : fmtInt(v); };
     if (currentMode === 'mixed') {
@@ -3530,7 +3651,7 @@ export function createDamageCalculator({
       'dmg-in-mFinalDmg','dmg-in-mBloodFieldDmg','dmg-in-mMobCut',
       'dmg-in-mCritRate','dmg-in-mCritDmg','dmg-in-mStrongRate','dmg-in-mStrongDmg',
       'dmg-in-mLimitPct','dmg-in-mLimitFlat','dmg-in-mCapBase',
-      ...pairedFields, ...iceFields,
+      ...pairedFields, ...iceFields, ...linkFields,
       'dmg-in-mAttackSpd','dmg-in-mDmgMode',
     ];
     for (const id of inputIds) {
@@ -3571,6 +3692,7 @@ export function createDamageCalculator({
   function getState() {
     const inputs = {};
     for (const node of document.querySelectorAll('[id^="dmg-in-"]')) {
+      if (linkFields.includes(node.id) && node.value === (node.tagName === 'SELECT' ? node.options[0].value : node.defaultValue)) continue;
       if ((iceFields.includes(node.id) || pairedFields.includes(node.id)) &&
           node.closest('tr')?.hidden && node.value === node.defaultValue) continue;
       inputs[node.id] = node.value;
@@ -3611,7 +3733,7 @@ export function createDamageCalculator({
       const initial = node.tagName === 'SELECT'
         ? ([...node.options].find((option) => option.defaultSelected) || node.options[0])?.value
         : node.defaultValue;
-      const value = state.inputs?.[node.id] ?? (node.id.startsWith('dmg-in-ail-') ? '0' : undefined) ?? siegeInputDefaults[node.id]
+      const value = state.inputs?.[node.id] ?? (linkFields.includes(node.id) ? initial : undefined) ?? (node.id.startsWith('dmg-in-ail-') ? '0' : undefined) ?? siegeInputDefaults[node.id]
         ?? (node.id === 'dmg-in-ranzanDistance' || Object.hasOwn(scrollInputRows, node.id) || pairedFields.includes(node.id) || iceFields.includes(node.id) ? node.defaultValue : undefined)
         ?? (hasZeroDefault ? 0 : preparedDb !== undefined ? initial : undefined);
       if (value == null) continue;
