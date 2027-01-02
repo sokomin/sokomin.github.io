@@ -255,7 +255,7 @@ function normalizeMonster(row) {
   const transferFields = [];
   if (present('StatusFactor')) {
     if (['DefenseValue', 'DefenseValueBonus', 'CON'].every(present)) transferFields.push('def');
-    if (present('WIS')) {
+    if (present(Number(row.StatusFactor) === 0 ? 'INT' : 'WIS')) {
       for (const name of elements) {
         if (present(name + 'Resistance')) transferFields.push(name.toLowerCase() + 'Res');
       }

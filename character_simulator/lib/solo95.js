@@ -1,10 +1,10 @@
 export const bosses = [
-  {name:'ヒペリオン', expanded:true, image:'01b4', limit:1800, map:'太陽の関門', form:'本体', hp:400e9, def:4998000, res:150, cut:99.5, url:'hyperion', pause:'回避・移動', danger:'最大HP90%の一撃・連続5%'},
-  {name:'ラリカ', expanded:true, image:'01f9', limit:1800, map:'鏡の宮殿', form:'登場時のゲージ', hp:202e9, def:9690000, res:140, cut:99.5, url:'larica', pause:'段階移行・鏡・分身', danger:'光・水・物理／HP吸収なし'},
-  {name:'ヌケロン', image:'01ef', limit:1800, map:'クリペの墓', form:'本体', hp:10e12, def:10251000, res:350, cut:99.5, url:'nukeron', pause:'移動・段階移行', danger:'HP吸収・心臓不可。属性抵抗はマップ補正前の値'},
-  {name:'エルシュカ', image:'01c6', limit:600, map:'静寂の星棺', form:'2形態合計', hp:4004e9, def:20000160, res:150, cut:99.5, cut2:99.75, url:'elshuka', pause:'回避・段階移行', danger:'各形態のHPは総HPの半分。討伐時間は両形態の合計'},
-  {name:'タビアクート', image:'0172', limit:1800, group:'精鋭討伐', level:1250, down:35, attr:100, map:'ヤティカヌの深層部', form:'初級・2段階', hp:2702492220, def:81792, res:520, cut:90, url:'eliteboss', folder:'secret', pause:'回避・段階移行', danger:'泡の連続被弾に注意'},
-  {name:'アスタロト', image:'0137', limit:1800, group:'ウィークリー討伐', level:800, down:25, attr:40, map:'アスタロトの洞窟', form:'本体・基礎HP', hp:4445010, def:67895, res:242, cut:0, url:'areaboss_astaroth', pause:'移動・回避', danger:'Lv800の基礎HPを使用。戦闘倍率は含まない'}
+  {name:'ヒペリオン', expanded:true, image:'01b4', limit:1800, map:'太陽の関門', form:'本体', hp:400e9, def:4998000, res:303, cut:99.5, url:'hyperion', pause:'回避・移動', danger:'最大HP90%の一撃・連続5%'},
+  {name:'ラリカ', expanded:true, image:'01f9', limit:1800, map:'鏡の宮殿', form:'登場時のゲージ', hp:202e9, def:9690000, res:303, cut:99.5, url:'larica', pause:'段階移行・鏡・分身', danger:'光・水・物理／HP吸収なし'},
+  {name:'ヌケロン', image:'01ef', limit:1800, map:'クリペの墓', form:'本体', hp:10e12, def:10251000, res:303, cut:99.5, url:'nukeron', pause:'移動・段階移行', danger:'HP吸収・心臓不可'},
+  {name:'エルシュカ', image:'01c6', limit:600, map:'静寂の星棺', form:'2形態合計', hp:4004e9, def:20000160, res:303, cut:99.5, cut2:99.75, url:'elshuka', pause:'回避・段階移行', danger:'各形態のHPは総HPの半分。討伐時間は両形態の合計'},
+  {name:'タビアクート', image:'0172', limit:1800, group:'精鋭討伐', level:1250, down:35, attr:100, map:'ヤティカヌの深層部', form:'初級・2段階', hp:2702492220, def:81792, res:610, cut:90, url:'eliteboss', folder:'secret', pause:'回避・段階移行', danger:'泡の連続被弾に注意'},
+  {name:'アスタロト', image:'0137', limit:1800, group:'ウィークリー討伐', level:800, down:25, attr:40, map:'アスタロトの洞窟', form:'本体・基礎HP', hp:4445010, def:67895, res:68, cut:0, url:'areaboss_astaroth', pause:'移動・回避', danger:'Lv800の基礎HPを使用。戦闘倍率は含まない'}
 ];
 
 const valid = x => Number.isFinite(x) && x >= 0;

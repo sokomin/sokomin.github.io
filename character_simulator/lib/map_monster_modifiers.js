@@ -242,18 +242,85 @@ export function getMapMonsterModifier(mapId, monsterId) {
   };
 }
 
-export function applyMapSubInfoToMonster(rawMonster, subInfo) {
-  if (!rawMonster) return null;
-  if (!subInfo)    return rawMonster;
-  return {
-    ...rawMonster,
-    fireRes:  rawMonster.fireRes  - (Number(subInfo.dfi) || 0),
-    waterRes: rawMonster.waterRes - (Number(subInfo.dwa) || 0),
-    windRes:  rawMonster.windRes  - (Number(subInfo.dwi) || 0),
-    earthRes: rawMonster.earthRes - (Number(subInfo.dea) || 0),
-    lightRes: rawMonster.lightRes - (Number(subInfo.dli) || 0),
-    darkRes:  rawMonster.darkRes  - (Number(subInfo.dda) || 0),
-  };
+const monsterResistAdd = {
+  "180": [20, 20, 0, 0, 20, 0],
+  "232": [15, 5, 10, 10, 5, 15],
+  "233": [16, 6, 11, 11, 6, 17],
+  "234": [17, 6, 11, 11, 11, 18],
+  "235": [18, 8, 12, 12, 12, 19],
+  "236": [18, 9, 12, 12, 12, 20],
+  "237": [18, 10, 13, 12, 13, 21],
+  "238": [18, 11, 13, 13, 13, 21],
+  "239": [18, 11, 13, 13, 13, 21],
+  "240": [18, 12, 14, 14, 14, 21],
+  "241": [17, 14, 15, 15, 15, 20],
+  "242": [17, 15, 15, 14, 14, 22],
+  "243": [17, 16, 16, 15, 15, 21],
+  "244": [17, 17, 16, 16, 16, 22],
+  "245": [18, 18, 16, 16, 16, 22],
+  "246": [19, 19, 15, 17, 17, 23],
+  "247": [19, 19, 16, 17, 17, 23],
+  "248": [19, 19, 17, 17, 17, 23],
+  "249": [19, 19, 18, 18, 18, 23],
+  "250": [19, 19, 19, 19, 19, 24],
+  "429": [30, 30, 50, 30, 0, 50],
+  "493": [25, 25, 36, 31, -42, 46],
+  "494": [11, 36, 42, 32, 0, 80],
+  "497": [15, 15, 0, 0, 60, 0],
+  "498": [15, 15, 0, 0, 60, 0],
+  "516": [0, 30, 0, 0, 0, 0],
+  "538": [50, 50, 80, 50, 0, 90],
+  "539": [50, 50, 80, 50, 0, 90],
+  "693": [11, 36, 42, 32, 0, 80],
+  "694": [11, 36, 42, 32, 0, 80],
+  "711": [17, 15, 15, 14, 14, 22],
+  "712": [17, 15, 15, 14, 14, 22],
+  "729": [30, 30, 50, 30, 0, 50],
+  "730": [30, 30, 50, 30, 0, 50],
+  "746": [30, 30, 50, 30, 0, 50],
+  "747": [30, 30, 50, 30, 0, 50],
+  "748": [30, 30, 50, 30, 0, 50],
+  "ArenaBoss1|000": [40, 40, 30, 40, 40, 40],
+  "ArenaBoss3|000": [50, 40, 40, 40, 40, 50],
+  "ArenaBoss7|000": [30, 40, 40, 40, 40, 0],
+  "Eript_Secretroute|000": [0, 0, 60, 60, 60, 60],
+  "gigastemple|000": [50, 50, 50, 50, 50, 50],
+  "gigastemple|001": [50, 50, 50, 50, 50, 50],
+  "GPB|000": [10, 10, 10, 10, 10, 10],
+  "GPB|001": [20, 20, 20, 20, 20, 20],
+  "GPB|002": [30, 30, 30, 30, 30, 30],
+  "GPB|003": [40, 40, 40, 40, 40, 40],
+  "oger_jail|000": [0, 0, 0, 0, 5, 0],
+  "Selkepia2|000": [30, 40, 40, 40, 40, 0],
+  "spacetime|000": [50, 50, 50, 50, 50, 50],
+  "supernatural|000": [50, 50, 50, 50, 50, 50],
+  "tantillessB4|000": [50, 70, 50, 50, 50, 50],
+  "tantillessB5|000": [70, 70, 90, 90, 90, 90],
+  "tantillessB6|000": [70, 70, 60, 60, 60, 60],
+  "tantillessB7|000": [60, 60, 40, 40, 40, 40],
+  "tantillessB8|000": [50, 50, 50, 50, 50, 50],
+  "tantillessB9|000": [40, 40, 40, 40, 40, 40],
+  "vampirekingdom|000": [50, 50, 50, 50, 50, 50],
+  "vampirekingdom|001": [50, 50, 50, 50, 50, 50],
+  "vampirekingdom|002": [20, 90, 40, 40, 30, 40],
+  "water_dragon|000": [0, 100, 0, 0, 0, 0],
+};
+
+export function applyMapSubInfoToMonster(leveled, subInfo, raw, mapKey) {
+  if (!leveled || !raw) return leveled;
+  const factor = raw.statusFactor;
+  const base = factor === 0 ? raw.intl : raw.wis;
+  const down = Number(subInfo?.st_down ?? (mapKey === 'Tomb_of_Klippe|000' ? 30 : 0));
+  const level = leveled.lvApplied || 1;
+  const scaled = base * (100000 + factor * (level - 1)) * (100 - down);
+  const bonus = Math.min(500, Math.floor(scaled / 200000000));
+  const add = monsterResistAdd[mapKey];
+  const result = { ...leveled };
+  for (const [i, attr] of ['fire','water','wind','earth','light','dark'].entries()) {
+    result[attr + 'Res'] = raw[attr + 'Res'] + bonus + (add?.[i] ?? 0);
+  }
+  if (mapKey >= 1119 && mapKey <= 1142) result.resistFloor = 30;
+  return result;
 }
 
 export function applyMapMonsterModifier(rawMonster, modifier) {

@@ -2217,17 +2217,21 @@ export function createDamageCalculator({
     return 1;
   }
 
+  function passPercent(resist, weaken, floor) {
+    return Math.max(0, 100 - Math.max(floor ?? -Infinity, resist - weaken));
+  }
+
   function currentMagicDamage(hitType, inputs, skillDmgValue, attackCount) {
     const intB = inputs.intBonus ?? calcIntBonus(inputs.int);
     let base = skillDmgValue * (1 + intB * (inputs.int / 200));
     base *= (100 + inputs.magicDmgPct + inputs.alchemyLv * 2 + inputs.stoneStatue + inputs.mysticWater + inputs.bladeOil) / 100;
-    base *= Math.max(0, (100 - inputs.enemyResist + inputs.enemyWeaken)) / 100;
+    base *= passPercent(inputs.enemyResist, inputs.enemyWeaken, inputs.resistFloor) / 100;
     if (inputs.secondElement) {
       const second = inputs.secondElement;
       const enhance = inputs.magicDmgPct + second.enhanceDelta + inputs.alchemyLv * 2
         + inputs.stoneStatue + inputs.mysticWater + inputs.bladeOil;
       base += second.base * (1 + intB * (inputs.int / 200)) * (100 + enhance) / 100
-        * Math.max(0, 100 - second.resist + second.weaken) / 100;
+        * passPercent(second.resist, second.weaken, inputs.resistFloor) / 100;
     }
     base *= (1 + inputs.finalDmg / 100);
     base *= Math.max(0, 1 - inputs.mobCut / 100);
@@ -2321,14 +2325,23 @@ export function createDamageCalculator({
   function manualIce(skill) {
     return skill?.id === 1226 && model === '2027-' && !$('damage-auto-sync')?.checked;
   }
+  function graceResistance(g, attr, magic, status) {
+    const reduction = status?.resByAttr?.[attr] ?? status?.res ?? 0;
+    if (g.resistance != null) return g.resistance - reduction;
+    const same = magic?.skillAttr === attr;
+    const resist = same ? magic.inputs.enemyResist : (target?.resist?.[attr] ?? 0) - reduction;
+    if (!target || !lastEquipped || !$('damage-auto-sync')?.checked) return resist;
+    const weaken = same ? magic.inputs.enemyWeaken : splitWeakening(lastEquipped, capitalize(attr)).total;
+    return Math.max(manualResist ? -Infinity : target.resistFloor ?? -Infinity, resist - weaken);
+  }
+
   function pairedModifiers(skill, inputs, status) {
     const g = lastEquipped?.grace;
     let common = 0;
     if (g?.common && !g.excluded && !excludesGrace(skill)) {
       const attr = ['fire','water','wind','earth','light','dark'][g.id];
-      const resist = g.resistance ?? target?.resist?.[attr];
-      const effective = resist == null ? inputs.enemyResist
-        : resist - (status?.resByAttr?.[attr] ?? status?.res ?? 0);
+      const effective = !target && g.resistance == null ? inputs.enemyResist
+        : graceResistance(g, attr, { skillAttr:targetAttribute(skill), inputs }, status);
       common = 30 * (g.damageFactor ?? 1) * Math.max(0, 1 - effective / 100);
     }
     const hp = $('dmg-in-scrollHpPct');
@@ -2345,6 +2358,7 @@ export function createDamageCalculator({
   }
   function calculateMagicComponent(skill, lvRow, attackCount, musketSpec, status=activeStatus) {
     const inputs = readMagicInputs();
+    if (!manualResist && target?.resistFloor != null) inputs.resistFloor = target.resistFloor;
     if (status) {
       inputs.enemyResist -= status.res;
       inputs.evasion = Math.max(0, inputs.evasion - status.evade);
@@ -2896,8 +2910,7 @@ export function createDamageCalculator({
     const magic = main.wind ?? (main.mode === 'magic' ? main : null);
     const hits = Math.max(1, main.attackCount || 1);
     const attr = ['fire','water','wind','earth','light','dark'][g.id];
-    const resistance = g.resistance == null && magic?.skillAttr === attr ? magic.inputs.enemyResist
-      : (g.resistance ?? target?.resist?.[attr] ?? 0) - (activeStatus?.resByAttr?.[attr] ?? activeStatus?.res ?? 0);
+    const resistance = graceResistance(g, attr, magic, activeStatus);
     const factor = Math.max(0, 1 - resistance / 100);
     const magicInputs = magic?.inputs ?? readMagicInputs();
     const cap = Math.max(0, (magicInputs.capBase || 20000) + magicInputs.limitFlat);
@@ -2919,7 +2932,7 @@ export function createDamageCalculator({
     }
     if (magic) {
       const i = magic.inputs;
-      const raw = { ...i, paired:undefined, magicDmgPct: 0, enemyWeaken: 0, enemyResist: 0, mysticWater: 0, bladeOil: 0 };
+      const raw = { ...i, paired:undefined, resistFloor:undefined, magicDmgPct: 0, enemyWeaken: 0, enemyResist: 0, mysticWater: 0, bladeOil: 0 };
       if (i.secondElement) raw.secondElement = { ...i.secondElement, enhanceDelta:0, weaken:0, resist:0 };
       const pure = base => magicDamageFor('normal', raw, base, 1);
       if (magic.musketSpec) {
@@ -3174,7 +3187,7 @@ export function createDamageCalculator({
         ...(inp.painField != null ? [['魔力フィールドによる闇抵抗低下', inp.painField + '%']] : []),
         ['魔法ダメ%関連 合算', `+${fmt(inp.magicDmgPct + inp.alchemyLv * 2 + inp.stoneStatue + inp.mysticWater + inp.bladeOil)}% ` +
           `(魔法ダメ${fmt(r.baseMagicDmgPct || 0)}（上限${fmt(r.magicEnhanceCap)}%） + 属性${fmt(r.attrPct || 0)}${inp.command == null ? '' : ' + 突撃命令' + inp.command + ' + 火と風の祭' + inp.festival} + 錬金×2=${fmt(inp.alchemyLv * 2)} + 石像${fmt(inp.stoneStatue)} + 神秘${fmt(inp.mysticWater)} + 刃油${fmt(inp.bladeOil)})`],
-        ['属性: (100 - 抵抗 + 弱化)', `${(100 - inp.enemyResist + inp.enemyWeaken).toFixed(0)}%`],
+        ['属性通過率', `${passPercent(inp.enemyResist, inp.enemyWeaken, inp.resistFloor).toFixed(0)}%`],
         ['最終ダメ% 倍率', (1 + inp.finalDmg / 100).toFixed(3) + ' 倍'],
         ['ブラッドレコード最終ダメ% 倍率 (外側)', (1 + (inp.bloodFieldDmg || 0) / 100).toFixed(3) + ' 倍'],
         ['Mobカット 倍率', (1 - inp.mobCut / 100).toFixed(3) + ' 倍'],

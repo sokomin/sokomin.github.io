@@ -102,7 +102,7 @@
     "./lib/costume_slots.js": "./lib/costume_slots.js?v=d6a9251039fc",
     "./lib/costume_viewer.js": "./lib/costume_viewer.js?v=5d4cca9d0d2d",
     "./lib/creature_targets.js": "./lib/creature_targets.js?v=ef17e652bd45",
-    "./lib/damage_calculator.js": "./lib/damage_calculator.js?v=dbd78316512e",
+    "./lib/damage_calculator.js": "./lib/damage_calculator.js?v=d15c7359720f",
     "./lib/data_loader.js": "./lib/data_loader.js?v=f92132dd4429",
     "./lib/dragon_blessing.js": "./lib/dragon_blessing.js?v=ff037ae28758",
     "./lib/equipment_image_import.js": "./lib/equipment_image_import.js?v=2c1cd8dbda59",
@@ -123,8 +123,8 @@
     "./lib/job_stats.js": "./lib/job_stats.js?v=735f4c7a7884",
     "./lib/kurone.js": "./lib/kurone.js?v=fd708465564b",
     "./lib/make_item.js": "./lib/make_item.js?v=39c42ccf34e5",
-    "./lib/map_monster.js": "./lib/map_monster.js?v=d509c1b3c64d",
-    "./lib/map_monster_modifiers.js": "./lib/map_monster_modifiers.js?v=649ae3bd4a06",
+    "./lib/map_monster.js": "./lib/map_monster.js?v=90ee9c8ebf7f",
+    "./lib/map_monster_modifiers.js": "./lib/map_monster_modifiers.js?v=a4eed955f573",
     "./lib/market_shop.js": "./lib/market_shop.js?v=b28bcdf34e84",
     "./lib/market_shop_bridge.js": "./lib/market_shop_bridge.js?v=dff115931c05",
     "./lib/market_shop_date_range.js": "./lib/market_shop_date_range.js?v=86803ce1cbb6",
@@ -163,7 +163,7 @@
     "./lib/share_view.js": "./lib/share_view.js?v=7f135b6065af",
     "./lib/skill_document.js": "./lib/skill_document.js?v=d53bf330a9e7",
     "./lib/slot_resolver.js": "./lib/slot_resolver.js?v=19a6b780c226",
-    "./lib/solo95.js": "./lib/solo95.js?v=97740a4abc6e",
+    "./lib/solo95.js": "./lib/solo95.js?v=6dd2c1067e2f",
     "./lib/stat_aggregator.js": "./lib/stat_aggregator.js?v=ae8938eb4287",
     "./lib/stat_finalizer.js": "./lib/stat_finalizer.js?v=2b5840d00eee",
     "./lib/stone_effects.js": "./lib/stone_effects.js?v=d44b565fab6b",
@@ -185,7 +185,7 @@
   <link rel="modulepreload" href="./lib/market_shop_search_ui.js?v=54ca9dd0f829" fetchpriority="low">
   <link rel="modulepreload" href="./lib/market_shop_search.js?v=0680594ed8de" fetchpriority="low">
   <link rel="modulepreload" href="./lib/market_shop_date_range.js?v=86803ce1cbb6" fetchpriority="low">
-  <link rel="modulepreload" href="./lib/damage_calculator.js?v=dbd78316512e" fetchpriority="low">
+  <link rel="modulepreload" href="./lib/damage_calculator.js?v=d15c7359720f" fetchpriority="low">
   <link rel="modulepreload" href="./lib/data_loader.js?v=f92132dd4429" fetchpriority="low">
   <link rel="modulepreload" href="./lib/item_ui.js?v=612635bc5927" fetchpriority="low">
   <link rel="modulepreload" href="./lib/item_api.js?v=5067b0be3ff5" fetchpriority="low">
@@ -224,11 +224,11 @@
   <link rel="modulepreload" href="./lib/bf_options.js?v=fdad162869b4" fetchpriority="low">
   <link rel="modulepreload" href="./lib/op_convert.js?v=960519606066" fetchpriority="low">
   <link rel="modulepreload" href="./lib/set_op_bonus.js?v=adad55ac46a7" fetchpriority="low">
-  <link rel="modulepreload" href="./lib/map_monster.js?v=d509c1b3c64d" fetchpriority="low">
-  <link rel="modulepreload" href="./lib/map_monster_modifiers.js?v=649ae3bd4a06" fetchpriority="low">
+  <link rel="modulepreload" href="./lib/map_monster.js?v=90ee9c8ebf7f" fetchpriority="low">
+  <link rel="modulepreload" href="./lib/map_monster_modifiers.js?v=a4eed955f573" fetchpriority="low">
   <link rel="modulepreload" href="./lib/secret_map.js?v=14ae5c661440" fetchpriority="low">
   <link rel="modulepreload" href="./lib/hunt95.js?v=1946bcb08e47" fetchpriority="low">
-  <link rel="modulepreload" href="./lib/solo95.js?v=97740a4abc6e" fetchpriority="low">
+  <link rel="modulepreload" href="./lib/solo95.js?v=6dd2c1067e2f" fetchpriority="low">
   <link rel="modulepreload" href="./lib/monster_level_calc.js?v=b3a6fc7479c1" fetchpriority="low">
   <link rel="modulepreload" href="./lib/pet_calc.js?v=75c2d289dbd0" fetchpriority="low">
   <link rel="modulepreload" href="./lib/guild.js?v=493684e7891b" fetchpriority="low">
@@ -10443,7 +10443,7 @@ function renderMonsterDetailFromRow(row) {
     ? Math.max(1250, Math.min(1600, requestedLv || 1250))
     : Math.max(1, Math.min(9999, Math.trunc(requestedLv) || lvDefault));
   const leveled     = applyMonsterLevel(raw, lvCurrent, 0);
-  const subAdjusted = applyMapSubInfoToMonster(leveled, meta?.subInfo);
+  const subAdjusted = applyMapSubInfoToMonster(leveled, meta?.subInfo, raw, secretMeta?.key ?? mapMonsterState.mapId);
   const modifier    = secretMeta
     ? getSecretMonsterModifier(secretMeta.key, raw.id, lvCurrent)
     : getMapMonsterModifier(mapMonsterState.mapId);
@@ -10508,6 +10508,7 @@ function renderMonsterDetailFromRow(row) {
 
   const target = Object.freeze({
     ...monsterTarget(raw, final),
+    resistFloor: final.resistFloor,
     physicalRaceStat: raw.physicalRaceStat,
     source: mapMonsterState.source, mapId: secretMeta?.key ?? mapMonsterState.mapId,
     placement: mobRowKey(row), monsterId: raw.id, level: lvCurrent,
@@ -18351,7 +18352,7 @@ const BloodRecord = (() => {
   let fieldLoadPromise = null;
   function loadFieldData() {
     if (fieldLoadPromise) return fieldLoadPromise;
-    fieldLoadPromise = fetch('./lib/data/blood_field_effects.json?v=57a375183600')
+    fieldLoadPromise = fetch('./lib/data/blood_field_effects.json?v=072d8c7ee2a4')
       .then((r) => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
       .then((j) => { fieldData = j; return j; })
       .catch((e) => { console.warn('[BloodRecord] field data load failed:', e); fieldData = null; });
